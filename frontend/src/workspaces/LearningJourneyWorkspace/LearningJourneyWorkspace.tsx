@@ -18,7 +18,9 @@ import {
   type RoadmapHistoryEntry,
   type RoadmapTaskType,
 } from '../../features/roadmaps/roadmapApi';
-import { Badge, Button, ButtonLink, Card, EmptyState, Notice, Page, PageHeader, PageLoading, ProgressBar, cx, formatDate, inputClass } from '../../design/sb';
+import { Badge, Button, ButtonLink, Card, EmptyState, Notice, Page, PageHeader, PageLoading, ProgressBar, SkeletonBlock, cx, formatDate, inputClass } from '../../design/sb';
+import { useToast } from '../../components/composite/Toast';
+import { JourneyTimeline } from '../../features/journey/components/JourneyTimeline';
 
 /** A roadmap item with the fields the adaptive roadmap adds; all optional on older roadmaps. */
 interface RoadmapItem extends JourneyItem {
@@ -40,6 +42,15 @@ interface ScheduleResponse {
 }
 
 const done = (s: ItemStatus) => s === 'completed' || s === 'skipped';
+
+/** One tick or untick; `from` is the status before it, so Undo can put it back exactly. */
+interface TaskChange {
+  itemId: string;
+  status: ItemStatus;
+  from: ItemStatus;
+  title: string;
+  isUndo?: boolean;
+}
 
 /** Hours for a task: the roadmap's own estimate, else the scheduler's range; nothing when neither exists. */
 const hoursText = (item: RoadmapItem, schedule?: ScheduleItem): string | null => {
@@ -88,6 +99,7 @@ const ChangeSummary: React.FC<{ entry: RoadmapHistoryEntry }> = ({ entry }) => {
 /** Roadmap: phases of checkable tasks for one career, the last automatic change and why the plan changed. */
 export const LearningJourneyWorkspace: React.FC = () => {
   const queryClient = useQueryClient();
+  const { addToast } = useToast();
   const user = useAuthStore((s) => s.user);
   const [selectedCareerId, setSelectedCareerId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
@@ -115,18 +127,39 @@ export const LearningJourneyWorkspace: React.FC = () => {
   });
 
   const invalidate = () => {
-    for (const key of [['roadmap', careerId], ['readiness'], ['careers', 'matches'], ['career-snapshot'], ['next-actions'], ['userProfile', 'record']]) {
+    for (const key of [['roadmap', careerId], ['readiness'], ['careers', 'matches'], ['career-snapshot'], ['next-actions'], ['userProfile', 'record'], ['journey'], ['activity']]) {
       queryClient.invalidateQueries({ queryKey: key });
     }
   };
+  // The tick shows at once; if the server refuses, the task goes back as it was and a toast says so
   const updateItem = useMutation({
-    mutationFn: async ({ itemId, status }: { itemId: string; status: ItemStatus; title: string }) => {
+    mutationFn: async ({ itemId, status }: TaskChange) => {
       await apiClient.patch(`/roadmap/${careerId}/items/${itemId}/status`, { status });
+    },
+    onMutate: async (vars) => {
+      const key = ['roadmap', careerId];
+      await queryClient.cancelQueries({ queryKey: key, exact: true });
+      const previous = queryClient.getQueryData<RoadmapResponse | null>(key);
+      queryClient.setQueryData<RoadmapResponse | null>(key, (old) =>
+        old ? { ...old, phases: old.phases.map((p) => ({ ...p, items: p.items.map((i) => (String(i._id) === vars.itemId ? { ...i, status: vars.status } : i)) })) } : old
+      );
+      return { previous, key };
+    },
+    onError: (err, vars, context) => {
+      if (context) queryClient.setQueryData(context.key, context.previous);
+      addToast({ type: 'error', message: `“${vars.title}” could not be saved, so it is back as it was. ${messageOf(err, '')}`.trim() });
     },
     onSuccess: (_d, vars) => {
       setAnnounce(vars.status === 'completed' ? `${vars.title} marked done.` : `${vars.title} marked not done.`);
-      invalidate();
+      if (vars.status === 'completed' && !vars.isUndo) {
+        addToast({
+          type: 'success',
+          message: `Marked “${vars.title}” done.`,
+          action: { label: 'Undo', onClick: () => updateItem.mutate({ itemId: vars.itemId, status: vars.from, from: 'completed', title: vars.title, isUndo: true }) },
+        });
+      }
     },
+    onSettled: () => invalidate(),
   });
   const regenerate = useMutation({
     mutationFn: async () => (await apiClient.post(`/roadmap/${careerId}/regenerate`)).data.data.roadmap,
@@ -211,7 +244,6 @@ export const LearningJourneyWorkspace: React.FC = () => {
       </p>
       {header}
 
-      {updateItem.isError && <Notice tone="danger">{messageOf(updateItem.error, 'That change could not be saved.')}</Notice>}
       {regenerate.isError && <Notice tone="danger">{messageOf(regenerate.error, 'The roadmap could not be rebuilt.')}</Notice>}
 
       {lastChange && (
@@ -277,7 +309,7 @@ export const LearningJourneyWorkspace: React.FC = () => {
                             className="mt-1 h-4 w-4 shrink-0 accent-[#0f766e]"
                             checked={item.status === 'completed' || item.status === 'skipped'}
                             disabled={busy || item.status === 'skipped'}
-                            onChange={(e) => updateItem.mutate({ itemId: item._id, status: e.target.checked ? 'completed' : 'not_started', title: item.title })}
+                            onChange={(e) => updateItem.mutate({ itemId: item._id, status: e.target.checked ? 'completed' : 'not_started', from: item.status, title: item.title })}
                           />
                           <div className="min-w-0 flex-1">
                             <label htmlFor={inputId} className={cx('block break-words text-sm font-medium', done(item.status) ? 'text-sb-muted line-through' : 'text-sb-ink')}>
@@ -316,11 +348,14 @@ export const LearningJourneyWorkspace: React.FC = () => {
             {history.data !== null && (
               <Card title="Why the plan changed" description="Each time the roadmap was rebuilt, what was added and removed, and why." testId="roadmap-history">
                 {history.isLoading ? (
-                  <p role="status" className="text-sm text-sb-muted">
-                    Loading…
-                  </p>
+                  <SkeletonBlock label="Loading the plan's history" lines={4} />
                 ) : history.isError ? (
-                  <p className="text-sm text-sb-muted">The history could not be loaded.</p>
+                  <p className="text-sm text-sb-muted">
+                    The history could not be loaded.{' '}
+                    <Button size="sm" variant="ghost" onClick={() => history.refetch()}>
+                      Try again
+                    </Button>
+                  </p>
                 ) : planChanges.length === 0 ? (
                   <p className="text-sm text-sb-muted">No changes to this plan yet.</p>
                 ) : (
@@ -340,6 +375,9 @@ export const LearningJourneyWorkspace: React.FC = () => {
           </aside>
         </div>
       )}
+
+      {/* Without a career picked here, the server follows the target (else the closest match) and says which */}
+      <JourneyTimeline variant="full" careerId={selectedCareerId} />
 
       {phases.length > 0 && <StudyPlanPanel careerId={careerId} />}
       <PracticeProjectsPanel careerId={careerId} />
