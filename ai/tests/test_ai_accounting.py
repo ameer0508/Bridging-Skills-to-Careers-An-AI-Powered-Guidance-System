@@ -42,7 +42,7 @@ def test_skill_normalization_reports_no_model_usage(client, skills):
     res = client.post("/api/v1/skills/normalize", json={"skills": skills})
     assert res.status_code == 200
     body = res.json()
-    _assert_deterministic(body, "semantic_skill_engine")
+    _assert_deterministic(body, "rule_based_skill_engine")
     assert isinstance(body["normalized_skills"], list), "the backward-compatible root key is kept"
 
 
