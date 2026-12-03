@@ -44,7 +44,7 @@ export const TextLink: React.FC<{ to: string; children: React.ReactNode; classNa
 
 /** The page container. `sb-ui` scopes the teal focus outline and the body font. */
 export const Page: React.FC<{ children: React.ReactNode; className?: string; testId?: string }> = ({ children, className, testId }) => (
-  <div className={cx('sb-ui mx-auto w-full max-w-6xl space-y-6 px-4 pb-16 pt-6 font-sb-body text-sb-ink sm:px-6', className)} data-testid={testId}>
+  <div className={cx('sb-ui sb-enter mx-auto w-full max-w-6xl space-y-6 px-4 pb-24 pt-6 font-sb-body text-sb-ink sm:px-6 md:pb-16', className)} data-testid={testId}>
     {children}
   </div>
 );
@@ -287,18 +287,46 @@ export const ProgressBar: React.FC<{ value: number; label: string; tone?: 'accen
 
 // ─── Loading ────────────────────────────────────────────────────────────────
 
-/** A still placeholder while a page loads: no shimmer or pulse. */
+/** A still grey block standing in for content that is loading. Decorative: pair it with a status text. */
+export const Skeleton: React.FC<{ className?: string }> = ({ className }) => <div aria-hidden="true" className={cx('sb-skeleton', className)} />;
+
+/** A few skeleton lines inside a card-sized area, with the loading text for screen readers. */
+export const SkeletonBlock: React.FC<{ label: string; lines?: number; className?: string; testId?: string }> = ({ label, lines = 3, className, testId }) => (
+  <div aria-busy="true" className={cx('space-y-2.5', className)} data-testid={testId}>
+    <span role="status" className="sr-only">
+      {label}
+    </span>
+    {Array.from({ length: lines }, (_, i) => (
+      <Skeleton key={i} className={cx('h-3.5', i === lines - 1 ? 'w-2/3' : 'w-full')} />
+    ))}
+  </div>
+);
+
+/** A still placeholder in the shape of a page while it loads: header, a wide card and three tiles. */
 export const PageLoading: React.FC<{ label: string }> = ({ label }) => (
   <Page>
     <div aria-busy="true" className="space-y-6">
-      <p role="status" className="text-sm text-sb-muted">
+      <span role="status" className="sr-only">
         {label}…
-      </p>
-      <div className={cx(cardClass, 'h-32')} />
+      </span>
+      <div className="space-y-2.5">
+        <Skeleton className="h-7 w-48" />
+        <Skeleton className="h-4 w-full max-w-xl" />
+      </div>
+      <div className={cx(cardClass, 'space-y-3 p-5')}>
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-3.5 w-full" />
+        <Skeleton className="h-3.5 w-5/6" />
+        <Skeleton className="h-9 w-36" />
+      </div>
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className={cx(cardClass, 'h-28')} />
-        <div className={cx(cardClass, 'h-28')} />
-        <div className={cx(cardClass, 'h-28')} />
+        {[0, 1, 2].map((i) => (
+          <div key={i} className={cx(cardClass, 'space-y-3 p-5')}>
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-7 w-16" />
+            <Skeleton className="h-3.5 w-32" />
+          </div>
+        ))}
       </div>
     </div>
   </Page>
@@ -308,12 +336,38 @@ export const PageLoading: React.FC<{ label: string }> = ({ label }) => (
 
 // ─── Dialog ─────────────────────────────────────────────────────────────────
 
+/** A panel that slides in from the right over the page, for longer reading such as a score receipt. */
+export const Sheet: React.FC<{ title: string; description?: React.ReactNode; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; testId?: string }> = ({
+  title,
+  description,
+  onClose,
+  children,
+  footer,
+  testId,
+}) => (
+  <DialogFrame onClose={onClose} label={title} side="right">
+    <div className="sb-ui sb-sheet flex h-full w-full max-w-2xl flex-col border-l border-sb-line bg-white font-sb-body text-sb-ink" data-testid={testId}>
+      <div className="flex items-start justify-between gap-3 border-b border-sb-line px-5 py-4 sm:px-6">
+        <div className="min-w-0">
+          <h2 className="font-sb-heading text-lg font-semibold">{title}</h2>
+          {description && <p className="mt-0.5 text-sm text-sb-muted">{description}</p>}
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close" className={cx('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-sb-muted hover:bg-sb-page', focusRing)}>
+          <X className="h-4 w-4" aria-hidden="true" />
+        </button>
+      </div>
+      <div className="flex-1 overflow-y-auto px-5 py-5 text-sm sm:px-6">{children}</div>
+      {footer && <div className="border-t border-sb-line px-5 py-3 text-xs text-sb-muted sm:px-6">{footer}</div>}
+    </div>
+  </DialogFrame>
+);
+
 /** A modal dialog: focus stays inside, Escape closes it, focus returns to what opened it. */
 export const Dialog: React.FC<{ title: string; onClose: () => void; children: React.ReactNode; footer?: React.ReactNode; testId?: string }> = ({ title, onClose, children, footer, testId }) => {
   const id = useId();
   return (
     <DialogFrame onClose={onClose} label={title}>
-      <div className="sb-ui flex max-h-[92vh] w-full max-w-lg flex-col rounded-t-sb-lg border border-sb-line bg-white font-sb-body text-sb-ink sm:rounded-sb-lg" data-testid={testId} aria-describedby={id}>
+      <div className="sb-ui sb-enter flex max-h-[92vh] w-full max-w-lg flex-col rounded-t-sb-lg border border-sb-line bg-white font-sb-body text-sb-ink sm:rounded-sb-lg" data-testid={testId} aria-describedby={id}>
         <div className="flex items-start justify-between gap-3 border-b border-sb-line px-5 py-4">
           <h2 className="font-sb-heading text-lg font-semibold">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className={cx('inline-flex h-8 w-8 items-center justify-center rounded-md text-sb-muted hover:bg-sb-page', focusRing)}>

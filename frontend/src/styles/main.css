@@ -903,3 +903,51 @@ button:active {
 .sb-ui button:active {
   transform: none;
 }
+
+/* Subtle entry motion for pages, sheets and toasts: a 150 ms fade with a 4px rise. Nothing
+   loops, and all of it is switched off for people who ask for reduced motion. */
+@keyframes sb-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sb-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sb-enter,
+.sb-toast {
+  animation: sb-enter 150ms ease-out both;
+}
+.sb-sheet {
+  animation: sb-slide-in 150ms ease-out both;
+}
+/* Skeleton blocks: still shapes in the line colour, no shimmer */
+.sb-skeleton {
+  background-color: var(--color-sb-line);
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-enter,
+  .sb-toast,
+  .sb-sheet {
+    animation: none;
+  }
+  .sb-ui *,
+  .sb-ui *::before,
+  .sb-ui *::after {
+    transition-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
