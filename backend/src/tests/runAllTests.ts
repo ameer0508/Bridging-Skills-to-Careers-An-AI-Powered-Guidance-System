@@ -18,6 +18,7 @@ import { runScoringAccuracyTests } from './scoring_accuracy.test.js';
 import { runInterviewEvaluationTests } from './interview_evaluation.test.js';
 import { runResumeLifecycleTests } from './resume_lifecycle.test.js';
 import { runInterviewQuestionTests } from './interview_questions.test.js';
+import { runInterviewConceptTests } from './interview_concepts.test.js';
 import { runOpportunityTrackingTests } from './opportunity_tracking.test.js';
 import { runChatReliabilityTests } from './chat_reliability.test.js';
 import { runCorsOriginTests } from './cors_origin.test.js';
@@ -106,6 +107,7 @@ async function runAll() {
     await runInterviewEvaluationTests();
     await runResumeLifecycleTests();
     await runInterviewQuestionTests();
+    await runInterviewConceptTests();
     await runOpportunityTrackingTests();
     await runChatReliabilityTests();
     await runCorsOriginTests();
