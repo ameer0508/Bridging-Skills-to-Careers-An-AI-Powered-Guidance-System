@@ -63,49 +63,9 @@ export const AIOrchestratorDashboard: React.FC = () => {
     },
   });
 
-  // Query 3: Top Career Matches for Default Goal Grounding
-  const { data: matchesData } = useQuery({
-    // The bare list is cached under its own key: ['careers', 'matches'] holds { matches }
-    queryKey: ['careers', 'matches', 'list'],
-    queryFn: async () => {
-      try {
-        const response = await apiClient.get('/careers/matches');
-        return response.data.data.matches || [];
-      } catch {
-        return [];
-      }
-    },
-  });
+  // Only the modules the server lists; nothing is invented when the list is empty or fails to load
+  const agentsList: IAgentMetadata[] = useMemo(() => agentsData ?? [], [agentsData]);
 
-
-  const matches = matchesData || [];
-  const topMatch = matches[0] || null;
-  const topCareerTitle = topMatch?.careerId?.title || '';
-
-  // Derived Telemetry
-  const agentsList: IAgentMetadata[] = useMemo(() => {
-    if (agentsData && agentsData.length > 0) return agentsData;
-    return [
-      {
-        id: 'orchestrator',
-        name: 'Multi-Agent Orchestrator',
-        version: '2.4.0',
-        status: 'ACTIVE',
-        route: '/orchestrator',
-        category: 'CORE',
-        purpose: 'Coordinates multi-agent DAG workflows, task scheduling, and conflict arbitration.',
-        capabilities: ['4-Phase DAG Workflow Execution', 'Inter-Agent Dependency Resolution'],
-        inputContracts: ['User Career Goal', 'Candidate Snapshot State'],
-        outputContracts: ['Synthesized Strategy Plan', 'Task Execution DAG'],
-        tools: ['TaskPlanner', 'DependencyManager', 'ExecutionScheduler'],
-        upstreamDependencies: [],
-        downstreamDependents: ['career_agent', 'skill_agent', 'interview_agent'],
-        candidateContext: { targetCareer: topCareerTitle },
-      },
-    ] as IAgentMetadata[];
-  }, [agentsData, topCareerTitle]);
-
-  const activeAgentsCount = agentsList.filter((a) => a.status === 'ACTIVE').length;
   const latestLatency = currentExecution?.latencyMs ?? 0;
 
   // Handler: Execute Multi-Agent Workflow DAG
@@ -173,7 +133,7 @@ export const AIOrchestratorDashboard: React.FC = () => {
         greeting="Overview"
         title="Module Overview"
         description="A module-by-module overview of your stored SkillBridge data: career match, skills, readiness, roadmap, jobs and interviews. It summarises saved results and does not run autonomous AI agents."
-        aiSummary={`${activeAgentsCount} modules summarised`}
+        aiSummary={`${agentsList.length} modules summarised`}
         stats={[
           {
             label: 'Modules',
@@ -201,7 +161,6 @@ export const AIOrchestratorDashboard: React.FC = () => {
         onCompanyChange={setTargetCompany}
         isExecuting={isExecuting}
         onExecute={handleExecuteWorkflow}
-        activeAgentsCount={activeAgentsCount}
         totalAgentsCount={agentsList.length}
         latestLatencyMs={latestLatency}
         workflowStatus={workflowStatus}

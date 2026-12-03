@@ -206,15 +206,6 @@ export const AgentTopologyNetwork: React.FC<AgentTopologyNetworkProps> = ({
                         : 'bg-aurora-canvas/60 border-aurora-line text-aurora-muted hover:border-aurora-line'
                     }`}
                   >
-                    {/* Node Status Dot */}
-                    <span
-                      className={`w-2 h-2 rounded-full shrink-0 ${
-                        agent.status === 'ACTIVE'
-                          ? 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
-                          : 'bg-amber-400'
-                      }`}
-                    />
-
                     <div>
                       <div className="flex items-center gap-1.5">
                         <span className="text-xs font-bold whitespace-nowrap block">
@@ -262,7 +253,6 @@ export const AgentTopologyNetwork: React.FC<AgentTopologyNetworkProps> = ({
               <tr>
                 <th className="p-3">Agent Identity</th>
                 <th className="p-3">Category</th>
-                <th className="p-3">Status</th>
                 <th className="p-3">Primary Purpose</th>
                 <th className="p-3">Core Tool</th>
                 <th className="p-3 text-right">Action</th>
@@ -278,20 +268,10 @@ export const AgentTopologyNetwork: React.FC<AgentTopologyNetworkProps> = ({
                   }`}
                 >
                   <td className="p-3 font-bold text-aurora-ink flex items-center gap-2">
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        agent.status === 'ACTIVE' ? 'bg-emerald-400' : 'bg-amber-400'
-                      }`}
-                    />
                     <span>{agent.name}</span>
                     <span className="text-[10px] text-aurora-muted">v{agent.version}</span>
                   </td>
                   <td className="p-3 text-aurora-muted">{agent.category}</td>
-                  <td className="p-3">
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                      {agent.status}
-                    </span>
-                  </td>
                   <td className="p-3 text-aurora-muted max-w-sm truncate">{agent.purpose}</td>
                   <td className="p-3 text-aurora-indigo">{agent.tools[0] || 'Core Engine'}</td>
                   <td className="p-3 text-right">
