@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { BellRing, History, StickyNote, Trash2 } from 'lucide-react';
 import { APPLICATION_STATUS_LABEL, formatDateTime } from './jobFormat';
-import type { OpportunityItem } from './OpportunityStreamFeed';
+import type { OpportunityItem } from './jobTypes';
+import { buttonClass } from '../../../design/sb';
 
 interface ApplicationTrackerPanelProps {
   opportunity: OpportunityItem;
@@ -42,17 +43,17 @@ export const ApplicationTrackerPanel: React.FC<ApplicationTrackerPanelProps> = (
   const history = opportunity.statusHistory || [];
   const notesChanged = notes !== (opportunity.notes || '');
   const fieldClass =
-    'w-full rounded-xl bg-aurora-canvas/60 border border-aurora-line px-3 py-2 text-xs text-aurora-ink placeholder:text-aurora-muted focus:outline-none focus:border-aurora-violet/25';
-  const labelClass = 'text-[10px] font-bold uppercase tracking-wider text-aurora-muted flex items-center gap-1.5';
+    'w-full rounded-xl bg-sb-page border border-sb-line px-3 py-2 text-xs text-sb-ink placeholder:text-sb-muted focus:outline-none focus:border-teal-200';
+  const labelClass = 'text-[10px] font-bold uppercase tracking-wider text-sb-muted flex items-center gap-1.5';
 
   return (
     <section
       aria-label="Application tracking"
-      className="rounded-3xl border border-aurora-line bg-aurora-canvas/60 p-5 space-y-5"
+      className="rounded-sb-lg border border-sb-line bg-white p-5 space-y-5"
       data-testid="application-tracker"
     >
       <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-bold text-aurora-ink">Application tracking</h3>
+        <h3 className="text-sm font-bold text-sb-ink">Application tracking</h3>
         {opportunity.isSample && (
           <span className="px-2 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-700 text-[10px] font-bold">
             Demo listing
@@ -75,12 +76,12 @@ export const ApplicationTrackerPanel: React.FC<ApplicationTrackerPanelProps> = (
           className={fieldClass}
         />
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-aurora-muted">{notes.length} / 2000</span>
+          <span className="text-[10px] text-sb-muted">{notes.length} / 2000</span>
           <button
             type="button"
             onClick={() => onSaveNotes(notes)}
             disabled={!notesChanged || isSaving}
-            className="py-1.5 px-3 rounded-lg [background:var(--aurora-gradient-action)] hover:brightness-110 text-aurora-ink text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className={buttonClass('primary', 'sm')}
           >
             Save notes
           </button>
@@ -93,13 +94,13 @@ export const ApplicationTrackerPanel: React.FC<ApplicationTrackerPanelProps> = (
           <BellRing className="w-3.5 h-3.5" /> Follow-up reminder
         </span>
         {opportunity.reminderAt ? (
-          <p className={`text-xs ${opportunity.reminderDue ? 'text-amber-700 font-bold' : 'text-aurora-muted'}`} data-testid="reminder-status">
+          <p className={`text-xs ${opportunity.reminderDue ? 'text-amber-700 font-bold' : 'text-sb-muted'}`} data-testid="reminder-status">
             {opportunity.reminderDue ? 'Due now: ' : 'Set for '}
             {formatDateTime(opportunity.reminderAt)}
             {opportunity.reminderNote ? ` — ${opportunity.reminderNote}` : ''}
           </p>
         ) : (
-          <p className="text-xs text-aurora-muted" data-testid="reminder-status">No reminder set.</p>
+          <p className="text-xs text-sb-muted" data-testid="reminder-status">No reminder set.</p>
         )}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           <div>
@@ -132,7 +133,7 @@ export const ApplicationTrackerPanel: React.FC<ApplicationTrackerPanelProps> = (
               type="button"
               onClick={() => onSetReminder(null, '')}
               disabled={isSaving}
-              className="py-1.5 px-3 rounded-lg bg-aurora-canvas hover:bg-aurora-canvas border border-aurora-line text-aurora-ink text-xs font-bold cursor-pointer disabled:opacity-40"
+              className={buttonClass('secondary', 'sm')}
             >
               Clear reminder
             </button>
@@ -142,7 +143,7 @@ export const ApplicationTrackerPanel: React.FC<ApplicationTrackerPanelProps> = (
             // 09:00 local time on the chosen day
             onClick={() => onSetReminder(new Date(`${reminderDate}T09:00:00`).toISOString(), reminderNote)}
             disabled={!reminderDate || isSaving}
-            className="py-1.5 px-3 rounded-lg [background:var(--aurora-gradient-action)] hover:brightness-110 text-aurora-ink text-xs font-bold cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+            className={buttonClass('primary', 'sm')}
           >
             {opportunity.reminderAt ? 'Update reminder' : 'Set reminder'}
           </button>
@@ -157,28 +158,28 @@ export const ApplicationTrackerPanel: React.FC<ApplicationTrackerPanelProps> = (
         {history.length > 0 ? (
           <ol className="space-y-1.5" data-testid="status-history">
             {history.map((entry, index) => (
-              <li key={`${entry.status}-${entry.changedAt}-${index}`} className="text-xs text-aurora-muted flex flex-wrap gap-x-2">
-                <span className="font-bold text-aurora-ink">{APPLICATION_STATUS_LABEL[entry.status] || entry.status}</span>
-                <span className="text-aurora-muted">{formatDateTime(entry.changedAt)}</span>
-                {entry.note && <span className="text-aurora-muted">— {entry.note}</span>}
+              <li key={`${entry.status}-${entry.changedAt}-${index}`} className="text-xs text-sb-muted flex flex-wrap gap-x-2">
+                <span className="font-bold text-sb-ink">{APPLICATION_STATUS_LABEL[entry.status] || entry.status}</span>
+                <span className="text-sb-muted">{formatDateTime(entry.changedAt)}</span>
+                {entry.note && <span className="text-sb-muted">— {entry.note}</span>}
               </li>
             ))}
           </ol>
         ) : (
-          <p className="text-xs text-aurora-muted">No status changes recorded yet.</p>
+          <p className="text-xs text-sb-muted">No status changes recorded yet.</p>
         )}
       </div>
 
       {/* Remove */}
-      <div className="pt-3 border-t border-aurora-line">
+      <div className="pt-3 border-t border-sb-line">
         {confirmingRemove ? (
           <div className="flex flex-wrap items-center justify-between gap-2" role="group" aria-label="Confirm removal">
-            <span className="text-xs text-aurora-muted">Remove this job and its notes, reminder and history?</span>
+            <span className="text-xs text-sb-muted">Remove this job and its notes, reminder and history?</span>
             <span className="flex gap-2">
-              <button type="button" onClick={() => setConfirmingRemove(false)} className="py-1.5 px-3 rounded-lg bg-aurora-canvas border border-aurora-line text-aurora-ink text-xs font-bold cursor-pointer">
+              <button type="button" onClick={() => setConfirmingRemove(false)} className={buttonClass('secondary', 'sm')}>
                 Keep
               </button>
-              <button type="button" onClick={onRemove} disabled={isSaving} className="py-1.5 px-3 rounded-lg bg-rose-600 hover:bg-rose-500 text-aurora-ink text-xs font-bold cursor-pointer disabled:opacity-40">
+              <button type="button" onClick={onRemove} disabled={isSaving} className={buttonClass('danger', 'sm')}>
                 Remove
               </button>
             </span>
