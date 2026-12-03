@@ -82,7 +82,7 @@ export async function run({ webUrl, apiUrl }) {
 
     let sessionId = null;
     await t.step('interview room: typed answer, unsupported dictation, consent before the microphone', async () => {
-      await page.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
+      await page.getByRole('button', { name: /^Start a technical round$/ }).click();
       const box = page.locator('textarea').first();
       await box.waitFor({ timeout: 20_000 });
       sessionId = (await api('GET', '/interviews/history')).data.history[0]._id;
@@ -115,7 +115,7 @@ export async function run({ webUrl, apiUrl }) {
     });
 
     await t.step('report: rubric dimensions, scoring source, no hiring prediction', async () => {
-      await page.getByRole('button', { name: /Conclude Round/ }).click();
+      await page.getByRole('button', { name: /^Finish round$/ }).click();
       await page.getByTestId('evaluation-details').first().waitFor({ timeout: 20_000 });
       const text = await bodyText(page);
       expect(/rule-based/i.test(text), 'the scoring source is not named');
@@ -127,7 +127,7 @@ export async function run({ webUrl, apiUrl }) {
 
     await t.step('history: the session is listed and opens by keyboard', async () => {
       await gotoAndSettle(page, `${webUrl}/interview-agent`, 2500);
-      await page.getByRole('button', { name: /Inspect Past Sessions/ }).click();
+      await page.getByRole('button', { name: /^Past rounds/ }).click();
       const item = page.getByTestId('interview-history-item').first();
       await item.waitFor({ timeout: 15_000 });
       await scan('history');

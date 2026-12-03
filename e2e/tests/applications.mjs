@@ -51,10 +51,11 @@ export async function run({ webUrl, apiUrl }) {
 
     await t.step('a job saved from job search is listed as saved, not applied', async () => {
       await gotoAndSettle(page, `${webUrl}/job-agent`, 3000);
-      await page.fill('input[placeholder^="Search by role"]', 'Stack');
-      await page.getByRole('button', { name: 'Search Opportunities' }).click();
+      await page.fill('#job-keyword', 'Stack');
+      await page.getByRole('button', { name: 'Search jobs' }).click();
       await page.waitForTimeout(3000);
-      await page.getByRole('button', { name: 'Save Role' }).first().click();
+      await page.getByRole('button', { name: 'Save job' }).first().click();
+      await page.getByTestId('job-on-board').first().waitFor({ timeout: 15_000 });
       await page.waitForTimeout(2000);
       await gotoAndSettle(page, `${webUrl}/applications`, 2000);
       const item = await page.getByTestId('application-list').innerText();

@@ -62,6 +62,8 @@ export async function run({ webUrl, apiUrl }) {
         if (!careerId) await page.waitForTimeout(500);
       }
       expect(careerId, 'no career match');
+      // The roadmap page opens on the target career when one is set
+      careerId = (await api('GET', '/users/me')).data?.targetCareerId ?? careerId;
     });
 
     let firstItem = null;
@@ -70,60 +72,58 @@ export async function run({ webUrl, apiUrl }) {
       const stored = (await api('GET', `/roadmap/${careerId}`)).data.roadmap;
       const phases = page.getByTestId('roadmap-phase');
       expect((await phases.count()) === stored.phases.length && stored.phases.length > 0, `page shows ${await phases.count()} phases, the API has ${stored.phases.length}`);
-      expect((await page.locator('[data-testid="roadmap-phase"][data-state="current"]').count()) === 1, 'not exactly one current phase');
+      // Every phase is shown with all its tasks; the first phase comes first
       const items = page.getByTestId('roadmap-item');
-      expect((await items.count()) === stored.phases[0].items.length, 'the current phase is not open with its items');
+      const total = stored.phases.reduce((n, p) => n + p.items.length, 0);
+      expect((await items.count()) === total, `page shows ${await items.count()} tasks, the API has ${total}`);
+      expect((await phases.first().innerText()).includes(stored.phases[0].items[0].title), 'the first phase is not first');
       firstItem = stored.phases[0].items[0];
       expect(/0 of \d+ tasks done/i.test(await page.getByTestId('roadmap-progress').innerText()), 'progress does not start at zero');
       return `${stored.phases.length} phases; first item "${firstItem.title}"`;
     });
 
-    await t.step('roadmap: completing an item is stored and survives a reload; undo and skip work', async () => {
-      const row = page.getByTestId('roadmap-item').first();
-      await row.getByRole('button', { name: `Mark Complete: ${firstItem.title}` }).click();
-      await page.locator('[data-testid="roadmap-item"][data-status="completed"]').first().waitFor({ timeout: 15_000 });
+    await t.step('roadmap: completing an item is stored and survives a reload; the toast and the box both undo it', async () => {
       const status = async () => (await api('GET', `/roadmap/${careerId}`)).data.roadmap.phases[0].items[0].status;
+      const box = page.getByRole('checkbox', { name: firstItem.title, exact: true });
+      await box.check();
+      await page.locator('[data-testid="roadmap-item"][data-status="completed"]').first().waitFor({ timeout: 15_000 });
+      await page.getByRole('button', { name: 'Undo' }).waitFor({ timeout: 10_000 });
+      await page.waitForTimeout(1000);
       expect((await status()) === 'completed', 'the completion was not stored');
+      // Undo in the toast puts the task back
+      await page.getByRole('button', { name: 'Undo' }).click();
+      await page.waitForTimeout(1500);
+      expect((await status()) === 'not_started', 'undo from the toast was not stored');
+      await box.check();
+      await page.waitForTimeout(1500);
       await page.reload();
-      await page.getByTestId('roadmap-journey').waitFor({ timeout: 20_000 });
+      await page.getByTestId('roadmap-page').waitFor({ timeout: 20_000 });
       await page.locator('[data-testid="roadmap-item"][data-status="completed"]').first().waitFor({ timeout: 15_000 });
       expect(/^1 of \d+ tasks done/i.test(await page.getByTestId('roadmap-progress').innerText()), 'progress after reload is not one task');
-      await page.getByRole('button', { name: `Undo: ${firstItem.title}` }).click();
-      await page.waitForTimeout(1500);
-      expect((await status()) === 'not_started', 'undo was not stored');
-      await page.getByRole('button', { name: `Skip ${firstItem.title}` }).click();
-      await page.locator('[data-testid="roadmap-item"][data-status="skipped"]').first().waitFor({ timeout: 15_000 });
-      expect((await status()) === 'skipped', 'skip was not stored');
-      await page.getByRole('button', { name: `Undo: ${firstItem.title}` }).click();
+      // Unticking the box after a reload also restores it
+      await page.getByRole('checkbox', { name: firstItem.title, exact: true }).uncheck();
       await page.waitForTimeout(1500);
       expect((await status()) === 'not_started', 'the item was not restored');
     });
 
-    await t.step('roadmap: a skill gap highlights its items, details expand, phases toggle by keyboard', async () => {
-      const gaps = page.getByTestId('roadmap-gaps');
-      if (await gaps.count()) {
-        const chip = gaps.getByRole('button').first();
-        await chip.click();
-        expect((await chip.getAttribute('aria-pressed')) === 'true', 'the gap chip is not pressed');
-        await chip.click();
-      }
-      const details = page.getByRole('button', { name: /^Show details:/ }).first();
-      if (await details.count()) {
-        await details.click();
-        expect((await page.getByRole('button', { name: /^Hide details:/ }).first().getAttribute('aria-expanded')) === 'true', 'details did not open');
-      }
-      const toggle = page.getByTestId('roadmap-phase').nth(1).getByRole('button').first();
-      if (await toggle.count()) {
-        await toggle.focus();
-        const before = await toggle.getAttribute('aria-expanded');
-        await page.keyboard.press('Enter');
-        await page.waitForTimeout(400);
-        expect((await toggle.getAttribute('aria-expanded')) !== before, 'Enter did not toggle the phase');
-      }
+    await t.step('roadmap: tasks are operable by keyboard and the full journey states its basis', async () => {
+      const box = page.getByRole('checkbox', { name: firstItem.title, exact: true });
+      await box.focus();
+      await page.keyboard.press('Space');
+      await page.locator('[data-testid="roadmap-item"][data-status="completed"]').first().waitFor({ timeout: 15_000 });
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(1500);
+      expect((await api('GET', `/roadmap/${careerId}`)).data.roadmap.phases[0].items[0].status === 'not_started', 'Space did not toggle the task');
+      const journey = page.getByTestId('journey');
+      await journey.waitFor({ timeout: 15_000 });
+      expect(Boolean(await journey.getAttribute('data-basis')), 'the journey does not state its basis');
+      const points = Number(await journey.getAttribute('data-points'));
+      expect((await page.getByTestId('journey-chart').count()) === (points >= 2 ? 1 : 0), `chart drawn with ${points} point(s)`);
     });
 
-    await t.step('roadmap: reminders are opt-in and stored', async () => {
-      const box = page.getByTestId('roadmap-reminders').getByRole('checkbox');
+    await t.step('learning activity: reminders are opt-in and stored', async () => {
+      await gotoAndSettle(page, `${webUrl}/activity`, 2000);
+      const box = page.getByRole('checkbox', { name: /^Reminders:/ });
       expect(!(await box.isChecked()), 'reminders are on by default');
       await box.check();
       await page.waitForTimeout(1200);
@@ -131,6 +131,7 @@ export async function run({ webUrl, apiUrl }) {
       await box.uncheck();
       await page.waitForTimeout(1200);
       expect((await api('GET', '/activity')).data.preferences.reminders === false, 'the opt-out was not stored');
+      await gotoAndSettle(page, `${webUrl}/roadmap`, 2500);
     });
 
     await t.step('practice projects: a brief opens with its tasks and can be taken on', async () => {
@@ -152,8 +153,7 @@ export async function run({ webUrl, apiUrl }) {
     });
 
     await t.step('skill checks: deep link, progress, confirmation before submitting, review', async () => {
-      await page.getByTestId('roadmap-skill-checks').getByRole('link', { name: 'Open skill checks' }).click();
-      await page.waitForURL('**/career-lab?tab=verify', { timeout: 15_000 });
+      await gotoAndSettle(page, `${webUrl}/career-lab?tab=verify`, 2000);
       expect((await page.getByRole('tab', { selected: true }).innerText()).trim() === 'Verify skills', 'the deep link did not open the Verify tab');
       const tile = page.locator('[data-testid="assessable-skill"][data-skill="Git"]');
       await tile.getByRole('button').click();
@@ -253,7 +253,7 @@ export async function run({ webUrl, apiUrl }) {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', storageState: await context.storageState() });
       const p = await ctx.newPage();
       await p.goto(`${webUrl}/roadmap`);
-      await p.getByTestId('roadmap-journey').waitFor({ timeout: 20_000 });
+      await p.getByTestId('roadmap-page').waitFor({ timeout: 20_000 });
       await p.waitForTimeout(150);
       const opacity = await p.locator('[data-testid="roadmap-item"]').first().evaluate((el) => getComputedStyle(el.closest('[data-testid="roadmap-phase"]')).opacity);
       expect(opacity === '1', `the journey is still fading in (${opacity})`);
