@@ -3,13 +3,15 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { messageOf } from '../../../lib/collections';
 import { useAuthStore } from '../../../store/authStore';
-import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Notice, Page, PageHeader, PageLoading, cx, focusRing, inputClass } from '../../../design/sb';
+import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Notice, Page, PageHeader, PageLoading, SkeletonBlock, cx, focusRing, inputClass } from '../../../design/sb';
 import { RecordSummary } from '../../user/components/RecordCard';
 import { useUserRecord } from '../../user/useUserData';
 import { PROFILE_KEY, RECORD_KEY, userApi } from '../../user/userApi';
 import { CareerExplanationPanel } from '../aurora/CareerExplanationPanel';
 import type { CareerMatchData } from '../aurora/types';
 import { useCareerMatches, useReadinessList } from '../careersApi';
+import { ScoreButton, ScoreReceiptView } from './ScoreReceipt';
+import { WhatIfPanel } from './WhatIfPanel';
 
 type Row = NonNullable<CareerMatchData['breakdown']>[number];
 
@@ -85,9 +87,7 @@ const TargetDialog: React.FC<{ match: CareerMatchData; onClose: () => void; onDo
       <div className="space-y-4">
         <p className="text-sb-muted">Your readiness, roadmap and next steps will be worked out for {title}. Nothing you have done is lost.</p>
         {record.isLoading ? (
-          <p role="status" className="text-sb-muted">
-            Loading what you keep…
-          </p>
+          <SkeletonBlock label="Loading what you keep" lines={3} />
         ) : record.data ? (
           <div className="space-y-2">
             <p className="font-semibold text-sb-ink">You keep</p>
@@ -116,6 +116,7 @@ export const CareersPage: React.FC = () => {
   const [confirming, setConfirming] = useState(false);
   const [announce, setAnnounce] = useState('');
   const [moved, setMoved] = useState(0);
+  const [receiptFor, setReceiptFor] = useState<string | null>(null);
   const detailRef = useRef<HTMLHeadingElement>(null);
 
   const list = useMemo(() => matches.data?.matches ?? [], [matches.data]);
@@ -235,24 +236,49 @@ export const CareersPage: React.FC = () => {
           <dl className="grid grid-cols-2 gap-3">
             <div className="rounded-sb border border-sb-line p-4">
               <dt className="text-[13px] font-medium text-sb-muted">Match</dt>
-              <dd className="font-sb-heading text-[28px] font-semibold leading-tight" data-testid="career-match">
-                {selected.matchScore}%
+              <dd className="font-sb-heading text-[28px] font-semibold leading-tight">
+                <ScoreButton
+                  label={`Match ${selected.matchScore}%. Why this score?`}
+                  expanded={receiptFor === selected.careerId._id}
+                  onClick={() => setReceiptFor(selected.careerId._id)}
+                  testId="career-match-why"
+                >
+                  <span data-testid="career-match">{selected.matchScore}%</span>
+                </ScoreButton>
               </dd>
             </div>
             <div className="rounded-sb border border-sb-line p-4">
               <dt className="text-[13px] font-medium text-sb-muted">Readiness</dt>
-              <dd className="font-sb-heading text-[28px] font-semibold leading-tight" data-testid="career-readiness">
-                {record ? `${record.overallScore}%` : <span className="block py-1.5 text-base text-sb-muted">Not measured yet</span>}
+              <dd className="font-sb-heading text-[28px] font-semibold leading-tight">
+                {record ? (
+                  <ScoreButton
+                    label={`Readiness ${record.overallScore}%. Why this score?`}
+                    expanded={receiptFor === selected.careerId._id}
+                    onClick={() => setReceiptFor(selected.careerId._id)}
+                    testId="career-readiness-why"
+                  >
+                    <span data-testid="career-readiness">{record.overallScore}%</span>
+                  </ScoreButton>
+                ) : (
+                  <span className="block py-1.5 text-base text-sb-muted" data-testid="career-readiness">
+                    Not measured yet
+                  </span>
+                )}
               </dd>
             </div>
           </dl>
           <p className="text-sm text-sb-muted">{MATCH_VS_READINESS}</p>
+          {receiptFor === selected.careerId._id && (
+            <ScoreReceiptView careerId={selected.careerId._id} careerTitle={selected.careerId.title} onClose={() => setReceiptFor(null)} />
+          )}
 
           <div className="grid gap-3 md:grid-cols-3">
             <RequirementBox title="You have" hint="Used in a role or project." items={parts.have} tone="success" testId="career-have" />
             {parts.proof && <RequirementBox title="Needs proof" hint="Matched, but only listed or inferred from a related skill." items={parts.proof} tone="warning" testId="career-needs-proof" />}
             <RequirementBox title="Missing" hint="Not in your evidence yet." items={parts.missing} tone="neutral" testId="career-missing" />
           </div>
+
+          <WhatIfPanel key={selected.careerId._id} careerId={selected.careerId._id} missing={parts.missing} needsProof={parts.proof ?? []} />
 
           <div className="flex flex-wrap gap-2">
             <ButtonLink to="/skills" size="sm">

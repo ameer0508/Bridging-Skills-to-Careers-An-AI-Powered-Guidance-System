@@ -1,6 +1,7 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Button, Card, inputClass, labelClass } from '../../../design/sb';
+import { Button, Card, SkeletonBlock, inputClass, labelClass } from '../../../design/sb';
 import { messageOf } from '../../../lib/collections';
 import { useProfile } from '../useUserData';
 import { PROFILE_KEY, RECORD_KEY, userApi, type Education, type MeProfile } from '../userApi';
@@ -61,9 +62,7 @@ export const EducationCard: React.FC = () => {
   if (profile.isLoading) {
     return (
       <Card title="Education">
-        <p role="status" className="text-sm text-sb-muted">
-          Loading…
-        </p>
+        <SkeletonBlock label="Loading your education" lines={4} />
       </Card>
     );
   }
@@ -76,6 +75,14 @@ const EducationForm: React.FC<{ stored: Education | null }> = ({ stored }) => {
   const [draft, setDraft] = useState<Draft>(() => toDraft(stored));
   const [problem, setProblem] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const location = useLocation();
+  // Links such as the score receipt's "Add your education" land on /resume#education
+  useEffect(() => {
+    if (location.hash !== '#education') return;
+    const el = document.getElementById('education');
+    el?.scrollIntoView({ block: 'start' });
+    el?.focus({ preventScroll: true });
+  }, [location.hash]);
   const set = (key: keyof Draft) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setDraft((d) => ({ ...d, [key]: e.target.value }));
     setSaved(false);
@@ -90,6 +97,8 @@ const EducationForm: React.FC<{ stored: Education | null }> = ({ stored }) => {
       queryClient.invalidateQueries({ queryKey: PROFILE_KEY });
       queryClient.invalidateQueries({ queryKey: RECORD_KEY });
       queryClient.invalidateQueries({ queryKey: ['readiness'] });
+      // Score receipts and what-if results read the education record
+      queryClient.invalidateQueries({ queryKey: ['careers'] });
       setSaved(true);
     },
   });
@@ -112,7 +121,7 @@ const EducationForm: React.FC<{ stored: Education | null }> = ({ stored }) => {
   );
 
   return (
-    <Card title="Education" description="Your degree counts towards readiness. Leave anything you do not want to share empty." testId="education-form">
+    <Card title="Education" description="Your degree counts towards readiness. Leave anything you do not want to share empty." testId="education-form" attrs={{ id: 'education', tabIndex: -1 }}>
       <form onSubmit={onSubmit} noValidate className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
           {field('degree', 'Degree', { placeholder: 'e.g. B.Tech', autoComplete: 'off', maxLength: 120 })}
