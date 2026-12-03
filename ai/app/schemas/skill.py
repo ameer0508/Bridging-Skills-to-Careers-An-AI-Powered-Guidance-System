@@ -33,7 +33,7 @@ class NormalizedSkill(BaseModel):
     transferable_skills: List[str] = Field(default_factory=list)
     evidence: List[str] = Field(default_factory=list)
     confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Estimate reported by an AI model when one produced this value. None when no confidence was measured, which is always the case for the rule-based parser.")
-    source: str = Field(default="semantic_skill_engine")
+    source: str = Field(default="rule_based_skill_engine")
 
 class NormalizedSkillResponse(BaseModel):
     normalized_skills: List[NormalizedSkill] = Field(..., description="The list of normalized skills.")

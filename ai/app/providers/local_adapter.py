@@ -100,6 +100,11 @@ class LocalModelAdapter(BaseAIProvider):
         return int(_env_number("LOCAL_MODEL_STRUCTURED_MAX_TOKENS", 768, 16))
 
     @staticmethod
+    def interview_questions_max_tokens() -> int:
+        # Up to ten questions with their expected concepts do not fit the default structured budget
+        return int(_env_number("LOCAL_MODEL_INTERVIEW_QUESTIONS_MAX_TOKENS", 1536, 16))
+
+    @staticmethod
     def explanation_max_tokens() -> int:
         # A short paragraph (at most about 150 words); longer output is cut off and then rejected
         return int(_env_number("LOCAL_MODEL_EXPLANATION_MAX_TOKENS", 320, 16))
@@ -226,15 +231,16 @@ class LocalModelAdapter(BaseAIProvider):
             return None
         return {"prompt_tokens": stats["prompt_tokens"], "completion_tokens": stats.get("completion_tokens") or 0}
 
-    def _execute_prompt(self, prompt: str, schema_class: Any, tag: str) -> UnifiedAIResponse:
+    def _execute_prompt(self, prompt: str, schema_class: Any, tag: str, max_tokens: Optional[int] = None) -> UnifiedAIResponse:
         start_time = time.time()
+        num_predict = max_tokens or self.structured_max_tokens()
         try:
             # Ollama constrains the output to the schema; it is still validated here, and anything
             # that does not validate is a failure, never a partial success
-            raw_text, stats = self._call_local_api(prompt, self.structured_max_tokens(), schema_class.model_json_schema())
+            raw_text, stats = self._call_local_api(prompt, num_predict, schema_class.model_json_schema())
             latency = (time.time() - start_time) * 1000
             if stats.get("done_reason") == "length":
-                raise ValueError(f"Structured output was cut off at {self.structured_max_tokens()} tokens.")
+                raise ValueError(f"Structured output was cut off at {num_predict} tokens.")
             try:
                 parsed_data = schema_class.model_validate_json(raw_text)
             except Exception as exc:
@@ -320,6 +326,21 @@ class LocalModelAdapter(BaseAIProvider):
                 model=self._model_name,
                 latency_ms=latency,
             )
+
+    def evaluate_interview_answer(
+        self, question: str, category: str, expected_concepts: List[str], role_title: str, answer: str, schema_class: Any
+    ) -> UnifiedAIResponse:
+        """Same prompt and schema validation as GeminiProvider.evaluate_interview_answer."""
+        from app.prompts.interview_prompts import build_interview_evaluation_prompt
+        prompt = build_interview_evaluation_prompt(question, category, expected_concepts, role_title, answer)
+        return self._execute_prompt(prompt, schema_class, "interview_evaluation")
+
+    def generate_interview_questions(self, context: Dict[str, Any], schema_class: Any) -> UnifiedAIResponse:
+        """Same prompt and schema validation as GeminiProvider.generate_interview_questions."""
+        from app.prompts.interview_prompts import build_interview_questions_prompt
+        prompt = build_interview_questions_prompt(**context)
+        return self._execute_prompt(prompt, schema_class, "interview_question_generation",
+                                    max_tokens=self.interview_questions_max_tokens())
 
     def parse_resume_text(self, text: str, schema_class: Any) -> UnifiedAIResponse:
         return self._execute_prompt(PromptManager.get_resume_extraction_prompt(text), schema_class, "resume_extraction")

@@ -10,6 +10,7 @@ from app.resume_intelligence.education_parser import EducationParser
 from app.resume_intelligence.project_parser import ProjectParser
 from app.resume_intelligence.certification_parser import CertificationParser
 from app.resume_intelligence.language_detector import LanguageDetector
+from app.resume_intelligence.achievement_parser import AchievementParser
 from app.resume_intelligence.semantic_entities import (
     ResumeProfile, SemanticPersonalInfo, SemanticExtractedEntity
 )
@@ -18,6 +19,12 @@ from app.gateway.ai_gateway import ai_gateway
 from app.services.extractor import extract_text_from_file
 
 logger = logging.getLogger("skillbridge-ai")
+
+# Indian mobile numbers as students write them: "+91 98765 43210", "+91-9876543210",
+# "(+91) 98765-43210", "09876543210", "9876543210"
+_INDIAN_PHONE = re.compile(r"(?<![\w+])(?:\(?\+91\)?[\s.-]?|0)?[6-9]\d{4}[\s.-]?\d{5}(?!\d)")
+# Other formats: "+1 (555) 123-4567", "555-123-4567"
+_GENERIC_PHONE = re.compile(r"(?<![\w+])(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}(?!\d)")
 
 class ResumeIntelligencePipeline:
     """
@@ -43,9 +50,9 @@ class ResumeIntelligencePipeline:
             logger.info(f"[ResumeIntelligencePipeline] Classifed Sections: {list(sections.keys())}")
 
             # 4. All extraction below is deterministic and rule-based
-            active_model = "rule-based"
+            active_model = "rule-based:header-parser-v1"
 
-            # 5. Personal Info Semantic Extraction
+            # 5. Personal details (rule-based: header heuristics and regular expressions)
             personal_info = cls._extract_personal_info(sections.get("header", "") + "\n" + sections.get("summary", ""), active_model)
 
             # 6. Domain Intelligence Sub-Engines
@@ -55,6 +62,7 @@ class ResumeIntelligencePipeline:
             projects = ProjectParser.parse_projects_section(sections.get("projects", ""))
             certifications = CertificationParser.parse_certifications_section(sections.get("certifications", ""))
             languages = LanguageDetector.parse_languages_section(sections.get("languages", ""))
+            achievements = AchievementParser.parse_achievements_section(sections.get("achievements", ""))
 
             # 7. Construct Profile & Map to Backward Compatible ParsedResumeResponse
             profile = ResumeProfile(
@@ -65,6 +73,7 @@ class ResumeIntelligencePipeline:
                 skills=skills,
                 certifications=certifications,
                 languages=languages,
+                achievements=achievements,
                 detected_layout=layout_metadata,
                 detected_sections=list(sections.keys())
             )
@@ -74,13 +83,13 @@ class ResumeIntelligencePipeline:
             return parsed_response
 
         except Exception as e:
-            logger.error(f"[ResumeIntelligencePipeline] Primary Transformer Pipeline failed: {e}. Executing Fallback Strategy...")
+            logger.error(f"[ResumeIntelligencePipeline] Rule-based parsing failed: {e}. Executing Fallback Strategy...")
             return cls._execute_fallback(file_path, raw_text)
 
     @classmethod
     def _extract_personal_info(cls, header_text: str, model_name: str) -> SemanticPersonalInfo:
         email_match = re.search(r'\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Z|a-z]{2,}\b', header_text)
-        phone_match = re.search(r'\b(?:\+?\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b', header_text)
+        phone_match = _INDIAN_PHONE.search(header_text) or _GENERIC_PHONE.search(header_text)
         linkedin_match = re.search(r'(https?://(?:www\.)?linkedin\.com/in/[\w-]+)', header_text, re.IGNORECASE)
         github_match = re.search(r'(https?://(?:www\.)?github\.com/[\w-]+)', header_text, re.IGNORECASE)
 
@@ -99,38 +108,38 @@ class ResumeIntelligencePipeline:
             fullName=SemanticExtractedEntity(
                 value=full_name,
                 source="resume_header",
-                transformer_model=model_name,
+                extractor=model_name,
                 extraction_method="header-heuristic"
             ) if full_name else None,
             email=SemanticExtractedEntity(
                 value=email_match.group(0),
                 source="resume_header",
-                transformer_model=model_name,
+                extractor=model_name,
                 extraction_method="regex-email"
             ) if email_match else None,
             phone=SemanticExtractedEntity(
-                value=phone_match.group(0),
+                value=phone_match.group(0).strip(),
                 source="resume_header",
-                transformer_model=model_name,
+                extractor=model_name,
                 extraction_method="regex-phone"
             ) if phone_match else None,
             linkedin=SemanticExtractedEntity(
                 value=linkedin_match.group(0),
                 source="resume_header",
-                transformer_model=model_name,
+                extractor=model_name,
                 extraction_method="regex-social"
             ) if linkedin_match else None,
             github=SemanticExtractedEntity(
                 value=github_match.group(0),
                 source="resume_header",
-                transformer_model=model_name,
+                extractor=model_name,
                 extraction_method="regex-social"
             ) if github_match else None
         )
 
     @classmethod
     def _convert_to_parsed_response(cls, profile: ResumeProfile) -> ParsedResumeResponse:
-        # Convert internal Semantic entities to ParsedResumeResponse model
+        # Convert the internal entity models to the ParsedResumeResponse model
         return ParsedResumeResponse(
             personalInfo={
                 "fullName": profile.personalInfo.fullName.model_dump() if profile.personalInfo.fullName else None,
@@ -143,8 +152,12 @@ class ResumeIntelligencePipeline:
                 {
                     "institution": e.institution.model_dump() if e.institution else None,
                     "degree": e.degree.model_dump() if e.degree else None,
+                    "branch": e.branch.model_dump() if e.branch else None,
+                    "startYear": e.startYear.model_dump() if e.startYear else None,
                     "endYear": e.endYear.model_dump() if e.endYear else None,
-                    "gpa": e.gpa.model_dump() if e.gpa else None
+                    "gpa": e.gpa.model_dump() if e.gpa else None,
+                    "grade": e.grade.model_dump() if e.grade else None,
+                    "isCurrent": e.isCurrent,
                 } for e in profile.education
             ],
             experience=[
@@ -172,7 +185,7 @@ class ResumeIntelligencePipeline:
             ],
             certifications=[c.name.model_dump() for c in profile.certifications],
             languages=[l.language.model_dump() for l in profile.languages],
-            achievements=[],
+            achievements=[a.model_dump() for a in profile.achievements],
             interests=[]
         )
 

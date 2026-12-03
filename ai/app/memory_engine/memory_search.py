@@ -3,7 +3,9 @@ from app.memory_engine.memory_embeddings import MemoryEmbeddingsEngine
 
 class MemoryVectorSearch:
     """
-    Performs similarity search over memory vectors.
+    Placeholder: search_memories returns one fixed, made-up result (including its
+    similarity_score) whatever the query; no vector search is performed. memory_manager.py
+    imports this class but never calls it. Do not wire it to an endpoint as is.
     """
 
     @staticmethod

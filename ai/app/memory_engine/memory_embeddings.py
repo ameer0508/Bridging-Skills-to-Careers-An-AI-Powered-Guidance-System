@@ -2,7 +2,9 @@ from typing import List
 
 class MemoryEmbeddingsEngine:
     """
-    Generates dense vector embeddings for long-term memory nodes & semantic search.
+    Placeholder, not an embedding model. embed_text returns 128 copies of one number derived
+    from the sum of the text's character codes, so it carries no meaning and cannot support
+    semantic search. Only MemoryVectorSearch refers to it, and nothing calls that.
     """
 
     @staticmethod

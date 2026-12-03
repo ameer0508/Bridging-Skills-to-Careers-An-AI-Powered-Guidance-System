@@ -27,19 +27,19 @@ class CertificationParser:
                 name=SemanticExtractedEntity(
                     value=line,
                     source="cert_title",
-                    transformer_model="cert-parser-v1",
-                    extraction_method="cert-ner"
+                    extractor="rule-based:cert-parser-v1",
+                    extraction_method="certification-line"
                 ),
                 issuer=SemanticExtractedEntity(
                     value=issuer,
                     source="cert_issuer",
-                    transformer_model="cert-parser-v1",
+                    extractor="rule-based:cert-parser-v1",
                     extraction_method="issuer-regex"
                 ) if issuer else None,
                 year=SemanticExtractedEntity(
                     value=year,
                     source="cert_year",
-                    transformer_model="cert-parser-v1",
+                    extractor="rule-based:cert-parser-v1",
                     extraction_method="year-regex"
                 ) if year else None
             ))

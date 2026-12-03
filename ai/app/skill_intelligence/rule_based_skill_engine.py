@@ -1,6 +1,6 @@
 import logging
 from typing import List, Dict, Any
-from app.skill_intelligence.semantic_similarity import SemanticSimilarity
+from app.skill_intelligence.skill_name_resolver import SkillNameResolver
 from app.skill_intelligence.ontology_manager import OntologyManager
 from app.skill_intelligence.skill_relationships import SkillRelationshipEngine
 from app.skill_intelligence.proficiency_estimator import ProficiencyEstimator
@@ -12,16 +12,20 @@ from app.schemas.skill import NormalizedSkill, SkillRelationship, SkillProficien
 
 logger = logging.getLogger("skillbridge-ai")
 
-class SemanticSkillEngine:
+class RuleBasedSkillEngine:
     """
-    Enterprise Semantic Skill Intelligence Engine.
-    Executes end-to-end skill resolution, ontology mapping, relationship discovery, proficiency estimation,
-    transferable skill detection, emerging tech identification, and career relevance scoring.
+    Rule-based skill analysis behind /api/v1/skills/normalize and /analyze.
+
+    Resolves raw skill names (shared lexicon, then a fixed alias table), maps them to a category
+    in a hand-written ontology, and looks up relationships, proficiency, transferable skills,
+    "emerging" tags and career relevance from fixed tables and scoring rules. No
+    machine-learning model, embedding or similarity search is used; skills outside the tables
+    are kept as written. (Formerly named SemanticSkillEngine.)
     """
 
     @classmethod
     def analyze_skills(cls, raw_skills: List[str], context_text: str = "") -> Dict[str, Any]:
-        logger.info(f"[SemanticSkillEngine] Analyzing {len(raw_skills)} skills...")
+        logger.info(f"[RuleBasedSkillEngine] Analyzing {len(raw_skills)} skills...")
 
         normalized_list: List[NormalizedSkill] = []
         skill_dicts: List[Dict[str, Any]] = []
@@ -31,7 +35,7 @@ class SemanticSkillEngine:
                 continue
 
             # 1. Alias & Similarity Resolution
-            canonical_name, resolution_method = SemanticSimilarity.resolve_canonical_name(raw)
+            canonical_name, resolution_method = SkillNameResolver.resolve_canonical_name(raw)
 
             # 2. Ontology Category Mapping
             category = OntologyManager.get_category_for_skill(canonical_name)
@@ -91,7 +95,7 @@ class SemanticSkillEngine:
                 transferable_skills=transferable,
                 evidence=evidence,
                 confidence=None,
-                source="semantic_skill_engine"
+                source="rule_based_skill_engine"
             )
             normalized_list.append(norm_skill)
             skill_dicts.append(norm_skill.model_dump())

@@ -2,9 +2,12 @@ import re
 from app.resume_intelligence.skill_lexicon import get_lexicon
 from typing import Dict, Optional, Tuple
 
-class SemanticSimilarity:
+class SkillNameResolver:
     """
-    Handles abbreviation resolution, alias normalization, and fuzzy string similarity for tech skills.
+    Rule-based: resolves a raw skill name to its canonical name by exact lookup in the shared
+    skill lexicon, then in a fixed alias table (also after removing a version number). There is
+    no fuzzy matching, similarity score, embedding or machine-learning model; an unknown name is
+    returned as written with each word capitalised. (Formerly named SemanticSimilarity.)
     """
 
     ALIAS_MAP: Dict[str, str] = {

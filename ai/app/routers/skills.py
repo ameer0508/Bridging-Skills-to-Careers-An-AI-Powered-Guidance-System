@@ -3,7 +3,7 @@ import logging
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import JSONResponse
 from app.schemas.skill import RawSkillList
-from app.skill_intelligence.semantic_skill_engine import SemanticSkillEngine
+from app.skill_intelligence.rule_based_skill_engine import RuleBasedSkillEngine
 from app.utils.response_normalizer import ResponseNormalizer
 
 router = APIRouter(
@@ -16,7 +16,7 @@ logger = logging.getLogger("skillbridge-ai")
 @router.post("/analyze")
 async def normalize_skills(request: RawSkillList):
     """
-    Analyzes raw skills via SemanticSkillEngine into canonical taxonomy, proficiency, relationships,
+    Analyzes raw skills with the rule-based RuleBasedSkillEngine (no AI model) into canonical taxonomy, proficiency, relationships,
     transferable capabilities, emerging tech tags, and functional domain clusters.
     Maintains 100% backward compatibility (`normalized_skills` root key) alongside UnifiedAIResponse.
     """
@@ -24,8 +24,8 @@ async def normalize_skills(request: RawSkillList):
     if not request.skills:
         empty_resp = ResponseNormalizer.normalize_success(
             raw_data={"normalized_skills": [], "skill_clusters": {}, "total_skills_analyzed": 0, "emerging_skills_detected": 0},
-            provider="semantic_skill_engine",
-            model="semantic-skill-intelligence-v1",
+            provider="rule_based_skill_engine",
+            model="rule-based-skill-engine-v1",
             latency_ms=0.0,
             model_invoked=False
         )
@@ -34,17 +34,17 @@ async def normalize_skills(request: RawSkillList):
         return JSONResponse(status_code=200, content=content_dict)
         
     try:
-        logger.info(f"[Skills Router] Executing SemanticSkillEngine for {len(request.skills)} skills...")
-        analysis_result = SemanticSkillEngine.analyze_skills(request.skills, request.context_text or "")
+        logger.info(f"[Skills Router] Executing RuleBasedSkillEngine for {len(request.skills)} skills...")
+        analysis_result = RuleBasedSkillEngine.analyze_skills(request.skills, request.context_text or "")
         latency = (time.time() - start_time) * 1000
 
         unified_resp = ResponseNormalizer.normalize_success(
             raw_data=analysis_result,
-            provider="semantic_skill_engine",
-            model="semantic-skill-intelligence-v1",
+            provider="rule_based_skill_engine",
+            model="rule-based-skill-engine-v1",
             latency_ms=latency,
             model_invoked=False,
-            metadata={"skill_count": len(request.skills), "engine": "semantic_skill_intelligence"}
+            metadata={"skill_count": len(request.skills), "engine": "rule_based_skill_engine"}
         )
 
         resp_dict = unified_resp.model_dump()
