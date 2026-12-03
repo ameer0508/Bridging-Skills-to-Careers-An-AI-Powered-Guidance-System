@@ -4,6 +4,8 @@ export interface IDimensionScore {
   name: string;
   score: number;
   weight: number;
+  /** One sentence on what the dimension counted, when it is not obvious from the name. */
+  detail?: string;
 }
 
 /**
@@ -42,7 +44,8 @@ const DimensionScoreSchema = new Schema<IDimensionScore>(
   {
     name: { type: String, required: true },
     score: { type: Number, required: true },
-    weight: { type: Number, required: true }
+    weight: { type: Number, required: true },
+    detail: { type: String }
   },
   { _id: false }
 );

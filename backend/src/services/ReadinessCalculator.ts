@@ -1,59 +1,100 @@
 import { ICareerRequirement } from '../models/CareerRequirement.js';
-import { IUserSkill } from '../models/UserSkill.js';
+import { IUserSkill, type IEvidence } from '../models/UserSkill.js';
 import { IDimensionScore, type IEvidenceBasis } from '../models/CareerReadiness.js';
 import { buildUserSkillIndex, findUserSkill } from '../utils/skillMatching.js';
+import { IMPORTANCE_MULTIPLIER, matchCredit, missingRequiredPenalty } from './CareerScoringEngine.js';
+import { scoreEducation, type EducationInput } from './EducationScorer.js';
+
+/** Weights of the four readiness dimensions; they add up to 1. */
+export const READINESS_WEIGHTS = { technical: 0.5, experience: 0.25, projects: 0.15, education: 0.1 } as const;
+
+/**
+ * For a student at entry level, a skill used in a project counts towards the experience
+ * dimension at this share of the credit work experience earns. A project is real use of a
+ * skill, but it is not a job, so it earns half.
+ */
+export const FRESHER_PROJECT_EXPERIENCE_CREDIT = 0.5;
+
+/** Within the education dimension: the student's education record, and certifications. */
+export const EDUCATION_DIMENSION_SPLIT = { education: 0.7, certifications: 0.3 } as const;
+
+/** What readiness knows about the student beyond their skills. Everything is optional. */
+export interface ReadinessProfile {
+  /** 'entry' (the default for students) lets project use count towards experience. */
+  experienceLevel?: string | null;
+  /** Degree, branch and grade, from the profile or the resume. */
+  education?: EducationInput | null;
+  /** The career's domain, used to decide whether a branch of study is relevant. */
+  careerDomain?: string;
+}
+
+const isWork = (e: IEvidence) => e.sourceType === 'resume_experience';
+const isProject = (e: IEvidence) =>
+  !e.duplicateOf &&
+  (e.sourceType === 'resume_projects' ||
+    e.sourceType === 'github_repository' ||
+    (e.sourceType === 'portfolio_project' && (e.points || 0) > 0));
+const isCertification = (e: IEvidence) => e.sourceType === 'resume_certifications';
+
+export const isFresher = (profile?: ReadinessProfile): boolean =>
+  !profile?.experienceLevel || profile.experienceLevel === 'entry';
 
 export class ReadinessCalculator {
   /**
-   * Deterministically calculates readiness across technical, experience, project, and certification dimensions.
+   * Readiness for one career, 0-100, from four weighted dimensions (docs/SCORING.md §4):
+   *
+   *   technical   share of requirement points earned, with the same credit as the match score
+   *               (0.25 for having the skill + 0.75 x evidence; inferred skills at 70%)
+   *   experience  share of requirement points used in a work role; for entry-level students a
+   *               skill used only in a project counts at FRESHER_PROJECT_EXPERIENCE_CREDIT
+   *   projects    share of requirement points used in a project
+   *   education   0.7 x education record (degree, relevant branch, grade) + 0.3 x share of
+   *               requirement points backed by a certification
+   *
+   * The weighted sum is reduced by the same missing-required penalty as the match score.
    */
   public static calculate(
     requirements: ICareerRequirement[],
-    userSkills: IUserSkill[]
+    userSkills: IUserSkill[],
+    profile: ReadinessProfile = {}
   ): { overallScore: number; dimensions: IDimensionScore[]; tier: string; interpretation: string } {
+    let pointsPossible = 0;
     let techEarned = 0;
-    let techMax = 0;
     let expEarned = 0;
     let projEarned = 0;
     let certEarned = 0;
-
     let requiredMissingCount = 0;
-    let totalRequirementsCount = requirements.length;
+    let projectsCountedAsExperience = 0;
 
-    // Pre-map skills
+    const fresher = isFresher(profile);
     const userSkillIndex = buildUserSkillIndex(userSkills);
 
     for (const req of requirements) {
-      const weightMultiplier =
-        req.importance === 'required' ? 3 : req.importance === 'preferred' ? 2 : 1;
-      const maxPoints = req.weight * weightMultiplier * 100;
+      const possible = req.weight * (IMPORTANCE_MULTIPLIER[req.importance] ?? 1);
+      pointsPossible += possible;
 
-      techMax += maxPoints;
-
-      const us = findUserSkill(userSkillIndex, req.skillName);
-      if (us) {
-        // Technical dimension (base skill presence)
-        techEarned += (us.evidenceScore / 100) * maxPoints;
-
-        // Drill down into evidence types for other dimensions
-        const hasExp = us.evidences.some(e => e.sourceType === 'resume_experience');
-        const hasProj = us.evidences.some(
-          e => e.sourceType === 'resume_projects' || (e.sourceType === 'portfolio_project' && (e.points || 0) > 0)
-        );
-        const hasCert = us.evidences.some(
-          e => e.sourceType === 'resume_certifications' || e.sourceType === 'resume_education'
-        );
-
-        // Note: We're simply tracking how many of the requirements they have applied in real contexts
-        if (hasExp) expEarned += maxPoints;
-        if (hasProj) projEarned += maxPoints;
-        if (hasCert) certEarned += maxPoints;
-      } else if (req.importance === 'required') {
-        requiredMissingCount++;
+      const match = findUserSkill(userSkillIndex, req.skillName);
+      if (!match) {
+        if (req.importance === 'required') requiredMissingCount++;
+        continue;
       }
+
+      techEarned += possible * matchCredit(match);
+      // Experience, projects and certifications describe the skill itself, not a related one
+      if (match.inferredFrom) continue;
+
+      const hasWork = match.evidences.some(isWork);
+      const hasProject = match.evidences.some(isProject);
+      if (hasWork) expEarned += possible;
+      else if (fresher && hasProject) {
+        expEarned += possible * FRESHER_PROJECT_EXPERIENCE_CREDIT;
+        projectsCountedAsExperience++;
+      }
+      if (hasProject) projEarned += possible;
+      if (match.evidences.some(isCertification)) certEarned += possible;
     }
 
-    if (techMax === 0) {
+    if (pointsPossible === 0) {
       return {
         overallScore: 0,
         dimensions: [],
@@ -62,41 +103,63 @@ export class ReadinessCalculator {
       };
     }
 
-    const techScore = (techEarned / techMax) * 100;
-    const expScore = (expEarned / techMax) * 100; // Normalizing against total requirements weight
-    const projScore = (projEarned / techMax) * 100;
-    const certScore = (certEarned / techMax) * 100;
+    const education = scoreEducation(profile.education, profile.careerDomain);
+    const certShare = certEarned / pointsPossible;
+    const educationDimension =
+      EDUCATION_DIMENSION_SPLIT.education * education.score + EDUCATION_DIMENSION_SPLIT.certifications * certShare;
+
+    const educationParts: string[] = [];
+    if (education.hasDegree) educationParts.push('degree recorded');
+    if (education.relevantBranch) educationParts.push('branch relevant to this career');
+    if (education.gradeCredit > 0) educationParts.push(`grade credit ${Math.round(education.gradeCredit * 100)}%`);
 
     const dimensions: IDimensionScore[] = [
-      { name: 'Technical Skills', score: Math.round(techScore), weight: 0.5 },
-      { name: 'Professional Experience', score: Math.round(expScore), weight: 0.25 },
-      { name: 'Project Portfolio', score: Math.round(projScore), weight: 0.15 },
-      { name: 'Education & Certifications', score: Math.round(certScore), weight: 0.1 }
+      {
+        name: 'Technical Skills',
+        score: Math.round((techEarned / pointsPossible) * 100),
+        weight: READINESS_WEIGHTS.technical
+      },
+      {
+        name: 'Professional Experience',
+        score: Math.round((expEarned / pointsPossible) * 100),
+        weight: READINESS_WEIGHTS.experience,
+        detail:
+          projectsCountedAsExperience > 0
+            ? `${projectsCountedAsExperience} skill${projectsCountedAsExperience === 1 ? '' : 's'} used only in projects count at half credit, because you are at entry level.`
+            : undefined
+      },
+      {
+        name: 'Project Portfolio',
+        score: Math.round((projEarned / pointsPossible) * 100),
+        weight: READINESS_WEIGHTS.projects
+      },
+      {
+        name: 'Education & Certifications',
+        score: Math.round(educationDimension * 100),
+        weight: READINESS_WEIGHTS.education,
+        detail: educationParts.length
+          ? `Education: ${educationParts.join(', ')}.`
+          : 'No education recorded yet. Add your degree, branch and grade on the resume page.'
+      }
     ];
 
-    let overallScore = dimensions.reduce((acc, dim) => acc + dim.score * dim.weight, 0);
+    const weighted = dimensions.reduce((acc, dim) => acc + dim.score * dim.weight, 0);
+    const requiredTotal = requirements.filter(r => r.importance === 'required').length;
+    const penalty = missingRequiredPenalty(requiredMissingCount, requiredTotal);
+    const overallScore = Math.round(Math.min(weighted * (1 - penalty), 100));
 
-    // Hard penalty for missing required skills (up to 40% reduction of final readiness)
-    if (requiredMissingCount > 0) {
-      const penalty = (requiredMissingCount / Math.max(1, totalRequirementsCount)) * 0.4;
-      overallScore = overallScore * (1 - penalty);
-    }
-
-    overallScore = Math.round(Math.min(overallScore, 100));
-
-    // Tiers describe how much resume evidence exists. They deliberately make no claim about
+    // Tiers describe how much evidence exists. They deliberately make no claim about
     // seniority or employability.
     let tier = 'Early stage';
     if (overallScore >= 75) tier = 'Strong evidence';
     else if (overallScore >= 50) tier = 'Solid foundation';
     else if (overallScore >= 25) tier = 'Developing';
 
-    const requiredTotal = requirements.filter(r => r.importance === 'required').length;
     const requiredMet = requiredTotal - requiredMissingCount;
     const interpretation =
       `${tier}: your resume shows evidence for ${requiredMet} of ${requiredTotal} required skills. ` +
-      'Readiness measures how well your resume evidences the skill baseline for this career ' +
-      '(skills 50%, work experience 25%, projects 15%, education and certifications 10%). ' +
+      'Readiness measures how well your evidence backs the skill baseline for this career ' +
+      '(skills 50%, experience 25%, projects 15%, education and certifications 10%). ' +
       'It is not a prediction of interview or hiring outcomes.';
 
     return { overallScore, dimensions, tier, interpretation };
@@ -124,8 +187,7 @@ export class ReadinessCalculator {
         continue;
       }
       covered++;
-      const multiplier = req.importance === 'required' ? 3 : req.importance === 'preferred' ? 2 : 1;
-      const points = (match.evidenceScore / 100) * req.weight * multiplier;
+      const points = matchCredit(match) * req.weight * (IMPORTANCE_MULTIPLIER[req.importance] ?? 1);
       if (match.inferredFrom) {
         credited.inferred += points;
         continue;

@@ -10,7 +10,9 @@ export type EvidenceSourceType =
   | 'self_attested'
   | 'assessment'
   // Finished work the user recorded in their portfolio; their own statement
-  | 'portfolio_project';
+  | 'portfolio_project'
+  // Languages of a public GitHub repository linked from a portfolio entry, read from GitHub
+  | 'github_repository';
 
 /** How far a piece of evidence has been checked. */
 export type EvidenceVerification =

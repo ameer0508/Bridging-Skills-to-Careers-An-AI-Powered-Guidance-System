@@ -1,0 +1,46 @@
+import mongoose from 'mongoose';
+import { User, type IUserEducation } from '../models/User.js';
+import { Resume } from '../models/Resume.js';
+import { ParsedResume, type IParsedEducation } from '../models/ParsedResume.js';
+import { parseGrade, type EducationInput } from './EducationScorer.js';
+import type { ReadinessProfile } from './ReadinessCalculator.js';
+
+/** True when the student entered anything about their education themselves. */
+export const hasEnteredEducation = (education: IUserEducation | null | undefined): boolean =>
+  !!education && !!(education.degree?.trim() || education.branch?.trim() || education.grade);
+
+/** The education the resume parser read: the first entry that names a degree or a branch. */
+export const educationFromResume = (entries: IParsedEducation[] | null | undefined): EducationInput | null => {
+  const entry = (entries ?? []).find(e => e?.degree?.value || e?.branch?.value);
+  if (!entry) return null;
+  return {
+    degree: entry.degree?.value ?? null,
+    branch: entry.branch?.value ?? null,
+    grade: parseGrade(entry.gpa?.value)
+  };
+};
+
+/**
+ * What readiness needs to know about a student besides their skills: experience level and
+ * education. Education the student entered wins over what the resume parser read; nothing is
+ * assumed when neither exists.
+ */
+export const loadReadinessProfile = async (userId: string): Promise<Omit<ReadinessProfile, 'careerDomain'>> => {
+  const uid = new mongoose.Types.ObjectId(userId);
+  const user = await User.findById(uid).select('experienceLevel education').lean();
+
+  let education: EducationInput | null;
+  if (hasEnteredEducation(user?.education)) {
+    education = {
+      degree: user?.education?.degree ?? null,
+      branch: user?.education?.branch ?? null,
+      grade: user?.education?.grade ?? null
+    };
+  } else {
+    const active = await Resume.findOne({ userId: uid, isActive: true }).select('_id').lean();
+    const parsed = active ? await ParsedResume.findOne({ resumeId: active._id }).select('education').lean() : null;
+    education = educationFromResume(parsed?.education);
+  }
+
+  return { experienceLevel: user?.experienceLevel ?? 'entry', education };
+};

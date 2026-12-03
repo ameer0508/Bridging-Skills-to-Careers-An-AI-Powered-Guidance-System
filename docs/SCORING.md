@@ -40,7 +40,8 @@ Proficiency estimate: 85+ expert, 60+ advanced, 35+ intermediate, otherwise begi
 is only listed (10) is always "beginner".
 
 A skill can also be **inferred** from a related one (PostgreSQL implies SQL, React implies
-JavaScript). An inferred skill is credited at 70% of the source skill's evidence score.
+JavaScript). An inferred skill earns 70% of the credit the source skill would earn (section 3).
+The evidence score shown for it is 70% of the source skill's.
 
 ## 3. Career match (0-100)
 
@@ -48,13 +49,19 @@ How much of a career's skill profile the resume covers.
 
 ```
 points possible = requirement weight (1-5) x importance (required 3, preferred 2, supporting 1)
-points earned   = points possible x (0.5 + 0.5 x evidence/100)   if the skill is evidenced, else 0
-score           = 100 x sum(earned) / sum(possible) x (1 - 0.3 x required missing / required total)
+credit          = 0.25 + 0.75 x evidence/100                     (x 0.7 when the skill is inferred)
+points earned   = points possible x credit                       if the skill is evidenced, else 0
+penalty         = 0.3 x required missing / required total
+score           = 100 x sum(earned) / sum(possible) x (1 - penalty)
 ```
 
 - **0** means none of the career's skills appear in the resume evidence.
 - **100** means every skill is present with the strongest evidence.
-- A skill that is only listed earns 55% of its points; one used across roles and projects earns up to 100%.
+- Having a skill at all earns a quarter of its points (the presence credit); the other three
+  quarters follow the evidence. A skill that is only listed (evidence 10) earns 32.5%; one used
+  across roles and projects earns up to 100%.
+- The same penalty, with the same 0.3, is used by career match, readiness (section 4) and job
+  match (section 5). It is defined once, in `missingRequiredPenalty` in `CareerScoringEngine.ts`.
 - Each requirement is reported as `applied`, `listed`, `inferred` or `missing`, with the points it earned.
 - `confidence` is the share of matched requirements backed by directly applied evidence.
 
@@ -63,6 +70,11 @@ requirements, plus six careers added in E1 (65 requirements) whose requirements 
 O*NET 31.0 occupational data from the United States (`docs/E1_CAREER_DOMAINS.md`). None are
 derived from Indian labour-market data.
 
+The seed file (`backend/src/seed/careerTaxonomy.ts`) is the source of truth. At start-up, stored
+requirements of the curated careers are brought into line with it: new requirements are added,
+changed importance or weight is updated, and requirements removed from the seed are deleted.
+Stored scores are refreshed by the next recalculation (`taxonomyVersion` changes with the seed).
+
 ### Worked example
 
 The synthetic resume used in testing lists 11 skills, with one internship and one project.
@@ -70,18 +82,19 @@ For *Full Stack Developer* (87 points possible):
 
 | Requirement | Status | Evidence | Earned / possible |
 |---|---|---|---|
-| JavaScript (required) | inferred from React | 53 | 11.48 / 15 |
-| React (required) | applied | 75 | 10.5 / 12 |
-| Node.js (required) | applied | 75 | 10.5 / 12 |
-| REST APIs (required) | applied | 50 | 9 / 12 |
-| Git (required) | listed | 10 | 4.95 / 9 |
-| MongoDB (preferred) | applied | 50 | 4.5 / 6 |
-| SQL (preferred) | inferred from PostgreSQL | 25 | 3.75 / 6 |
-| TypeScript (supporting) | applied | 50 | 2.25 / 3 |
+| JavaScript (required) | inferred from React (75) | 53 | 8.53 / 15 = 15 x 0.7 x (0.25 + 0.75 x 0.75) |
+| React (required) | applied | 75 | 9.75 / 12 |
+| Node.js (required) | applied | 75 | 9.75 / 12 |
+| REST APIs (required) | applied | 50 | 7.5 / 12 |
+| Git (required) | listed | 10 | 2.93 / 9 |
+| MongoDB (preferred) | applied | 50 | 3.75 / 6 |
+| SQL (preferred) | inferred from PostgreSQL (35) | 25 | 2.15 / 6 |
+| TypeScript (supporting) | applied | 50 | 1.88 / 3 |
 | HTML (preferred) | missing | 0 | 0 / 6 |
 | CSS (preferred) | missing | 0 | 0 / 6 |
 
-56.93 / 87 = **65%**, no required skill missing so no penalty.
+46.23 / 87 = **53%**, no required skill missing so no penalty. (Under the earlier credit of
+0.5 + 0.5 x evidence the same resume scored 65%: listed and inferred skills now count for less.)
 
 Before this was corrected the same resume scored **26%**. The causes were defects, not a lack of
 skills: "REST APIs" could not be extracted at all, PostgreSQL did not count towards SQL, React and
@@ -90,16 +103,36 @@ resume still scores **0%** for *UI/UX Designer*, because it shows no design skil
 
 ## 4. Career readiness (0-100)
 
-How deeply the resume evidences the same requirements. It is deliberately stricter than the match
-score: for the example above it is **48% ("Developing")**.
+How deeply the evidence backs the same requirements. It is deliberately stricter than the match
+score: for the example above it is **44% ("Developing")** with no education recorded, and **51%
+("Solid foundation")** once a B.Tech in Computer Science with CGPA 8.62/10 is recorded.
 
 ```
-technical skills            50%   evidence-weighted coverage of the requirements
-work experience             25%   share of requirement weight used in a work role
-projects                    15%   share of requirement weight used in a project
-education and certifications 10%
-penalty: up to 40%, scaled by the share of requirements that are required and missing
+technical skills             50%   requirement points earned, with the match credit of section 3
+experience                   25%   share of requirement points used in a work role
+projects                     15%   share of requirement points used in a project
+education and certifications 10%   0.7 x education record + 0.3 x share of requirement points certified
+readiness = weighted sum x (1 - 0.3 x required missing / required total)     same penalty as section 3
 ```
+
+- **Experience for freshers.** For a student at entry level (the default), a skill used in a
+  project but not in a work role counts towards experience at half the credit of work use
+  (`FRESHER_PROJECT_EXPERIENCE_CREDIT = 0.5`). A project is real use of a skill, but it is not a
+  job. Above entry level, only work roles count. The dimension says when this applied.
+- **Education record** (0-1): degree recorded 0.4 + branch relevant to the career's domain 0.3 +
+  0.3 x grade credit. Grade credit is 0 at or below half the scale and 1 from 80% of it, linear in
+  between: CGPA 5.0/10 earns 0, 6.5/10 earns 0.5, 8.0/10 or more earns 1. Relevant branches per
+  domain are listed in `backend/src/services/EducationScorer.ts` (for example Computer Science, IT
+  and Electronics for software careers). The record comes from the education the student entered
+  on the resume page; when they entered none, from the first resume education entry that names a
+  degree or branch. Nothing is assumed: with neither, the education record scores 0.
+- Experience, projects and certifications count only the skill itself, not a skill inferred from it.
+
+Worked example (Full Stack Developer, the resume above, entry level, no education recorded):
+technical 53; experience 52 (React 12 + Node.js 12 + REST APIs 12 + MongoDB 6 + TypeScript 3 = 45 of
+87 points used at work); projects 28 (React and Node.js, 24 of 87); education 0.
+53 x 0.5 + 52 x 0.25 + 28 x 0.15 + 0 x 0.1 = 43.7, so **44**. With B.Tech, Computer Science and
+CGPA 8.62/10 the education dimension is 0.7 x (0.4 + 0.3 + 0.3) = 70, adding 7: **51**.
 
 Tiers describe the amount of evidence only: Strong evidence (75+), Solid foundation (50+),
 Developing (25+), Early stage. They make no claim about seniority or employability.
@@ -112,7 +145,7 @@ its sentence says so ("nice to have", "preferred", "a plus").
 
 ```
 points possible: required skill 2, preferred skill 1
-points earned:   possible x (0.5 + 0.5 x evidence/100)   if evidenced, else 0
+points earned:   possible x credit (section 3: 0.25 + 0.75 x evidence/100; x 0.7 if inferred)
 score = 100 x earned / possible x (1 - 0.3 x required missing / required total)
 ```
 

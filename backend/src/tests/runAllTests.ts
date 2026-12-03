@@ -29,6 +29,7 @@ import { runExplanationFlagTests } from './explanation_flag.test.js';
 import { runInputValidationTests } from './input_validation.test.js';
 import { runDiagnosticsAccessTests } from './diagnostics_access.test.js';
 import { runCareerLabTests } from './career_lab.test.js';
+import { runProfileEducationTests } from './profile_education.test.js';
 import { runSkillAssessmentTests } from './skill_assessment.test.js';
 import { runLearningPlanTests } from './learning_plan.test.js';
 import { runLearningProjectTests } from './learning_projects.test.js';
@@ -116,6 +117,7 @@ async function runAll() {
     await runInputValidationTests();
     await runDiagnosticsAccessTests();
     await runCareerLabTests();
+    await runProfileEducationTests();
     await runSkillAssessmentTests();
     await runLearningPlanTests();
     await runLearningProjectTests();
