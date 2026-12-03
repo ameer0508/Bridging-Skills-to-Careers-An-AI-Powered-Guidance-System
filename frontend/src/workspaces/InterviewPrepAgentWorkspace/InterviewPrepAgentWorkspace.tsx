@@ -1,21 +1,24 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useLocation, useNavigate } from 'react-router-dom';
+import apiClient from '../../lib/axios';
+import { useToast } from '../../components/composite/Toast';
 import { RubricPicker } from '../../features/interview/components/RubricControls';
 import { InterviewProgressPanel } from '../../features/interview/components/InterviewProgressPanel';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate, useLocation } from 'react-router-dom';
-import apiClient from '../../lib/axios';
-import { MessageSquare } from 'lucide-react';
-import { Notice, PageHeader, PageSkeleton, StatTile } from '../../design/aurora/kit';
-import { useToast } from '../../components/composite/Toast';
-import {
-  StudioLobby,
-  LiveInterviewRoom,
-  PerformanceReview,
-  InterviewJourneyHistory,
-} from '../../features/interview/components';
+import { PerformanceReview } from '../../features/interview/components/PerformanceReview';
+import { InterviewJourneyHistory } from '../../features/interview/components/InterviewJourneyHistory';
+import { QuestionPractice } from '../../features/interview/components/QuestionPractice';
 import type { EvaluationDimensions } from '../../features/interview/components/EvaluationProvenance';
 import type { EvaluationQuality } from '../../features/interview/components/EvaluationDetails';
-import { primaryReadiness, dimensionScore, readinessStrengths, readinessGaps } from '../../lib/readiness';
+import { useCareerFocus } from '../../features/careers/careersApi';
+import { Badge, Button, ButtonLink, Card, Notice, Page, PageHeader, TabPanel, Tabs, inputClass, labelClass } from '../../design/sb';
+
+/** Which expected concepts an answer covered, when the evaluator reports it. */
+export interface ConceptCoverage {
+  covered: string[];
+  missing: string[];
+  total: number;
+}
 
 export interface QuestionItem {
   questionId: string;
@@ -28,7 +31,9 @@ export interface QuestionItem {
   /** The fact on record the question is based on. */
   groundedIn?: string;
   difficulty: 'easy' | 'medium' | 'hard';
+  /** Points a strong answer covers. Older bank questions sent them as `concepts`; see normaliseSession. */
   expectedConcepts: string[];
+  conceptCoverage?: ConceptCoverage;
   candidateResponse?: string;
   evaluation?: {
     score: number;
@@ -41,6 +46,7 @@ export interface QuestionItem {
     source?: 'ai' | 'heuristic';
     dimensions?: EvaluationDimensions;
     evaluatedAt?: string;
+    conceptCoverage?: ConceptCoverage;
   } & EvaluationQuality;
 }
 
@@ -72,413 +78,278 @@ export interface InterviewSession {
   preparationRecommendations: string[];
 }
 
+/** Accepts questions that still carry `concepts` instead of `expectedConcepts`. */
+const normaliseSession = (s: InterviewSession): InterviewSession => ({
+  ...s,
+  questions: (s.questions ?? []).map((q) => {
+    const legacy = (q as QuestionItem & { concepts?: string[] }).concepts;
+    return { ...q, expectedConcepts: q.expectedConcepts ?? legacy ?? [] };
+  }),
+});
+
 /**
  * Starting a session and scoring an answer may wait on the AI service (up to 15s and 12s on the
  * server before it falls back), so these requests get more time than the client default.
  */
 const AI_BACKED_REQUEST_TIMEOUT_MS = 30000;
 
+type Track = 'technical' | 'behavioral' | 'project';
+const TRACKS: Array<{ id: Track; label: string; blurb: string }> = [
+  { id: 'technical', label: 'Technical', blurb: 'Concepts and problem solving for the role.' },
+  { id: 'behavioral', label: 'Behavioural', blurb: 'Situations from your experience: what happened, what you did and the result.' },
+  { id: 'project', label: 'My projects', blurb: 'Questions about the projects on your resume and portfolio.' },
+];
+
+type View = 'practice' | 'review' | 'history';
+
+/** Interview prep: one question at a time in three tracks, with the feedback on each answer. */
 export const InterviewPrepAgentWorkspace: React.FC = () => {
   const { addToast } = useToast();
   const navigate = useNavigate();
   const location = useLocation();
   const queryClient = useQueryClient();
+  const { focus } = useCareerFocus();
 
-  // Opportunity Context handoff from Job Search Agent if present in route state
-  const locationOpportunity = (
-    location.state as { opportunity?: { id?: string; externalId?: string; title?: string; company?: string; location?: string; description?: string } } | null
-  )?.opportunity;
-  const [opportunityContext, setOpportunityContext] = useState<{
-    id?: string;
-    title?: string;
-    company?: string;
-    location?: string;
-    description?: string;
-  } | null>(
-    locationOpportunity
-      ? {
-          id: locationOpportunity.id || locationOpportunity.externalId,
-          description: locationOpportunity.description,
-          title: locationOpportunity.title,
-          company: locationOpportunity.company,
-          location: locationOpportunity.location,
-        }
-      : null
+  // A posting handed over from Jobs makes the round job-specific
+  const handoff = (location.state as { opportunity?: { id?: string; externalId?: string; title?: string; company?: string; location?: string; description?: string } } | null)?.opportunity;
+  const [opportunity, setOpportunity] = useState(
+    handoff ? { id: handoff.id || handoff.externalId, title: handoff.title, company: handoff.company, location: handoff.location, description: handoff.description } : null
   );
-
-  // Studio Mode State: LOBBY | LIVE | REVIEW | HISTORY
-  const [studioMode, setStudioMode] = useState<'LOBBY' | 'LIVE' | 'REVIEW' | 'HISTORY'>('LOBBY');
-  const [targetCompany, setTargetCompany] = useState<string>(
-    locationOpportunity?.company || ''
-  );
-  const [selectedMode, setSelectedMode] = useState<
-    'technical' | 'behavioral' | 'project' | 'resume' | 'career' | 'mixed'
-  >('technical');
-  const [activeSession, setActiveSession] = useState<InterviewSession | null>(null);
-  const [candidateAnswer, setCandidateAnswer] = useState<string>('');
-  const [isEvaluating, setIsEvaluating] = useState<boolean>(false);
-  const [isStarting, setIsStarting] = useState<boolean>(false);
-  // '' keeps the rubric matched to the role
-  const [rubricChoice, setRubricChoice] = useState<string>('');
-  // D3 follow-ups are opt-in
-  const [adaptiveFollowUps, setAdaptiveFollowUps] = useState<boolean>(false);
-  // D2: typed, dictated or both, for the answer being written
+  const [targetCompany, setTargetCompany] = useState(handoff?.company || '');
+  const [track, setTrack] = useState<Track>('technical');
+  const [view, setView] = useState<View>('practice');
+  const [session, setSession] = useState<InterviewSession | null>(null);
+  const [answer, setAnswer] = useState('');
+  const [isEvaluating, setIsEvaluating] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const [rubricChoice, setRubricChoice] = useState('');
+  const [adaptiveFollowUps, setAdaptiveFollowUps] = useState(false);
   const [inputMethod, setInputMethod] = useState<'typed' | 'dictated' | 'mixed'>('typed');
 
-  // Query 1: Career Readiness Dimensions
-  const {
-    data: readinessData,
-    isLoading: isReadinessLoading,
-  } = useQuery({
-    queryKey: ['readiness'],
-    queryFn: async () => {
-      const response = await apiClient.get('/readiness');
-      return response.data.data;
-    },
-  });
-
-  // Query 2: Target Career Matches
-  const { data: matchesData } = useQuery({
-    // The bare list is cached under its own key: ['careers', 'matches'] holds { matches }
-    queryKey: ['careers', 'matches', 'list'],
-    queryFn: async () => {
-      const response = await apiClient.get('/careers/matches');
-      return response.data.data.matches || [];
-    },
-  });
-
-  // Query 3: Verified User Skills
-  const { data: skillsData } = useQuery({
-    queryKey: ['skills', 'me'],
-    queryFn: async () => {
-      const response = await apiClient.get('/skills/me');
-      return response.data.data;
-    },
-  });
-
-
-  // Query 5: Persistent Session History
-  const {
-    data: historyData,
-    refetch: refetchHistory,
-  } = useQuery({
+  const history = useQuery<InterviewSession[]>({
     queryKey: ['interviews', 'history'],
-    queryFn: async () => {
-      try {
-        const response = await apiClient.get('/interviews/history');
-        return response.data.data.history || [];
-      } catch {
-        return [];
-      }
-    },
+    queryFn: async () => ((await apiClient.get('/interviews/history')).data.data.history || []).map(normaliseSession),
   });
 
-  const matches = matchesData || [];
-  const topMatch = matches[0] || null;
-  const targetRoleTitle =
-    opportunityContext?.title || topMatch?.careerId?.title || 'your target role';
-  // What is sent to the server: undefined lets it use the role saved on the user's profile
-  const requestedRoleTitle: string | undefined = opportunityContext?.title || topMatch?.careerId?.title || undefined;
+  const roleTitle = opportunity?.title || focus?.title || undefined;
+  const activeHere = session && session.status === 'active' && session.mode === track ? session : null;
 
-  // Dynamic Telemetry Calculations
-  const readinessScore = primaryReadiness(readinessData)?.overallScore ?? 0;
-  const technicalDepth = dimensionScore(readinessData, 'Technical Skills') ?? readinessScore;
-  const behavioralScore =
-    dimensionScore(readinessData, 'Professional Experience') ?? 0;
+  const question = useMemo(() => {
+    if (!activeHere?.questions?.length) return null;
+    return activeHere.questions[Math.min(activeHere.currentQuestionIndex, activeHere.questions.length - 1)] ?? null;
+  }, [activeHere]);
 
-  const confidenceRating = useMemo(() => {
-    if (readinessScore >= 80) return 'Target Level Ready';
-    if (readinessScore >= 60) return 'Competency Aligned';
-    return 'Skill Gap Closure Required';
-  }, [readinessScore]);
-
-  // Verified Strengths
-  const verifiedStrengths: string[] = useMemo(() => {
-    if (readinessStrengths(readinessData).length > 0) {
-      return readinessStrengths(readinessData).slice(0, 4).map((s: { skillName: string }) => s.skillName);
-    }
-    if (skillsData?.categories) {
-      const allSkills = Object.values(skillsData.categories).flatMap(
-        (items: unknown) => items as Array<{ name: string }>
-      );
-      return allSkills.slice(0, 4).map((s: { name: string }) => s.name);
-    }
-    return [];
-  }, [readinessData, skillsData]);
-
-  // Real Gap Improvements
-  const focusGaps: string[] = useMemo(() => {
-    if (readinessGaps(readinessData).length > 0) {
-      return readinessGaps(readinessData)
-        .slice(0, 3)
-        .map((g) => `${g.skillName} (gap impact ${g.impactScore}/100)`);
-    }
-    // No gaps on record: show none rather than example topics
-    return [];
-  }, [readinessData]);
-
-  // Current active question item
-  const currentQuestion: QuestionItem | null = useMemo(() => {
-    if (!activeSession || !activeSession.questions || activeSession.questions.length === 0)
-      return null;
-    const idx = Math.min(activeSession.currentQuestionIndex, activeSession.questions.length - 1);
-    return activeSession.questions[idx] || null;
-  }, [activeSession]);
-
-  // Sync candidateAnswer with active question response if already submitted
   useEffect(() => {
-    if (currentQuestion?.candidateResponse) {
-      setCandidateAnswer(currentQuestion.candidateResponse);
-    } else {
-      setCandidateAnswer('');
-    }
-  }, [currentQuestion]);
+    setAnswer(question?.candidateResponse ?? '');
+  }, [question]);
 
-  // Handler: Start New Grounded AI Interview Session
-  const handleStartSession = async () => {
+  const start = async () => {
     setIsStarting(true);
     try {
-      const response = await apiClient.post('/interviews', {
-        targetCareerTitle: requestedRoleTitle,
-        mode: selectedMode,
-        questionCount: 5,
-        rubricId: rubricChoice || undefined,
-        adaptiveFollowUps,
-        // Only a real posting or an employer the user typed makes this a job-specific session
-        opportunityContext:
-          targetCompany.trim() || opportunityContext?.description
-            ? {
-                title: requestedRoleTitle,
-                company: targetCompany.trim() || undefined,
-                description: opportunityContext?.description?.slice(0, 20000),
-              }
-            : undefined,
-      }, { timeout: AI_BACKED_REQUEST_TIMEOUT_MS });
-
-      const session = response.data.data;
-      setActiveSession(session);
-      setCandidateAnswer('');
-      setStudioMode('LIVE');
-      refetchHistory();
-
+      const response = await apiClient.post(
+        '/interviews',
+        {
+          targetCareerTitle: roleTitle,
+          mode: track,
+          questionCount: 5,
+          rubricId: rubricChoice || undefined,
+          adaptiveFollowUps,
+          // Only a real posting or an employer the user typed makes this a job-specific session
+          opportunityContext:
+            targetCompany.trim() || opportunity?.description
+              ? { title: roleTitle, company: targetCompany.trim() || undefined, description: opportunity?.description?.slice(0, 20000) }
+              : undefined,
+        },
+        { timeout: AI_BACKED_REQUEST_TIMEOUT_MS }
+      );
+      const started = normaliseSession(response.data.data);
+      setSession(started);
+      setView('practice');
+      history.refetch();
       addToast({
         type: 'success',
-        message:
-          session.questionSource === 'ai'
-            ? 'Interview started with AI-written questions.'
-            : 'Interview started. AI question writing is unavailable, so questions come from the built-in question bank.',
+        message: started.questionSource === 'ai' ? 'Round started with AI-written questions.' : 'Round started. AI question writing is unavailable, so questions come from the built-in question bank.',
       });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to start interview session';
-      addToast({
-        type: 'error',
-        message: msg,
-      });
+    } catch (err) {
+      addToast({ type: 'error', message: err instanceof Error ? err.message : (err as { message?: string })?.message || 'The round could not be started.' });
     } finally {
       setIsStarting(false);
     }
   };
 
-  // Handler: Submit Candidate Answer & Evaluate
-  const handleEvaluateAnswer = async () => {
-    if (!activeSession || !currentQuestion) return;
-    if (!candidateAnswer.trim()) {
-      addToast({
-        type: 'error',
-        message: 'Please enter a response before submitting for evaluation.',
-      });
-      return;
-    }
-
+  const evaluate = async () => {
+    if (!activeHere || !question) return;
+    if (!answer.trim()) return;
     setIsEvaluating(true);
     try {
-      const response = await apiClient.post(`/interviews/${activeSession._id}/respond`, {
-        questionIndex: activeSession.currentQuestionIndex,
-        candidateResponse: candidateAnswer,
-        inputMethod,
-      }, { timeout: AI_BACKED_REQUEST_TIMEOUT_MS });
-
-      const updated = response.data.data;
-      setActiveSession(updated);
-
-      const evaluatedQ = updated.questions[activeSession.currentQuestionIndex];
-      const score = evaluatedQ?.evaluation?.score;
-
-      addToast({
-        type: 'success',
-        message: typeof score === 'number' ? `Answer scored ${score}/100.` : 'Answer saved.',
-      });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Evaluation failed';
-      addToast({
-        type: 'error',
-        message: msg,
-      });
+      const response = await apiClient.post(
+        `/interviews/${activeHere._id}/respond`,
+        { questionIndex: activeHere.currentQuestionIndex, candidateResponse: answer, inputMethod },
+        { timeout: AI_BACKED_REQUEST_TIMEOUT_MS }
+      );
+      const updated = normaliseSession(response.data.data);
+      setSession(updated);
+      const score = updated.questions[activeHere.currentQuestionIndex]?.evaluation?.score;
+      addToast({ type: 'success', message: typeof score === 'number' ? `Answer scored ${score}/100.` : 'Answer saved.' });
+    } catch (err) {
+      addToast({ type: 'error', message: (err as { message?: string })?.message || 'The answer could not be scored.' });
     } finally {
       setIsEvaluating(false);
     }
   };
 
-  // Handler: Next Question
-  const handleNextQuestion = () => {
-    if (!activeSession) return;
-    const nextIdx = activeSession.currentQuestionIndex + 1;
-    if (nextIdx < activeSession.questions.length) {
-      setActiveSession({
-        ...activeSession,
-        currentQuestionIndex: nextIdx,
-      });
-      setCandidateAnswer('');
-    }
+  const next = () => {
+    if (!activeHere) return;
+    const idx = activeHere.currentQuestionIndex + 1;
+    if (idx < activeHere.questions.length) setSession({ ...activeHere, currentQuestionIndex: idx });
   };
 
-  // Handler: Complete Session & Generate Report
-  const handleCompleteSession = async () => {
-    if (!activeSession) return;
+  const finish = async () => {
+    if (!activeHere) return;
     try {
-      const response = await apiClient.post(`/interviews/${activeSession._id}/complete`);
-      const completed = response.data.data;
-      setActiveSession(completed);
-      setStudioMode('REVIEW');
-      refetchHistory();
+      const completed = normaliseSession((await apiClient.post(`/interviews/${activeHere._id}/complete`)).data.data);
+      setSession(completed);
+      setView('review');
+      history.refetch();
       queryClient.invalidateQueries({ queryKey: ['career-snapshot'] });
-      queryClient.invalidateQueries({ queryKey: ['careerSnapshot'] });
-
-      addToast({
-        type: 'success',
-        message: `Interview Session Completed! Final Performance Score: ${completed.overallScore}%`,
-      });
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to complete session';
-      addToast({
-        type: 'error',
-        message: msg,
-      });
+      queryClient.invalidateQueries({ queryKey: ['userProfile', 'record'] });
+      addToast({ type: 'success', message: typeof completed.overallScore === 'number' ? `Round finished. Overall score ${completed.overallScore}/100.` : 'Round finished.' });
+    } catch (err) {
+      addToast({ type: 'error', message: (err as { message?: string })?.message || 'The round could not be finished.' });
     }
   };
 
-  // Handler: Inspect Historical Session
-  const handleSelectHistorySession = (session: InterviewSession) => {
-    setActiveSession(session);
-    setStudioMode('REVIEW');
-  };
+  const header = (
+    <PageHeader
+      title="Interview prep"
+      lead="Practise one question at a time. Each answer is scored against a rubric you can see; scores describe the answer, not your chance of being hired."
+      actions={
+        view === 'practice' ? (
+          <Button onClick={() => setView('history')}>Past rounds{history.data?.length ? ` (${history.data.length})` : ''}</Button>
+        ) : (
+          <Button onClick={() => setView('practice')}>Back to practice</Button>
+        )
+      }
+    />
+  );
 
-  if (isReadinessLoading) return <PageSkeleton label="Loading the interview studio" />;
-
-  return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-16 pt-6 sm:px-6">
-      {(studioMode === 'LOBBY' || studioMode === 'HISTORY') && (
-      <>
-      <PageHeader
-        eyebrow="Interview Studio"
-        icon={<MessageSquare className="h-7 w-7" aria-hidden="true" />}
-        title={targetRoleTitle ? `Practise for ${targetRoleTitle}` : 'Practise interviews'}
-        lead="Questions are drawn from your role and your own evidence. Each answer is scored against a rubric you can see; scores describe the answer, not your chance of being hired."
-      >
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <StatTile label="Career readiness" value={`${readinessScore} / 100`} hint={confidenceRating} accent />
-          <StatTile label="Technical skills evidence" value={`${technicalDepth}%`} hint="From your readiness breakdown" />
-          <StatTile label="Experience evidence" value={`${behavioralScore}%`} hint="From your readiness breakdown" />
-        </div>
-      </PageHeader>
-
-      <Notice title="How answers are scored">
-        By an AI rubric when a language model is reachable, otherwise by the built-in rule-based rubric. Every report says which one scored it.
-      </Notice>
-      </>
-      )}
-
-      {/* MODE 1: STUDIO LOBBY */}
-      {studioMode === 'LOBBY' && (
-        <StudioLobby
-          targetRoleTitle={targetRoleTitle}
-          targetCompany={targetCompany}
-          onCompanyChange={setTargetCompany}
-          selectedMode={selectedMode}
-          onModeSelect={setSelectedMode}
-          opportunityContext={opportunityContext}
-          onClearOpportunityContext={() => setOpportunityContext(null)}
-          verifiedStrengths={verifiedStrengths}
-          focusGaps={focusGaps}
-          readinessScore={readinessScore}
-          technicalDepth={technicalDepth}
-          behavioralScore={behavioralScore}
-          historyCount={historyData?.length || 0}
-          onOpenHistory={() => setStudioMode('HISTORY')}
-          onStartSession={handleStartSession}
-          isStarting={isStarting}
-          onChangeRole={() => navigate('/careers')}
-          settingsSlot={
-            <>
-              <RubricPicker roleTitle={targetRoleTitle} value={rubricChoice} onChange={setRubricChoice} />
-              <label className="flex items-start gap-2 rounded-2xl border border-aurora-line bg-aurora-canvas/60 p-4 text-xs text-aurora-muted">
-                <input type="checkbox" className="mt-0.5" checked={adaptiveFollowUps} onChange={(e) => setAdaptiveFollowUps(e.target.checked)} />
-                <span>
-                  <span className="font-semibold text-aurora-ink">Ask follow-up questions</span> when an answer misses an expected point or lacks detail
-                  (at most one per question, three per round). Follow-ups are reported separately and do not change your overall score.
-                </span>
-              </label>
-              <Link
-                to="/interview-agent/assessments"
-                className="block rounded-2xl border border-aurora-line bg-aurora-canvas/60 p-4 text-xs text-aurora-muted hover:border-indigo-400/40"
-              >
-                <span className="font-semibold text-aurora-ink">Technical assessment</span>: read code and answer trace, bug, complexity and SQL
-                tasks. Nothing you type is run as code.
-              </Link>
-            </>
-          }
-        />
-      )}
-
-      {/* MODE 2: LIVE INTERVIEW ROOM */}
-      {studioMode === 'LIVE' && activeSession && (
-        <LiveInterviewRoom
-          session={activeSession}
-          currentQuestion={currentQuestion}
-          candidateAnswer={candidateAnswer}
-          onAnswerChange={setCandidateAnswer}
-          isEvaluating={isEvaluating}
-          onEvaluate={handleEvaluateAnswer}
-          onNextQuestion={handleNextQuestion}
-          onCompleteSession={handleCompleteSession}
-          onInputMethodChange={setInputMethod}
-        />
-      )}
-
-      {/* MODE 3: PERFORMANCE REVIEW COACHING */}
-      {studioMode === 'REVIEW' && activeSession && (
+  if (view === 'review' && session) {
+    return (
+      <Page>
+        {header}
         <PerformanceReview
-          session={activeSession}
-          opportunityContext={opportunityContext}
+          session={session}
+          opportunityContext={opportunity}
           onPracticeAgain={() => {
-            setActiveSession(null);
-            setStudioMode('LOBBY');
+            setSession(null);
+            setView('practice');
           }}
           onNavigateToRoadmap={() => navigate('/roadmap')}
           onNavigateToReadiness={() => navigate('/readiness')}
-          onReturnToOpportunity={
-            opportunityContext
-              ? () =>
-                  navigate('/job-agent', {
-                    state: { selectedOpportunityId: opportunityContext.id },
-                  })
-              : undefined
-          }
+          onReturnToOpportunity={opportunity ? () => navigate('/job-agent', { state: { selectedOpportunityId: opportunity.id } }) : undefined}
         />
+      </Page>
+    );
+  }
+
+  if (view === 'history') {
+    return (
+      <Page>
+        {header}
+        <InterviewJourneyHistory
+          history={history.data || []}
+          onSelectSession={(s) => {
+            setSession(s);
+            setView('review');
+          }}
+          onClose={() => setView('practice')}
+        />
+        <InterviewProgressPanel />
+      </Page>
+    );
+  }
+
+  const current = TRACKS.find((t) => t.id === track)!;
+
+  return (
+    <Page testId="interview-page">
+      {header}
+      {opportunity && (
+        <Notice
+          title={`Preparing for ${opportunity.title ?? 'a saved job'}${opportunity.company ? ` at ${opportunity.company}` : ''}`}
+          action={
+            <Button size="sm" variant="ghost" onClick={() => setOpportunity(null)}>
+              Practise for the role instead
+            </Button>
+          }
+        >
+          Questions draw on the posting you came from.
+        </Notice>
       )}
 
-      {/* HISTORICAL JOURNEY DRAWER */}
-      {studioMode === 'HISTORY' && (
-        <>
-          <InterviewJourneyHistory
-            history={historyData || []}
-            onSelectSession={handleSelectHistorySession}
-            onClose={() => setStudioMode('LOBBY')}
+      <Tabs label="Question type" idPrefix="interview-track" items={TRACKS.map((t) => ({ id: t.id, label: t.label }))} value={track} onChange={setTrack} />
+      <TabPanel idPrefix="interview-track" active={track} className="space-y-4">
+        {activeHere ? (
+          <QuestionPractice
+            session={activeHere}
+            question={question}
+            answer={answer}
+            onAnswerChange={setAnswer}
+            isEvaluating={isEvaluating}
+            onEvaluate={evaluate}
+            onNext={next}
+            onFinish={finish}
+            onInputMethodChange={setInputMethod}
           />
-          <InterviewProgressPanel />
-        </>
-      )}
-    </div>
+        ) : (
+          <Card title={`${current.label} questions`} description={current.blurb} testId="interview-start">
+            <div className="space-y-4">
+              {session?.status === 'active' && session.mode !== track && (
+                <Notice tone="warning" title="You have a round in progress on another tab.">
+                  Starting here leaves it unfinished; it is kept in Past rounds.
+                </Notice>
+              )}
+              <p className="text-sm text-sb-muted">
+                Five questions for <span className="font-semibold text-sb-ink">{roleTitle ?? 'the role saved on your profile'}</span>, drawn from the role and your own evidence.
+                {!focus?.isTarget && !opportunity && (
+                  <>
+                    {' '}
+                    <ButtonLink to="/careers" size="sm" variant="ghost">
+                      Choose a target career
+                    </ButtonLink>
+                  </>
+                )}
+              </p>
+              <div className="max-w-sm">
+                <label htmlFor="interview-company" className={labelClass}>
+                  Company (optional)
+                </label>
+                <input id="interview-company" value={targetCompany} onChange={(e) => setTargetCompany(e.target.value)} placeholder="e.g. a company you applied to" className={inputClass} />
+              </div>
+              <RubricPicker roleTitle={roleTitle ?? 'your target role'} value={rubricChoice} onChange={setRubricChoice} />
+              <label className="flex items-start gap-2 text-sm text-sb-muted">
+                <input type="checkbox" className="mt-1 accent-[#0f766e]" checked={adaptiveFollowUps} onChange={(e) => setAdaptiveFollowUps(e.target.checked)} />
+                <span>
+                  <span className="font-semibold text-sb-ink">Ask follow-up questions</span> when an answer misses an expected point (at most one per question, three per round).
+                  Follow-ups are reported separately and do not change your overall score.
+                </span>
+              </label>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="primary" onClick={start} disabled={isStarting}>
+                  {isStarting ? 'Preparing questions…' : `Start a ${current.label.toLowerCase()} round`}
+                </Button>
+                <ButtonLink to="/interview-agent/assessments" variant="ghost">
+                  Technical assessment (code reading)
+                </ButtonLink>
+              </div>
+              <p className="text-xs text-sb-muted">
+                <Badge>How answers are scored</Badge> By an AI rubric when a language model is reachable, otherwise by the built-in rule-based rubric. Every answer says which one scored it.
+              </p>
+            </div>
+          </Card>
+        )}
+      </TabPanel>
+    </Page>
   );
 };
 

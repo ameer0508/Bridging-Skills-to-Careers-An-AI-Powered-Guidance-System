@@ -73,14 +73,14 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
   const commands: CommandItem[] = [
     {
       id: 'nav-home',
-      label: 'Go to Home Command Center',
+      label: 'Go to Home',
       category: 'Navigation',
       shortcut: '⌘1',
       onSelect: () => navigate('/home'),
     },
     {
       id: 'nav-ai',
-      label: 'Go to AI Command Center',
+      label: 'Go to the Assistant',
       category: 'AI Engine',
       shortcut: '⌘2',
       onSelect: () => navigate('/ai'),
@@ -94,7 +94,7 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
     },
     {
       id: 'nav-careers',
-      label: 'Go to Career Intelligence',
+      label: 'Go to Careers',
       category: 'Career Path',
       shortcut: '⌘4',
       onSelect: () => navigate('/careers'),
@@ -108,14 +108,14 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
     },
     {
       id: 'nav-roadmap',
-      label: 'Go to Learning Roadmap',
+      label: 'Go to Roadmap',
       category: 'Career Path',
       shortcut: '⌘6',
       onSelect: () => navigate('/roadmap'),
     },
     {
       id: 'nav-skills',
-      label: 'Go to Skill Intelligence',
+      label: 'Go to Skills',
       category: 'Skills & Telemetry',
       shortcut: '⌘7',
       onSelect: () => navigate('/skills'),
@@ -129,7 +129,7 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
     },
     {
       id: 'nav-resume',
-      label: 'Go to Resume Intelligence',
+      label: 'Go to My profile & resume',
       category: 'Profile & Identity',
       onSelect: () => navigate('/resume'),
     },
@@ -142,10 +142,10 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
   ];
 
   return (
-    <div className="sb-aurora flex h-screen w-screen overflow-hidden bg-aurora-canvas font-sans text-aurora-ink antialiased">
+    <div className="sb-aurora flex h-screen w-screen overflow-hidden bg-sb-page font-sans text-sb-ink antialiased">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-aurora-indigo focus:shadow-aurora-lg focus:outline-none focus:ring-2 focus:ring-aurora-violet"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-sb-accent focus:outline-none focus:ring-2 focus:ring-sb-accent"
       >
         Skip to content
       </a>

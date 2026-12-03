@@ -185,7 +185,6 @@ export const NeuralAICore: React.FC<NeuralAICoreProps> = ({
       {/* State Badge & Target Career Ribbon below Core */}
       <div className="relative z-10 mt-5 flex flex-col items-center gap-1.5 text-center">
         <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-white/[0.04] border border-aurora-line shadow-lg">
-          <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
           <span className="text-aurora-ink tracking-wide">{targetRole}</span>
           <span className="text-aurora-muted text-[10px]">|</span>
           <span className="text-aurora-muted text-[11px]">{activeCareerDomain}</span>

@@ -16,7 +16,7 @@ const CareerLabWorkspace = lazyWithRetry(() => import('../workspaces/CareerLabWo
 const ActivityWorkspace = lazyWithRetry(() => import('../workspaces/ActivityWorkspace/ActivityWorkspace'));
 const PortfolioWorkspace = lazyWithRetry(() => import('../workspaces/PortfolioWorkspace/PortfolioWorkspace'));
 const PublicPortfolioPage = lazyWithRetry(() => import('../workspaces/PortfolioWorkspace/PublicPortfolioPage'));
-const CareerIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/CareerIntelligenceWorkspace/CareerIntelligenceWorkspace'));
+const CareersPage = lazyWithRetry(() => import('../features/careers/components/CareersPage'));
 const LearningJourneyWorkspace = lazyWithRetry(() => import('../workspaces/LearningJourneyWorkspace/LearningJourneyWorkspace'));
 const AnalyticsWorkspace = lazyWithRetry(() => import('../workspaces/AnalyticsWorkspace/AnalyticsWorkspace'));
 const AICareerArchitectWorkspace = lazyWithRetry(() => import('../workspaces/AICareerArchitectWorkspace/AICareerArchitectWorkspace'));
@@ -60,7 +60,7 @@ const CareerIdentityWorkspace = lazyWithRetry(() => import('../workspaces/Career
 import LoginForm from '../features/auth/components/LoginForm';
 import RegisterForm from '../features/auth/components/RegisterForm';
 const ResumePage = lazyWithRetry(() => import('../features/resume/components/ResumePage'));
-const SkillIntelligencePage = lazyWithRetry(() => import('../features/skills/components/SkillIntelligencePage'));
+const SkillsPage = lazyWithRetry(() => import('../features/skills/components/SkillsPage'));
 const CareerReadinessPage = lazyWithRetry(() => import('../features/careers/components/CareerReadinessPage'));
 
 const RecommendationPage = lazyWithRetry(() => import('../features/recommendations/components/RecommendationPage'));
@@ -146,7 +146,7 @@ export const router = createBrowserRouter([
             path: '/careers',
             element: (
               <WorkspaceSuspense>
-                <CareerIntelligenceWorkspace />
+                <CareersPage />
               </WorkspaceSuspense>
             ),
           },
@@ -234,7 +234,7 @@ export const router = createBrowserRouter([
             path: '/skills',
             element: (
               <WorkspaceSuspense>
-                <SkillIntelligencePage />
+                <SkillsPage />
               </WorkspaceSuspense>
             ),
           },

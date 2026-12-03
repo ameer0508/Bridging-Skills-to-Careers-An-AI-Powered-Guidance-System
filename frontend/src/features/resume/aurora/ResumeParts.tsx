@@ -19,16 +19,20 @@ import {
   UploadCloud,
   User,
 } from 'lucide-react';
-import { auroraButtonClass } from '../../../design/aurora/buttonStyles';
-import { AuroraDialog, Notice, Pill, type PillTone } from '../../../design/aurora/kit';
-import { Bar, CardHeader, EmptyNote, cardClass } from '../../../design/aurora/ui';
+import { AuroraDialog, Notice, type PillTone } from '../../../design/aurora/kit';
+import { EmptyNote } from '../../../design/aurora/ui';
+import { Badge, CardHeading as CardHeader, ProgressBar as Bar, buttonClass as auroraButtonClass, cardPadded as cardClass, type Tone } from '../../../design/sb';
+
+/** Aurora pill tones drawn as sb badges. */
+const PILL_TONE: Record<PillTone, Tone> = { mint: 'success', violet: 'accent', sky: 'accent', amber: 'warning', neutral: 'neutral', rose: 'danger' } as Record<PillTone, Tone>;
+const Pill: React.FC<{ tone?: PillTone; children: React.ReactNode }> = ({ tone = 'neutral', children }) => <Badge tone={PILL_TONE[tone] ?? 'neutral'}>{children}</Badge>;
 import { auroraEase } from '../../../design/aurora/motion';
 import { EVIDENCE_KINDS, SOURCE_LABEL, kindOf, type EvidenceKind, type ProfileSkill } from './skillEvidence';
 
 export type ParsingStatus = 'pending' | 'processing' | 'completed' | 'failed';
 
 const smallButton =
-  'inline-flex h-10 items-center gap-2 rounded-full border border-aurora-line bg-white px-4 text-sm font-semibold text-aurora-ink shadow-aurora-sm transition-colors hover:border-aurora-lavender hover:text-aurora-indigo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-violet disabled:cursor-not-allowed disabled:opacity-60';
+  'inline-flex h-10 items-center gap-2 rounded-full border border-sb-line bg-white px-4 text-sm font-semibold text-sb-ink transition-colors hover:border-sb-line-strong hover:text-sb-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-accent disabled:cursor-not-allowed disabled:opacity-60';
 
 /** Refresh, reprocess, download and delete (with a confirmation that says what is kept). */
 export const ResumeActions: React.FC<{
@@ -45,7 +49,7 @@ export const ResumeActions: React.FC<{
   const keepRef = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button type="button" onClick={onRefresh} aria-label="Refresh status" title="Refresh status" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-aurora-line bg-white text-aurora-ink shadow-aurora-sm transition-colors hover:border-aurora-lavender hover:text-aurora-indigo focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-violet">
+      <button type="button" onClick={onRefresh} aria-label="Refresh status" title="Refresh status" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-sb-line bg-white text-sb-ink transition-colors hover:border-sb-line-strong hover:text-sb-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-accent">
         <RefreshCw className="h-4 w-4" aria-hidden="true" />
       </button>
       {hasResume && (
@@ -64,7 +68,7 @@ export const ResumeActions: React.FC<{
             disabled={isDeleting}
             aria-label="Delete resume"
             title="Delete resume"
-            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-rose-200 bg-white text-rose-600 shadow-aurora-sm transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:opacity-60"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-rose-200 bg-white text-rose-600 transition-colors hover:bg-rose-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 disabled:opacity-60"
           >
             <Trash2 className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -88,7 +92,7 @@ export const ResumeActions: React.FC<{
                 setConfirming(false);
                 onDelete();
               }}
-              className="inline-flex h-10 items-center gap-2 rounded-full bg-rose-600 px-4 text-sm font-semibold text-white shadow-aurora-sm hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
+              className="inline-flex h-10 items-center gap-2 rounded-full bg-rose-600 px-4 text-sm font-semibold text-white hover:bg-rose-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
             >
               Delete resume
             </button>
@@ -96,10 +100,10 @@ export const ResumeActions: React.FC<{
         }
       >
         <div className="space-y-3 text-sm leading-relaxed">
-          <p className="text-aurora-ink">
+          <p className="text-sb-ink">
             The file{fileName ? ` "${fileName}"` : ''} will be removed, together with the skills, career matches, readiness scores and active recommendations calculated from it.
           </p>
-          <p className="text-aurora-muted">
+          <p className="text-sb-muted">
             Your roadmap progress, saved jobs and interview history are kept, and so are skills you verified with a skill check. This cannot be undone.
           </p>
         </div>
@@ -159,8 +163,8 @@ export const UploadCard: React.FC<{
           setDrag(false);
           if (e.dataTransfer.files?.[0]) submit(e.dataTransfer.files[0]);
         }}
-        className={`group relative flex cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-3xl border-2 border-dashed px-6 py-10 text-center transition-colors focus-within:ring-2 focus-within:ring-aurora-violet ${
-          drag ? 'border-aurora-violet bg-aurora-violet/[0.06]' : 'border-aurora-line bg-aurora-canvas/70 hover:border-aurora-lavender hover:bg-aurora-violet/[0.03]'
+        className={`group relative flex cursor-pointer flex-col items-center justify-center gap-3 overflow-hidden rounded-sb-lg border-2 border-dashed px-6 py-10 text-center transition-colors focus-within:ring-2 focus-within:ring-sb-accent ${
+          drag ? 'border-sb-accent bg-sb-accent-soft' : 'border-sb-line bg-sb-page hover:border-sb-line-strong hover:bg-sb-accent-soft'
         }`}
       >
         <input
@@ -172,14 +176,11 @@ export const UploadCard: React.FC<{
             e.target.value = '';
           }}
         />
-        <motion.span
-          animate={drag && !reduce ? { y: -4, scale: 1.05 } : { y: 0, scale: 1 }}
-          className="inline-flex h-14 w-14 items-center justify-center rounded-2xl text-white shadow-aurora-md [background:var(--aurora-gradient-action)]"
-        >
+        <span className="inline-flex h-12 w-12 items-center justify-center rounded-sb bg-sb-accent-soft text-sb-accent">
           <UploadCloud className="h-6 w-6" aria-hidden="true" />
-        </motion.span>
-        <span className="font-heading text-base font-bold text-aurora-ink">{drag ? 'Drop to upload' : hasResume ? 'Drop a new file, or choose one' : 'Drop your resume here, or choose a file'}</span>
-        <span className="text-xs text-aurora-muted">{hasResume ? 'Replacing rebuilds your skills and tells you what changed.' : 'Your skills, matches and readiness are calculated from it.'}</span>
+        </span>
+        <span className="font-sb-heading text-base font-bold text-sb-ink">{drag ? 'Drop to upload' : hasResume ? 'Drop a new file, or choose one' : 'Drop your resume here, or choose a file'}</span>
+        <span className="text-xs text-sb-muted">{hasResume ? 'Replacing rebuilds your skills and tells you what changed.' : 'Your skills, matches and readiness are calculated from it.'}</span>
       </label>
 
       <AnimatePresence>
@@ -191,9 +192,9 @@ export const UploadCard: React.FC<{
             className="mt-4 space-y-2 overflow-hidden"
             role="status"
           >
-            <div className="flex justify-between text-xs font-semibold text-aurora-muted">
+            <div className="flex justify-between text-xs font-semibold text-sb-muted">
               <span>Uploading…</span>
-              <span className="text-aurora-indigo">{uploadProgress}%</span>
+              <span className="text-sb-accent">{uploadProgress}%</span>
             </div>
             <Bar value={uploadProgress} label="Upload progress" />
           </motion.div>
@@ -248,8 +249,8 @@ export const ProcessingNotices: React.FC<{
         </Notice>
       )}
       {inFlight && !isStuck && (
-        <div className="flex items-center gap-3 rounded-2xl border border-aurora-violet/20 bg-aurora-violet/[0.05] px-4 py-3 text-sm text-aurora-ink" role="status">
-          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-aurora-violet motion-reduce:animate-none" aria-hidden="true" />
+        <div className="flex items-center gap-3 rounded-2xl border border-teal-200 bg-sb-accent-soft px-4 py-3 text-sm text-sb-ink" role="status">
+          <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sb-accent motion-reduce:animate-none" aria-hidden="true" />
           Reading your resume. Skills, career matches and readiness update when this finishes.
         </div>
       )}
@@ -257,7 +258,7 @@ export const ProcessingNotices: React.FC<{
         <section className={cardClass} data-testid="resume-skill-changes" aria-labelledby="changes-heading">
           <div className="mb-4 flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden="true" />
-            <h2 id="changes-heading" className="font-heading text-base font-bold text-aurora-ink">
+            <h2 id="changes-heading" className="font-sb-heading text-base font-bold text-sb-ink">
               What changed compared with your previous resume
             </h2>
           </div>
@@ -267,7 +268,7 @@ export const ProcessingNotices: React.FC<{
               { label: 'Skills no longer found', list: changes.removed, tone: 'rose' as const },
             ].map(group => (
               <div key={group.label}>
-                <p className="mb-2 text-xs font-semibold text-aurora-muted">
+                <p className="mb-2 text-xs font-semibold text-sb-muted">
                   {group.label} ({group.list.length})
                 </p>
                 {group.list.length > 0 ? (
@@ -279,12 +280,12 @@ export const ProcessingNotices: React.FC<{
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-sm text-aurora-muted">None</p>
+                  <p className="text-sm text-sb-muted">None</p>
                 )}
               </div>
             ))}
           </div>
-          <p className="mt-4 text-sm text-aurora-muted">
+          <p className="mt-4 text-sm text-sb-muted">
             {changes.unchangedCount} skill{changes.unchangedCount === 1 ? '' : 's'} unchanged. Career matches, readiness and recommendations were recalculated from the new skill list.
           </p>
         </section>
@@ -341,11 +342,11 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
               type="button"
               aria-pressed={active}
               onClick={() => setFilter(k.id)}
-              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-violet ${
-                active ? 'border-transparent text-white [background:var(--aurora-gradient-action)]' : 'border-aurora-line bg-white text-aurora-muted hover:text-aurora-ink'
+              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-accent ${
+                active ? 'border-transparent text-white bg-sb-accent' : 'border-sb-line bg-white text-sb-muted hover:text-sb-ink'
               }`}
             >
-              {k.title} <span className={active ? 'text-white/80' : 'text-aurora-muted'}>{count}</span>
+              {k.title} <span className={active ? 'text-white/80' : 'text-sb-muted'}>{count}</span>
             </button>
           );
         })}
@@ -354,8 +355,8 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
         {visible.map(kind => (
           <div key={kind.id}>
             <div className="mb-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h3 className="text-sm font-bold text-aurora-ink">{kind.title}</h3>
-              <p className="text-xs text-aurora-muted">{kind.blurb}</p>
+              <h3 className="text-sm font-bold text-sb-ink">{kind.title}</h3>
+              <p className="text-xs text-sb-muted">{kind.blurb}</p>
             </div>
             <ul className="grid gap-2 sm:grid-cols-2">
               {(grouped.get(kind.id) ?? []).map((skill, i) => {
@@ -368,7 +369,7 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
                     initial={reduce ? false : { opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.35, ease: auroraEase, delay: reduce ? 0 : Math.min(i, 10) * 0.03 }}
-                    className={`rounded-2xl border transition-shadow ${open ? 'border-aurora-violet/30 shadow-aurora-md sm:col-span-2' : 'border-aurora-line hover:shadow-aurora-sm'}`}
+                    className={`rounded-2xl border transition-shadow ${open ? 'border-teal-200 sm:col-span-2' : 'border-sb-line'}`}
                     data-testid="resume-skill"
                     data-kind={kind.id}
                   >
@@ -376,19 +377,19 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
                       type="button"
                       aria-expanded={open}
                       onClick={() => setOpenSkill(open ? null : key)}
-                      className="flex w-full flex-col gap-2 rounded-2xl p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-violet"
+                      className="flex w-full flex-col gap-2 rounded-2xl p-3 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-accent"
                     >
                       <span className="flex w-full items-center justify-between gap-2">
-                        <span className="truncate text-sm font-semibold text-aurora-ink">{skill.name}</span>
+                        <span className="truncate text-sm font-semibold text-sb-ink">{skill.name}</span>
                         <Pill tone={KIND_TONE[kind.id]}>{kind.title}</Pill>
                       </span>
                       <span className="flex w-full items-center gap-3">
                         <span className="flex-1">
-                          {score === null ? <span className="text-xs text-aurora-muted">No evidence score</span> : <Bar value={score} label={`${skill.name} evidence score`} />}
+                          {score === null ? <span className="text-xs text-sb-muted">No evidence score</span> : <Bar value={score} label={`${skill.name} evidence score`} />}
                         </span>
-                        <span className="w-14 shrink-0 text-right text-xs font-semibold text-aurora-muted">{score === null ? '—' : `${score}/100`}</span>
+                        <span className="w-14 shrink-0 text-right text-xs font-semibold text-sb-muted">{score === null ? '—' : `${score}/100`}</span>
                       </span>
-                      <span className="text-[11px] text-aurora-muted">{skill.category ? skill.category.replace(/_/g, ' ') : 'Skill'}</span>
+                      <span className="text-[11px] text-sb-muted">{skill.category ? skill.category.replace(/_/g, ' ') : 'Skill'}</span>
                     </button>
                     <AnimatePresence initial={false}>
                       {open && (
@@ -399,19 +400,19 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
                           transition={{ duration: 0.25, ease: auroraEase }}
                           className="overflow-hidden"
                         >
-                          <ul className="space-y-1.5 border-t border-aurora-line px-3 py-3" aria-label={`Evidence for ${skill.name}`}>
-                            {(skill.evidences ?? []).length === 0 && <li className="text-xs text-aurora-muted">No sources recorded.</li>}
+                          <ul className="space-y-1.5 border-t border-sb-line px-3 py-3" aria-label={`Evidence for ${skill.name}`}>
+                            {(skill.evidences ?? []).length === 0 && <li className="text-xs text-sb-muted">No sources recorded.</li>}
                             {(skill.evidences ?? []).map((ev, j) => (
                               <li key={j} className="flex items-start justify-between gap-3 text-xs">
                                 <span className="min-w-0">
-                                  <span className="font-semibold text-aurora-ink">{SOURCE_LABEL[ev.sourceType] ?? ev.sourceType}</span>
-                                  <span className="text-aurora-muted"> · {ev.description}</span>
-                                  {ev.duplicateOf && <span className="text-aurora-muted"> (already counted from another record)</span>}
+                                  <span className="font-semibold text-sb-ink">{SOURCE_LABEL[ev.sourceType] ?? ev.sourceType}</span>
+                                  <span className="text-sb-muted"> · {ev.description}</span>
+                                  {ev.duplicateOf && <span className="text-sb-muted"> (already counted from another record)</span>}
                                 </span>
-                                <span className="shrink-0 font-semibold text-aurora-indigo">{typeof ev.points === 'number' ? `+${ev.points}` : ''}</span>
+                                <span className="shrink-0 font-semibold text-sb-accent">{typeof ev.points === 'number' ? `+${ev.points}` : ''}</span>
                               </li>
                             ))}
-                            <li className="pt-1 text-[11px] text-aurora-muted">
+                            <li className="pt-1 text-[11px] text-sb-muted">
                               {(skill.evidences ?? []).some(e => e.verification === 'assessed') ? 'Includes a skill check you passed.' : 'Stated, not verified: written by you, not checked by SkillBridge.'}
                             </li>
                           </ul>
@@ -425,7 +426,7 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
           </div>
         ))}
       </div>
-      <p className="mt-5 text-xs leading-relaxed text-aurora-muted">
+      <p className="mt-5 text-xs leading-relaxed text-sb-muted">
         Points per source are set out in the scoring guide: a role counts most, then a project, a certification, education and finally a plain mention. &ldquo;Inferred&rdquo; is used only on career pages, for a requirement met through a related skill.
       </p>
     </section>
@@ -464,16 +465,16 @@ export const SectionsFound: React.FC<{ sections?: SectionHealth[]; completeness?
         {sections.map(section => {
           const found = section.score > 0;
           return (
-            <li key={section.sectionName} className="flex items-start gap-3 rounded-2xl border border-aurora-line bg-aurora-canvas/50 p-3">
-              <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${found ? 'bg-emerald-50 text-emerald-700' : 'bg-white text-aurora-muted'}`}>
+            <li key={section.sectionName} className="flex items-start gap-3 rounded-2xl border border-sb-line bg-sb-page p-3">
+              <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${found ? 'bg-emerald-50 text-emerald-700' : 'bg-white text-sb-muted'}`}>
                 {SECTION_ICON[section.iconName] ?? <Target className="h-4 w-4" aria-hidden="true" />}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-aurora-ink">{section.sectionName}</p>
+                  <p className="text-sm font-semibold text-sb-ink">{section.sectionName}</p>
                   <Pill tone={found ? 'mint' : 'neutral'}>{found ? 'Found' : 'Not found'}</Pill>
                 </div>
-                <p className="mt-0.5 text-xs leading-relaxed text-aurora-muted">{section.description}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-sb-muted">{section.description}</p>
               </div>
             </li>
           );
@@ -481,13 +482,13 @@ export const SectionsFound: React.FC<{ sections?: SectionHealth[]; completeness?
       </ul>
     )}
     {typeof completeness === 'number' && (
-      <div className="mt-4 rounded-2xl border border-aurora-line p-3">
+      <div className="mt-4 rounded-2xl border border-sb-line p-3">
         <div className="mb-1.5 flex justify-between text-xs">
-          <span className="font-semibold text-aurora-ink">Completeness check</span>
-          <span className="font-semibold text-aurora-indigo">{completeness}/100</span>
+          <span className="font-semibold text-sb-ink">Completeness check</span>
+          <span className="font-semibold text-sb-accent">{completeness}/100</span>
         </div>
-        <Bar value={completeness} label="Resume completeness" tone="mint" />
-        <p className="mt-1.5 text-[11px] text-aurora-muted">How many standard sections and contact details were found.</p>
+        <Bar value={completeness} label="Resume completeness" tone="success" />
+        <p className="mt-1.5 text-[11px] text-sb-muted">How many standard sections and contact details were found.</p>
       </div>
     )}
   </section>
@@ -499,9 +500,9 @@ export const Suggestions: React.FC<{ strengths: string[]; gaps: string[]; tips: 
     <CardHeader id="suggestions-heading" icon={<CheckCircle2 className="h-5 w-5" aria-hidden="true" />} title="What the resume shows, and what to add" />
     <div className="grid gap-5 md:grid-cols-2">
       <div>
-        <p className="mb-2 text-xs font-semibold text-aurora-muted">Found</p>
+        <p className="mb-2 text-xs font-semibold text-sb-muted">Found</p>
         {strengths.length ? (
-          <ul className="space-y-1.5 text-sm text-aurora-ink">
+          <ul className="space-y-1.5 text-sm text-sb-ink">
             {strengths.map(s => (
               <li key={s} className="flex gap-2">
                 <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
@@ -510,26 +511,26 @@ export const Suggestions: React.FC<{ strengths: string[]; gaps: string[]; tips: 
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-aurora-muted">Nothing yet.</p>
+          <p className="text-sm text-sb-muted">Nothing yet.</p>
         )}
       </div>
       <div>
-        <p className="mb-2 text-xs font-semibold text-aurora-muted">Worth adding</p>
+        <p className="mb-2 text-xs font-semibold text-sb-muted">Worth adding</p>
         {gaps.length + tips.length ? (
           <ul className="space-y-2 text-sm">
             {gaps.map(g => (
-              <li key={g} className="text-aurora-ink">
+              <li key={g} className="text-sb-ink">
                 {g}
               </li>
             ))}
             {tips.map(t => (
               <li key={t.title}>
-                <span className="font-semibold text-aurora-ink">{t.title}.</span> <span className="text-aurora-muted">{t.suggestion}</span>
+                <span className="font-semibold text-sb-ink">{t.title}.</span> <span className="text-sb-muted">{t.suggestion}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-aurora-muted">Nothing obvious is missing.</p>
+          <p className="text-sm text-sb-muted">Nothing obvious is missing.</p>
         )}
       </div>
     </div>
