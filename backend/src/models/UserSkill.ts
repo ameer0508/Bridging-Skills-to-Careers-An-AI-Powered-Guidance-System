@@ -11,14 +11,15 @@ export type EvidenceSourceType =
   | 'assessment'
   // Finished work the user recorded in their portfolio; their own statement
   | 'portfolio_project'
-  // Languages of a public GitHub repository linked from a portfolio entry, read from GitHub
+  // The languages of a public GitHub repository linked from a portfolio entry, read from GitHub
   | 'github_repository';
 
 /** How far a piece of evidence has been checked. */
 export type EvidenceVerification =
   | 'stated' // written in a document the user uploaded; not checked
   | 'self_attested' // confirmed by the user; not checked
-  | 'assessed'; // demonstrated in an assessment taken in SkillBridge
+  | 'assessed' // demonstrated in an assessment taken in SkillBridge
+  | 'source_checked'; // read from a public source (a GitHub repository's languages); authorship not checked
 
 export interface IEvidence {
   sourceType: EvidenceSourceType;
@@ -66,7 +67,7 @@ const EvidenceSchema = new Schema<IEvidence>(
     points: { type: Number },
     observedAt: { type: Date, default: null },
     ongoing: { type: Boolean },
-    verification: { type: String, enum: ['stated', 'self_attested', 'assessed'] },
+    verification: { type: String, enum: ['stated', 'self_attested', 'assessed', 'source_checked'] },
     recordedAt: { type: Date },
     label: { type: String },
     duplicateOf: { type: String, enum: ['resume_project', 'portfolio_entry'] },

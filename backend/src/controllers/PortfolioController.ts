@@ -65,6 +65,11 @@ class PortfolioController {
     res.status(200).json({ success: true, data: { deleted: true, ...result } });
   });
 
+  /** Reads the entry's linked public GitHub repository now; the outcome is also stored on the entry. */
+  githubCheck = handle(async (req, res) => {
+    res.status(200).json({ success: true, data: await PortfolioService.checkGithub(userIdOf(req), req.params.entryId) });
+  });
+
   updateShare = handle(async (req, res) => {
     const userId = userIdOf(req);
     res.status(200).json({ success: true, data: { share: await PortfolioService.updateShare(userId, parse(shareSchema, req.body)) } });

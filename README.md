@@ -51,7 +51,7 @@ The system is usable with no external keys. It says so on screen rather than inv
 | Feature | With a provider | Without one |
 |---|---|---|
 | Resume parsing | Rule-based parser. If it fails on a document, the AI provider is asked instead | Rule-based parser. If it fails, the resume is marked failed and can be reprocessed; no content is invented |
-| Interview questions | Written by AI, labelled "written by AI" | Built-in bank of 108 questions selected for the user, labelled "from the question bank" |
+| Interview questions | Written by AI, labelled "written by AI" | Built-in bank of 178 questions selected for the user, labelled "from the question bank" |
 | Interview scoring | AI rubric, including technical accuracy | Rule-based rubric, capped at 80, technical accuracy shown as "Not assessed" |
 | Chat | AI reply, labelled with provider and model | A labelled summary of the user's stored data with a Retry button; never a made-up answer |
 | Job search | Live JSearch results | Built-in demo listings, each labelled as a demo; a failing provider shows "unavailable" |

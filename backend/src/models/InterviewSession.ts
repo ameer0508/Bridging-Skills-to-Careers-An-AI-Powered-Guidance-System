@@ -32,6 +32,12 @@ export interface IQuestionEvaluation {
   /** X9: how much to trust this score, and why. */
   uncertainty?: { level: 'low' | 'medium' | 'high'; reasons: string[] };
   limitations?: string[];
+  /**
+   * Which of the question's expected concepts the answer mentions, by the keyword rule in
+   * services/interview/conceptCoverage.ts. Feedback only: it does not change the score.
+   * Absent on evaluations made before it existed and on answers that were not scored.
+   */
+  conceptCoverage?: { covered: string[]; missing: string[]; total: number };
   evaluatedAt: Date;
 }
 
@@ -122,6 +128,10 @@ const QuestionEvaluationSchema = new Schema<IQuestionEvaluation>(
     factors: { type: Schema.Types.Mixed },
     uncertainty: { type: Schema.Types.Mixed },
     limitations: { type: [String], default: undefined },
+    conceptCoverage: {
+      type: new Schema({ covered: { type: [String], default: [] }, missing: { type: [String], default: [] }, total: { type: Number, default: 0 } }, { _id: false }),
+      default: undefined
+    },
     evaluatedAt: { type: Date, default: Date.now }
   },
   { _id: false }

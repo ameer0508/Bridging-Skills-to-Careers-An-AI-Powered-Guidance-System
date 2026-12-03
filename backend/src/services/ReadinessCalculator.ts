@@ -32,8 +32,7 @@ const isWork = (e: IEvidence) => e.sourceType === 'resume_experience';
 const isProject = (e: IEvidence) =>
   !e.duplicateOf &&
   (e.sourceType === 'resume_projects' ||
-    e.sourceType === 'github_repository' ||
-    (e.sourceType === 'portfolio_project' && (e.points || 0) > 0));
+    ((e.sourceType === 'github_repository' || e.sourceType === 'portfolio_project') && (e.points || 0) > 0));
 const isCertification = (e: IEvidence) => e.sourceType === 'resume_certifications';
 
 export const isFresher = (profile?: ReadinessProfile): boolean =>
@@ -175,7 +174,7 @@ export class ReadinessCalculator {
    */
   public static evidenceBasis(requirements: ICareerRequirement[], userSkills: IUserSkill[]): IEvidenceBasis {
     const index = buildUserSkillIndex(userSkills);
-    const credited = { assessed: 0, selfReported: 0, stated: 0, inferred: 0 };
+    const credited = { assessed: 0, sourceChecked: 0, selfReported: 0, stated: 0, inferred: 0 };
     let covered = 0;
     let assessedCount = 0;
     let requiredMissing = 0;
@@ -193,20 +192,22 @@ export class ReadinessCalculator {
         continue;
       }
       if (match.evidences.some(e => e.sourceType === 'assessment')) assessedCount++;
-      const byKind = { assessed: 0, selfReported: 0, stated: 0 };
+      const byKind = { assessed: 0, sourceChecked: 0, selfReported: 0, stated: 0 };
       for (const evidence of match.evidences) {
         const value = evidence.points ?? 0;
         if (evidence.sourceType === 'assessment') byKind.assessed += value;
+        else if (evidence.sourceType === 'github_repository') byKind.sourceChecked += value;
         else if (evidence.sourceType === 'portfolio_project') byKind.selfReported += value;
         else if (evidence.sourceType.startsWith('resume_')) byKind.stated += value;
       }
-      const total = byKind.assessed + byKind.selfReported + byKind.stated;
+      const total = byKind.assessed + byKind.sourceChecked + byKind.selfReported + byKind.stated;
       if (total === 0) {
         // Records made before points were stored per evidence can only have come from a resume
         credited.stated += points;
         continue;
       }
       credited.assessed += (points * byKind.assessed) / total;
+      credited.sourceChecked += (points * byKind.sourceChecked) / total;
       credited.selfReported += (points * byKind.selfReported) / total;
       credited.stated += (points * byKind.stated) / total;
     }
@@ -217,11 +218,11 @@ export class ReadinessCalculator {
       requirementsAssessed: assessedCount,
       requiredMissing
     };
-    const sum = credited.assessed + credited.selfReported + credited.stated + credited.inferred;
-    if (sum === 0) return { assessed: null, selfReported: null, stated: null, inferred: null, ...counts };
+    const sum = credited.assessed + credited.sourceChecked + credited.selfReported + credited.stated + credited.inferred;
+    if (sum === 0) return { assessed: null, sourceChecked: null, selfReported: null, stated: null, inferred: null, ...counts };
 
     // Whole percentages that add up to exactly 100 (largest remainders get the spare points)
-    const kinds = ['assessed', 'selfReported', 'stated', 'inferred'] as const;
+    const kinds = ['assessed', 'sourceChecked', 'selfReported', 'stated', 'inferred'] as const;
     const exact = kinds.map(kind => (credited[kind] / sum) * 100);
     const shares = exact.map(Math.floor);
     let spare = 100 - shares.reduce((a, b) => a + b, 0);
@@ -230,7 +231,7 @@ export class ReadinessCalculator {
       shares[i]++;
       spare--;
     }
-    return { assessed: shares[0], selfReported: shares[1], stated: shares[2], inferred: shares[3], ...counts };
+    return { assessed: shares[0], sourceChecked: shares[1], selfReported: shares[2], stated: shares[3], inferred: shares[4], ...counts };
   }
 }
 

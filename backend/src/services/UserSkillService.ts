@@ -8,6 +8,9 @@ import logger from '../config/logger.js';
 import type { IResumeSkillChanges } from '../models/Resume.js';
 import type { IEvidence } from '../models/UserSkill.js';
 
+/** Evidence kinds PortfolioService.syncEvidence rebuilds from the portfolio entries, so they are not carried over. */
+const REBUILT_FROM_PORTFOLIO = new Set<string>(['portfolio_project', 'github_repository']);
+
 class UserSkillService {
   /** Canonical names of the skills currently on the user's profile. */
   private async currentSkillNames(userId: string): Promise<string[]> {
@@ -35,7 +38,7 @@ class UserSkillService {
     // is not removed with it. A skill is kept only while such evidence still earns points.
     let skillsKept = 0;
     for (const doc of await UserSkill.find({ userId: uid })) {
-      const kept = doc.evidences.filter(e => !e.sourceType.startsWith('resume_') && e.sourceType !== 'portfolio_project');
+      const kept = doc.evidences.filter(e => !e.sourceType.startsWith('resume_') && !REBUILT_FROM_PORTFOLIO.has(e.sourceType));
       const points = Math.min(100, kept.reduce((sum, e) => sum + (e.points || 0), 0));
       if (points === 0) {
         await doc.deleteOne();
@@ -113,7 +116,7 @@ class UserSkillService {
       const carriedOver = new Map<string, IEvidence[]>();
       const categoryOf = new Map<string, string>();
       for (const existing of await UserSkill.find({ userId: new mongoose.Types.ObjectId(userId) })) {
-        const kept = existing.evidences.filter(e => !e.sourceType.startsWith('resume_') && e.sourceType !== 'portfolio_project');
+        const kept = existing.evidences.filter(e => !e.sourceType.startsWith('resume_') && !REBUILT_FROM_PORTFOLIO.has(e.sourceType));
         if (kept.length > 0) carriedOver.set(existing.skillId.toString(), kept.map(e => ({ ...(e as unknown as { toObject?: () => IEvidence }).toObject?.() ?? e })));
         categoryOf.set(existing.skillId.toString(), existing.category);
       }

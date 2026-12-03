@@ -68,9 +68,11 @@ export interface CareerScenarioResult {
 const round2 = (n: number): number => Math.round(n * 100) / 100;
 const stepped = (steps: readonly number[], occurrence: number): number => steps[Math.min(occurrence, steps.length - 1)];
 const countOf = (skill: ScenarioSkill, sourceType: string): number => skill.evidences.filter(e => e.sourceType === sourceType).length;
-/** Projects already counted for a skill: those on the resume and portfolio entries that earned points. */
+/** Projects already counted for a skill: those on the resume, and portfolio entries or checked GitHub repositories that earned points. */
 const projectCount = (skill: ScenarioSkill): number =>
-  skill.evidences.filter(e => e.sourceType === 'resume_projects' || (e.sourceType === 'portfolio_project' && (e.points || 0) > 0)).length;
+  skill.evidences.filter(
+    e => e.sourceType === 'resume_projects' || ((e.sourceType === 'portfolio_project' || e.sourceType === 'github_repository') && (e.points || 0) > 0)
+  ).length;
 
 /** The scoring engine reads `skillId.canonicalName`, `skillId.aliases`, `evidenceScore` and `evidences`. */
 export const asEngineInput = (skills: ScenarioSkill[]): IUserSkill[] =>

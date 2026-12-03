@@ -36,6 +36,13 @@ export const BACKEND_PROVIDERS: Record<string, ProviderEntry> = {
     enableEnv: 'SKILLBRIDGE_ENABLE_ONJOB',
     attestationEnv: ['SKILLBRIDGE_ONJOB_FEED_TERMS_ACCEPTED'],
   },
+  // Language breakdown of public repositories linked from portfolio entries
+  // (services/GithubRepositoryProof.ts). Unauthenticated: no token is ever sent.
+  github_rest_public: {
+    status: 'APPROVED',
+    credentialEnv: [],
+    enableEnv: 'SKILLBRIDGE_ENABLE_GITHUB_REST_PUBLIC',
+  },
 };
 
 export interface CostDecision {

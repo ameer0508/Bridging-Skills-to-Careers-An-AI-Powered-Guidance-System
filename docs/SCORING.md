@@ -34,6 +34,7 @@ not supported and not tested.
 | Mentioned anywhere in the resume | 10 |
 | Passed a SkillBridge skill check (not from the resume; see section 12) | 15 (once) |
 | Portfolio project with a link (not from the resume; see section 15) | Counted as a further project: 25, 10, 5 after the resume's own projects |
+| Main language of a public GitHub repository linked from a portfolio entry (see section 15) | Counted as a further project (25, 10, 5) only when that project is not already credited for the skill; otherwise 0 |
 
 Capped at 100. Repeating a skill inside one role or project adds nothing.
 Proficiency estimate: 85+ expert, 60+ advanced, 35+ intermediate, otherwise beginner. A skill that
@@ -177,6 +178,24 @@ not assessed.
 
 An unanswered question counts as zero in the session score.
 
+**Concept coverage (feedback, not scored).** Every evaluated answer, on either path, also reports
+`conceptCoverage: { covered, missing, total }`: which of the question's expected concepts it
+mentions (`backend/src/services/interview/conceptCoverage.ts`). Answer and concepts are
+lower-cased, punctuation is removed and words are reduced to simple stems (plural, -ing, -ed,
+-ment, -ation endings; "ise"/"ize" and "colour"/"color" alike). A concept is covered when the answer
+contains all of its key words if it has one or two, at least half (rounded up) if it has more, or
+all words of one synonym listed for it in `CONCEPT_SYNONYMS` (a synonym word of five or more
+letters also matches longer words that start with it; `#number` matches any number). Filler words
+and a leading label such as "STAR:" are ignored. It shows what was mentioned, not whether it was
+right, and an accurate answer in other words can be marked as missing a concept. It does **not**
+change any score: the relevance dimension still counts concept words with its own older rule
+(question terms and concept words, full at three hits), and `missingConcepts` (which drives
+follow-up questions) is unchanged, so the two lists can differ. On the AI path `missingConcepts`
+is the model's judgement, while `conceptCoverage` is always the keyword rule. Answers that are not
+scored (not in English) get no coverage. Adding expected concepts to bank questions (the 70 new
+questions, and a third concept on two older ones) gives relevance more words to match for those
+questions; no weight, cap or threshold changed.
+
 The old scorer gave every answer, including an empty one, at least 30 points, then added points
 for single keywords, any action verb and any number. The one-sentence answer below scored 90
 under it (measured in the milestone-1 test run).
@@ -242,7 +261,7 @@ last ten sessions as ones to avoid. Its output is accepted only if it contains a
 requested number of usable questions (known category, not a repeat). Otherwise it is discarded
 whole: questions are never padded. The session is marked `questionSource: ai`.
 
-**Otherwise** questions come from a built-in bank of 108 (`backend/src/seed/interviewQuestionBank.ts`),
+**Otherwise** questions come from a built-in bank of 178 (`backend/src/seed/interviewQuestionBank.ts`),
 and the session is marked `questionSource: question_bank`. Selection is deterministic for a given
 user and session number:
 
@@ -253,6 +272,10 @@ user and session number:
    project is invented, and a test checks that no question names a skill that is not on record.
 3. Role-family questions (frontend, backend, data, machine learning, DevOps, security, design,
    mobile, product) are chosen from the role title. An unrecognised title gets the general set.
+   Every family has at least 10 technical questions at easy, medium and hard difficulty.
+7. Every bank question lists 3-6 `expectedConcepts`: short phrases a strong answer covers. They
+   are shown with the question and used by concept coverage (section 6). Writing them was an
+   editorial choice; they have not been validated against interview outcomes.
 4. Technical slots rotate between a question about a specific skill, a gap, the role family and a
    general skill question, and questions are spread across different skills.
 5. Questions asked in the last ten sessions are avoided while unused ones remain. Six consecutive
@@ -399,8 +422,9 @@ hypothetical. Effort ranges are assumptions set per brief, not measurements.
 ## 15. Portfolio evidence
 
 A portfolio entry is finished work the user records: title, skills used, the day it was finished
-and, optionally, a link. It is the user's own statement. SkillBridge does not open the link,
-check who made the work or judge its quality.
+and, optionally, a link. It is the user's own statement. SkillBridge does not check who made the
+work or judge its quality; the only thing it reads from a link is the language breakdown of a
+public GitHub repository (below).
 
 | Entry | Effect on each skill it names |
 |---|---|
@@ -439,6 +463,48 @@ check who made the work or judge its quality.
   first project.
 - Limits: 30 entries, 8 skills per entry, skills must be ones SkillBridge recognises, completion
   date not in the future. Files cannot be uploaded; only a link is stored.
+
+**GitHub repository check.** When an entry links to a public GitHub repository
+(`https://github.com/<owner>/<repo>`, optionally with `.git`, `/tree/...`, `/blob/...`, a query
+or a fragment; nothing else is treated as one), SkillBridge reads two public GitHub REST
+endpoints, `/repos/<owner>/<repo>` and `/repos/<owner>/<repo>/languages`, without any token. It
+runs in the background after an entry is created or its link changes, and on request
+(`POST /portfolio/:entryId/github-check`). The call goes through the zero-cost policy (provider
+`github_rest_public`, off until `SKILLBRIDGE_ENABLE_GITHUB_REST_PUBLIC=true`), has one 5-second
+deadline for both requests, reuses answers for 15 minutes and keeps to SkillBridge's own limit of
+5 requests a minute and 1,000 a day (docs/ZERO_COST_API_POLICY.md).
+
+| Rule | Value |
+|---|---|
+| Which languages count | Share of the repository's code bytes at least 5% and at least 1,000 bytes |
+| Language to skill | Only when GitHub's language name is a lexicon skill name or alias (same casing rules as resume text: Go, R, C need exact casing). TypeScript -> TypeScript, C++ -> C++, Vue -> Vue.js, SCSS -> Sass. Jupyter Notebook, Shell, Dockerfile, HCL, CMake and similar map to nothing |
+| Evidence | `sourceType: github_repository`, `verification: source_checked`, `label` "owner/repo", `sourceId` the entry id, description such as "Public GitHub repository owner/repo: 62% of code is TypeScript", dated on the repository's last push, recorded at the check |
+| Points | The repository is the entry's project, so it follows "one project, one credit": a skill the entry itself already credits, or whose project is credited on the resume or in another entry (same title, or same repository link), gets 0 points and is marked `duplicateOf`/`duplicateReason`; any other matched skill counts as one more project on the scale of section 2 (25, 10, 5). A skill new to the profile is created with those points only |
+| Forks | Not used: most of a fork's code was written elsewhere (`no_matching_skills`, `fork: true`) |
+
+The 0 points for an already-credited project are deliberate: reading the languages confirms that
+the linked repository is public and what its code is written in, which is worth showing ("checked
+on GitHub"), but it is still one project. No bonus is given for the check; the values are chosen,
+not derived from data.
+
+Outcomes: `verified`, `no_matching_skills`, `not_github`, `not_found_or_private` (404, 410, 451,
+or a 403 that is not a rate limit), `rate_limited` (429, or 403 with `x-ratelimit-remaining: 0`,
+`retry-after` or a rate-limit message, or SkillBridge's own limit), `unavailable` (network error,
+timeout, other HTTP errors, unreadable answer) and `disabled_by_policy`. Nothing is invented on
+failure: the languages and skills are empty. The last outcome is stored on the entry
+(`githubCheck`). The evidence is built from the last successful reading, which a passing failure
+(`rate_limited`, `unavailable`, `disabled_by_policy`) leaves in force; `not_found_or_private`,
+`no_matching_skills` and `not_github` remove it. Changing the link to another repository (the same
+repository written another way does not count as a change) or removing the entry removes the
+evidence at once. Like portfolio evidence, it is rebuilt from the entries and survives replacing
+or reprocessing the resume.
+
+**Limits.** A check shows that the repository exists, is public and what languages its code is
+in. It does not show who wrote the code, how much of it the user wrote, or its quality: GitHub
+accounts are not linked to SkillBridge accounts, and anyone can link to any public repository.
+Language bytes include generated and vendored files that GitHub does not exclude. For a link to a
+folder of a monorepo, the languages are those of the whole repository. The readiness basis
+(section 19) does not yet list this evidence as its own kind.
 
 **Sharing.** Entries are private. A user can switch on a public link (a random 48-character
 token); it shows only entries marked as shared, with title, description, date, link and skills.

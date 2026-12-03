@@ -15,6 +15,8 @@ export interface IDimensionScore {
 export interface IEvidenceBasis {
   /** Shown in a SkillBridge skill check. */
   assessed: number | null;
+  /** Read from a public source: the languages of a linked GitHub repository. Authorship not checked. */
+  sourceChecked?: number | null;
   /** Portfolio work recorded by the user; not checked. */
   selfReported: number | null;
   /** Written in the resume; not checked. */
