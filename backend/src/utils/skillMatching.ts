@@ -113,6 +113,7 @@ export const findUserSkill = (
 export const hasAppliedEvidence = (evidences: IEvidence[]): boolean =>
   evidences.some(e =>
     ['resume_experience', 'resume_projects', 'resume_certifications'].includes(e.sourceType) ||
-    // A portfolio project counts as use only when it earned points, that is, when it has a link
-    (e.sourceType === 'portfolio_project' && (e.points || 0) > 0)
+    // A portfolio project counts as use only when it earned points, that is, when it has a link;
+    // so does a public GitHub repository whose code is mainly in the skill's language
+    ((e.sourceType === 'portfolio_project' || e.sourceType === 'github_repository') && (e.points || 0) > 0)
   );
