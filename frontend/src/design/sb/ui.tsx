@@ -103,6 +103,22 @@ export const Card: React.FC<CardProps> = ({ title, description, actions, childre
   );
 };
 
+/** A card heading with an icon, for sections laid out by hand (same props as the Aurora CardHeader). */
+export const CardHeading: React.FC<{ id: string; icon?: React.ReactNode; title: string; lead?: React.ReactNode; action?: { to: string; label: string } }> = ({ id, icon, title, lead, action }) => (
+  <div className="mb-4 flex items-start justify-between gap-3">
+    <div className="flex min-w-0 items-start gap-3">
+      {icon && <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-sb-accent-soft text-sb-accent">{icon}</span>}
+      <div className="min-w-0">
+        <h2 id={id} className="font-sb-heading text-lg font-semibold text-sb-ink">
+          {title}
+        </h2>
+        {lead && <p className="mt-0.5 text-sm text-sb-muted">{lead}</p>}
+      </div>
+    </div>
+    {action && <TextLink to={action.to} className="shrink-0 text-sm">{action.label}</TextLink>}
+  </div>
+);
+
 /** A figure from the API, or the reason there is none. Never shows 0 for something not measured. */
 export const StatCard: React.FC<{
   label: string;

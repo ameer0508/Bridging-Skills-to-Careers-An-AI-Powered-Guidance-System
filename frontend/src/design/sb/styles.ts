@@ -32,6 +32,8 @@ export const buttonClass = (variant: ButtonVariant = 'secondary', size: ButtonSi
   );
 
 export const cardClass = 'rounded-sb-lg border border-sb-line bg-sb-card';
+/** A card with the usual inner padding, for sections that draw their own heading. */
+export const cardPadded = 'rounded-sb-lg border border-sb-line bg-sb-card p-5 sm:p-6';
 
 export const inputClass = cx(
   'h-10 w-full rounded-[10px] border border-sb-line-strong bg-white px-3 text-sm text-sb-ink placeholder:text-sb-muted/80',

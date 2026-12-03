@@ -30,6 +30,13 @@ export interface MeProfile {
 
 export type FinishedTaskType = 'course' | 'project' | 'skill_check' | 'resume';
 
+export const TASK_TYPE_LABEL: Record<FinishedTaskType, string> = {
+  course: 'Course',
+  project: 'Project',
+  skill_check: 'Skill check',
+  resume: 'Resume',
+};
+
 /** GET /users/me/record: what a student keeps whatever target they choose. */
 export interface UserRecord {
   verifiedSkills: Array<{ name: string; how: 'skill_check' | 'github_repository'; detail: string }>;
@@ -39,12 +46,27 @@ export interface UserRecord {
   pastTargets: PastTarget[];
 }
 
+/** True for an HTTP 404, e.g. an endpoint this server does not have yet. */
+export const isNotFound = (error: unknown) => {
+  // lib/axios rejects with { status }, a raw axios error carries response.status
+  const e = error as { status?: number; response?: { status?: number } } | null;
+  return e?.status === 404 || e?.response?.status === 404;
+};
+
 export const PROFILE_KEY = ['userProfile'] as const;
 export const RECORD_KEY = ['userProfile', 'record'] as const;
 
 export const userApi = {
   me: async (): Promise<MeProfile> => (await apiClient.get('/users/me')).data.data,
-  record: async (): Promise<UserRecord> => (await apiClient.get('/users/me/record')).data.data,
+  /** Null when the server has no record endpoint yet (404), so the page hides the card instead of failing. */
+  record: async (): Promise<UserRecord | null> => {
+    try {
+      return (await apiClient.get('/users/me/record')).data.data ?? null;
+    } catch (error) {
+      if (isNotFound(error)) return null;
+      throw error;
+    }
+  },
   saveEducation: async (education: Education): Promise<MeProfile> => (await apiClient.put('/users/me', { education })).data.data,
   /** The same call the profile pages use to set the goal; the server recalculates from it. */
   setTarget: async (careerId: string, careerTitle: string): Promise<MeProfile> =>
