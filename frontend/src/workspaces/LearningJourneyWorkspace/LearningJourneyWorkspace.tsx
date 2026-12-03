@@ -310,7 +310,6 @@ export const LearningJourneyWorkspace: React.FC = () => {
                   <ul className="divide-y divide-sb-line">
                     {phase.items.map((item) => {
                       const hours = hoursText(item, scheduleMap.get(item._id));
-                      const busy = updateItem.isPending && updateItem.variables?.itemId === item._id;
                       const inputId = `task-${item._id}`;
                       const shown = ticking[item._id] ?? item.status;
                       return (
@@ -320,7 +319,7 @@ export const LearningJourneyWorkspace: React.FC = () => {
                             type="checkbox"
                             className="mt-1 h-4 w-4 shrink-0 accent-[#0f766e]"
                             checked={shown === 'completed' || shown === 'skipped'}
-                            disabled={busy || item.status === 'skipped'}
+                            disabled={item.status === 'skipped'}
                             onChange={(e) => {
                               const status: ItemStatus = e.target.checked ? 'completed' : 'not_started';
                               setTicking((t) => ({ ...t, [item._id]: status }));

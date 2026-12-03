@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createBrowserRouter } from 'react-router-dom';
+import { createBrowserRouter, useLocation } from 'react-router-dom';
 import React, { Suspense, useEffect } from 'react';
 import { lazyWithRetry } from './lazyWithRetry';
 import { useAuthStore } from '../store/authStore';
@@ -66,15 +66,15 @@ const CareerReadinessPage = lazyWithRetry(() => import('../features/careers/comp
 const RecommendationPage = lazyWithRetry(() => import('../features/recommendations/components/RecommendationPage'));
 
 // Suspense Fallback Wrapper
-const WorkspaceSuspense: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <ErrorBoundary>
-    <Suspense
-      fallback={<PageSkeleton label="Loading" />}
-    >
-      {children}
-    </Suspense>
-  </ErrorBoundary>
-);
+const WorkspaceSuspense: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  // Routes share this wrapper, so React keeps one boundary across navigation; the path resets it
+  const { pathname } = useLocation();
+  return (
+    <ErrorBoundary resetKey={pathname}>
+      <Suspense fallback={<PageSkeleton label="Loading" />}>{children}</Suspense>
+    </ErrorBoundary>
+  );
+};
 
 import LandingPage from '../features/landing/LandingPage';
 import { DemoWorkspace } from '../components/common/IllustrativeNotice';
