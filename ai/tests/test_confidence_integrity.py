@@ -45,7 +45,7 @@ def test_schema_defaults_do_not_invent_a_confidence():
     assert UnifiedAIResponse().confidence is None
     assert SemanticExtractedEntity(value="x").confidence is None
     assert SemanticSkill(name="React", category="Frameworks").confidence is None
-    assert SemanticExtractedEntity(value="x").transformer_model is None, "no model is named when none ran"
+    assert SemanticExtractedEntity(value="x").extractor is None, "no model is named when none ran"
 
 
 def test_response_envelope_reports_confidence_as_not_measured():

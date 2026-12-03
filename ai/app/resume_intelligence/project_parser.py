@@ -28,7 +28,7 @@ class ProjectParser:
                 SemanticExtractedEntity(
                     value=l.strip('•-*\t '),
                     source="project_bullets",
-                    transformer_model="project-parser-v1",
+                    extractor="rule-based:project-parser-v1",
                     extraction_method="bullet-extraction"
                 )
                 for l in lines[2:] if len(l) > 10
@@ -38,20 +38,20 @@ class ProjectParser:
                 name=SemanticExtractedEntity(
                     value=name,
                     source="project_title",
-                    transformer_model="project-parser-v1",
-                    extraction_method="title-ner"
+                    extractor="rule-based:project-parser-v1",
+                    extraction_method="title-heuristic"
                 ),
                 description=SemanticExtractedEntity(
                     value=description,
                     source="project_summary",
-                    transformer_model="project-parser-v1",
+                    extractor="rule-based:project-parser-v1",
                     extraction_method="text-summary"
                 ),
                 technologies=[
                     SemanticExtractedEntity(
                         value=t,
                         source="project_tech",
-                        transformer_model="project-parser-v1",
+                        extractor="rule-based:project-parser-v1",
                         extraction_method="tech-regex"
                     ) for t in tech_stack
                 ],

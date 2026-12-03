@@ -5,8 +5,8 @@ class ExtractedEntity(BaseModel):
     value: str
     confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Estimate reported by an AI model when one produced this value. None when no confidence was measured, which is always the case for the rule-based parser.")
     source: Optional[str] = "resume_body"
-    transformer_model: Optional[str] = None
-    extraction_method: Optional[str] = "semantic-ner"
+    extractor: Optional[str] = Field(default=None, description="Which rule-based extractor produced this value, e.g. 'rule-based:cert-parser-v1'. None when it came from an AI provider or is unknown.")
+    extraction_method: Optional[str] = None
 
 class PersonalInfo(BaseModel):
     fullName: Optional[ExtractedEntity] = None

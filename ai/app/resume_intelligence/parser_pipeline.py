@@ -43,7 +43,7 @@ class ResumeIntelligencePipeline:
             logger.info(f"[ResumeIntelligencePipeline] Classifed Sections: {list(sections.keys())}")
 
             # 4. All extraction below is deterministic and rule-based
-            active_model = "rule-based"
+            active_model = "rule-based:header-parser-v1"
 
             # 5. Personal Info Semantic Extraction
             personal_info = cls._extract_personal_info(sections.get("header", "") + "\n" + sections.get("summary", ""), active_model)
@@ -99,31 +99,31 @@ class ResumeIntelligencePipeline:
             fullName=SemanticExtractedEntity(
                 value=full_name,
                 source="resume_header",
-                transformer_model=model_name,
+                extractor=model_name,
                 extraction_method="header-heuristic"
             ) if full_name else None,
             email=SemanticExtractedEntity(
                 value=email_match.group(0),
                 source="resume_header",
-                transformer_model=model_name,
+                extractor=model_name,
                 extraction_method="regex-email"
             ) if email_match else None,
             phone=SemanticExtractedEntity(
                 value=phone_match.group(0),
                 source="resume_header",
-                transformer_model=model_name,
+                extractor=model_name,
                 extraction_method="regex-phone"
             ) if phone_match else None,
             linkedin=SemanticExtractedEntity(
                 value=linkedin_match.group(0),
                 source="resume_header",
-                transformer_model=model_name,
+                extractor=model_name,
                 extraction_method="regex-social"
             ) if linkedin_match else None,
             github=SemanticExtractedEntity(
                 value=github_match.group(0),
                 source="resume_header",
-                transformer_model=model_name,
+                extractor=model_name,
                 extraction_method="regex-social"
             ) if github_match else None
         )

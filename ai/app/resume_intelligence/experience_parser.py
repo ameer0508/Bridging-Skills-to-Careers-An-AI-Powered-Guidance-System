@@ -16,7 +16,7 @@ def _entity(value: str, source: str, method: str) -> SemanticExtractedEntity:
     return SemanticExtractedEntity(
         value=value,
         source=source,
-        transformer_model="rule-based",
+        extractor="rule-based:experience-parser-v1",
         extraction_method=method,
     )
 

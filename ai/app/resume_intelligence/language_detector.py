@@ -24,13 +24,13 @@ class LanguageDetector:
                 language=SemanticExtractedEntity(
                     value="English",
                     source="language_detector",
-                    transformer_model="language-detector-v1",
+                    extractor="rule-based:language-detector-v1",
                     extraction_method="default-fallback"
                 ),
                 proficiency=SemanticExtractedEntity(
                     value="Native / Professional",
                     source="language_detector",
-                    transformer_model="language-detector-v1",
+                    extractor="rule-based:language-detector-v1",
                     extraction_method="default-fallback"
                 )
             )]
@@ -42,13 +42,13 @@ class LanguageDetector:
                     language=SemanticExtractedEntity(
                         value=lang,
                         source="languages_section",
-                        transformer_model="language-detector-v1",
-                        extraction_method="language-ner"
+                        extractor="rule-based:language-detector-v1",
+                        extraction_method="language-name-match"
                     ),
                     proficiency=SemanticExtractedEntity(
                         value=proficiency,
                         source="languages_section",
-                        transformer_model="language-detector-v1",
+                        extractor="rule-based:language-detector-v1",
                         extraction_method="proficiency-regex"
                     ) if proficiency else None
                 ))
@@ -58,7 +58,7 @@ class LanguageDetector:
                 language=SemanticExtractedEntity(
                     value="English",
                     source="document_analysis",
-                    transformer_model="language-detector-v1",
+                    extractor="rule-based:language-detector-v1",
                     extraction_method="document-lang-inference"
                 )
             ))

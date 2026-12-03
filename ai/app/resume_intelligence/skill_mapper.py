@@ -28,7 +28,7 @@ class SkillMapper:
                 # A lexicon match is exact or it is not; no confidence is measured
                 confidence=None,
                 source="skill_lexicon",
-                transformer_model="skill-lexicon-v1",
+                extractor="rule-based:skill-lexicon-v1",
                 extraction_method="lexicon-term-match",
                 parent_domains=list(mention.skill.implies)
             ))

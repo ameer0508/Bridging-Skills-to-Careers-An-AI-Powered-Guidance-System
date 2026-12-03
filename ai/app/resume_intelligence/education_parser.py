@@ -33,25 +33,25 @@ class EducationParser:
                     institution=SemanticExtractedEntity(
                         value=institution,
                         source="education_header",
-                        transformer_model="education-parser-v1",
-                        extraction_method="institution-ner"
+                        extractor="rule-based:education-parser-v1",
+                        extraction_method="institution-keyword"
                     ) if institution else None,
                     degree=SemanticExtractedEntity(
                         value=degree,
                         source="education_header",
-                        transformer_model="education-parser-v1",
+                        extractor="rule-based:education-parser-v1",
                         extraction_method="degree-regex"
                     ) if degree else None,
                     endYear=SemanticExtractedEntity(
                         value=year,
                         source="education_year",
-                        transformer_model="education-parser-v1",
+                        extractor="rule-based:education-parser-v1",
                         extraction_method="year-regex"
                     ) if year else None,
                     gpa=SemanticExtractedEntity(
                         value=gpa,
                         source="education_gpa",
-                        transformer_model="education-parser-v1",
+                        extractor="rule-based:education-parser-v1",
                         extraction_method="gpa-regex"
                     ) if gpa else None
                 ))
