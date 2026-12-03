@@ -4,7 +4,9 @@ import apiClient from '../../lib/axios';
 import { messageOf } from '../../lib/collections';
 import { useAuthStore } from '../../store/authStore';
 import { flattenSkills, proofCounts, type SkillWithEvidence } from '../../lib/proof';
-import { Badge, Button, ButtonLink, Card, EmptyState, Notice, Page, PageHeader, PageLoading, ProgressBar, StatCard, formatDate } from '../../design/sb';
+import { Badge, Button, ButtonLink, Card, EmptyState, Notice, Page, PageHeader, PageLoading, ProgressBar, SkeletonBlock, StatCard, formatDate } from '../../design/sb';
+import { ScoreButton, ScoreReceiptView } from '../../features/careers/components/ScoreReceipt';
+import { JourneyTimeline } from '../../features/journey/components/JourneyTimeline';
 import { NextActionExplanationPanel } from '../../features/careers/aurora/GuidanceExplanationPanels';
 import { useCareerFocus, useReadinessList } from '../../features/careers/careersApi';
 import { ACTION_LINK_TEXT, NEXT_ACTIONS_KEY, fetchNextActions, type ActivityOverview, type NextActions } from '../../features/home/nextActions';
@@ -22,9 +24,7 @@ const NextStepHero: React.FC<{ next: UseQueryResult<NextActions>; snapshot: Unif
   if (next.isLoading) {
     return (
       <Card title="Your next step">
-        <p role="status" className="text-sm text-sb-muted">
-          Working out your next step…
-        </p>
+        <SkeletonBlock label="Working out your next step" lines={3} />
       </Card>
     );
   }
@@ -68,9 +68,16 @@ const NextStepHero: React.FC<{ next: UseQueryResult<NextActions>; snapshot: Unif
             </div>
           </>
         ) : (
-          <p className="text-sm text-sb-muted" data-testid="next-steps-empty">
-            Nothing in the catalogue would raise this match further right now. Your roadmap lists what is left to learn.
-          </p>
+          <>
+            <p className="text-sm text-sb-muted" data-testid="next-steps-empty">
+              Nothing in the catalogue would raise this match further right now. Your roadmap lists what is left to learn.
+            </p>
+            <div className="mt-4">
+              <ButtonLink to="/roadmap" variant="primary">
+                Open your roadmap
+              </ButtonLink>
+            </div>
+          </>
         )}
       </Card>
     );
@@ -124,6 +131,7 @@ const NextStepHero: React.FC<{ next: UseQueryResult<NextActions>; snapshot: Unif
 /** Home: the next step, three figures, what changed this week, interview practice and applications. */
 export const HomeWorkspace: React.FC = () => {
   const user = useAuthStore((s) => s.user);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const snapshotQuery = useQuery<UnifiedCareerSnapshot>({
     queryKey: ['career-snapshot'],
     queryFn: async () => (await apiClient.get('/users/me/career-snapshot')).data.data,
@@ -192,7 +200,22 @@ export const HomeWorkspace: React.FC = () => {
       <div className="grid gap-4 md:grid-cols-3">
         <StatCard
           label={focus?.isTarget ? 'Readiness for your target' : 'Readiness'}
-          value={readinessRecord ? `${readinessRecord.overallScore}%` : null}
+          value={
+            readinessRecord ? (
+              readinessRecord.careerId?._id ? (
+                <ScoreButton
+                  label={`Readiness ${readinessRecord.overallScore}%. Why this score?`}
+                  expanded={receiptOpen}
+                  onClick={() => setReceiptOpen(true)}
+                  testId="home-readiness-why"
+                >
+                  {readinessRecord.overallScore}%
+                </ScoreButton>
+              ) : (
+                `${readinessRecord.overallScore}%`
+              )
+            ) : null
+          }
           testId="home-readiness"
           detail={
             readinessRecord ? (
@@ -253,13 +276,20 @@ export const HomeWorkspace: React.FC = () => {
         />
       </div>
 
+      {receiptOpen && readinessRecord?.careerId?._id && (
+        <ScoreReceiptView careerId={readinessRecord.careerId._id} careerTitle={readinessRecord.careerId.title ?? focus?.title ?? 'Your career'} onClose={() => setReceiptOpen(false)} />
+      )}
+
+      {/* No career is passed: the server follows the target, else the closest match, and says which */}
+      <JourneyTimeline variant="compact" />
+
       <Card title="What changed this week" description="Things you finished and changes to your plan in the last seven days." testId="home-this-week">
         {activity.isLoading ? (
-          <p role="status" className="text-sm text-sb-muted">
-            Loading…
-          </p>
+          <SkeletonBlock label="Loading this week's changes" lines={3} />
         ) : thisWeek.length === 0 ? (
-          <EmptyState title="Nothing recorded this week">Finishing a roadmap task, taking a skill check or completing a practice interview shows up here.</EmptyState>
+          <EmptyState title="Nothing recorded this week" action={<ButtonLink to="/roadmap" variant="primary">Open your roadmap</ButtonLink>}>
+            Finishing a roadmap task, taking a skill check or completing a practice interview shows up here.
+          </EmptyState>
         ) : (
           <ul className="divide-y divide-sb-line">
             {thisWeek.map((e) => (
