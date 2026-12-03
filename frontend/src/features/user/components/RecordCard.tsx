@@ -1,5 +1,5 @@
 import React from 'react';
-import { Badge, Card, formatDate } from '../../../design/sb';
+import { Badge, Card, SkeletonBlock, formatDate } from '../../../design/sb';
 import { useUserRecord } from '../useUserData';
 import { TASK_TYPE_LABEL, type UserRecord } from '../userApi';
 
@@ -114,9 +114,7 @@ export const RecordCard: React.FC = () => {
   if (record.isLoading) {
     return (
       <Card title="Your record" description="What you have proven and finished. It stays with you when you change your target career.">
-        <p role="status" className="text-sm text-sb-muted">
-          Loading your record…
-        </p>
+        <SkeletonBlock label="Loading your record" lines={4} />
       </Card>
     );
   }

@@ -323,7 +323,7 @@ export const HomeWorkspace: React.FC = () => {
             </dl>
           )}
         </Card>
-        <Card title="Applications" testId="home-applications" actions={<ButtonLink to="/job-agent" size="sm">Open jobs</ButtonLink>}>
+        <Card title="Applications" testId="home-applications" actions={<ButtonLink to="/job-agent" size="sm" variant={!pipeline || pipeline.total === 0 ? 'primary' : 'secondary'}>{!pipeline || pipeline.total === 0 ? 'Find jobs' : 'Open jobs'}</ButtonLink>}>
           {!pipeline || pipeline.total === 0 ? (
             <p className="text-sm text-sb-muted">No saved jobs yet. Save a listing on Jobs to track it from saved to outcome.</p>
           ) : (
