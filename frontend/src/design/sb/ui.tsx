@@ -44,7 +44,7 @@ export const TextLink: React.FC<{ to: string; children: React.ReactNode; classNa
 
 /** The page container. `sb-ui` scopes the teal focus outline and the body font. */
 export const Page: React.FC<{ children: React.ReactNode; className?: string; testId?: string }> = ({ children, className, testId }) => (
-  <div className={cx('sb-ui sb-enter mx-auto w-full max-w-6xl space-y-6 px-4 pb-24 pt-6 font-sb-body text-sb-ink sm:px-6 md:pb-16', className)} data-testid={testId}>
+  <div className={cx('sb-ui sb-enter mx-auto w-full max-w-6xl space-y-6 px-4 pb-16 pt-6 font-sb-body text-sb-ink sm:px-6', className)} data-testid={testId}>
     {children}
   </div>
 );

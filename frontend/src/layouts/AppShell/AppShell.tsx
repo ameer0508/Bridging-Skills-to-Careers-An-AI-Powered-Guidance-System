@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Sidebar } from '../Sidebar';
 import { TopBar } from '../Header';
 import { WorkspaceContainer } from '../WorkspaceContainer';
+import { BottomTabBar } from '../BottomTabBar/BottomTabBar';
 import { CommandPalette, CommandItem, OPEN_COMMAND_PALETTE_EVENT } from '../../components/composite/CommandPalette';
 import { ToastProvider } from '../../components/composite/Toast';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
@@ -165,6 +166,9 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
         />
         <WorkspaceContainer>{children}</WorkspaceContainer>
       </div>
+
+      {/* Phones: the five most used core pages at the bottom; "More" opens the drawer */}
+      <BottomTabBar onOpenMore={() => setIsMobileOpen(true)} />
 
       {/* COMMAND PALETTE OVERLAY */}
       <CommandPalette

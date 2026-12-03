@@ -41,7 +41,7 @@ interface NavItem {
 const icon = (Icon: React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>) => <Icon className="h-[18px] w-[18px]" aria-hidden />;
 
 // How long the phone drawer takes to slide open or closed
-const DRAWER_SECONDS = 0.25;
+const DRAWER_SECONDS = 0.15;
 
 /**
  * The seven core pages, then a few tools. Every other page still opens by its address; the
