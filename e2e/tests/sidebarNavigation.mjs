@@ -196,7 +196,7 @@ export async function run({ webUrl, apiUrl, aiControl }) {
 
     await t.step('pages without data show their empty states, not errors', async () => {
       const empty = [];
-      for (const href of ['/roadmap', '/portfolio', '/applications']) {
+      for (const href of ['/roadmap', '/portfolio', '/exams']) {
         const v = await go(href);
         expect(!v.errorCard, `${href} fell into the error boundary`);
         empty.push(`${href}: ${v.heading.slice(0, 40)}`);

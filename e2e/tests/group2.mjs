@@ -125,10 +125,11 @@ export async function run({ webUrl, apiUrl }) {
       await gotoAndSettle(page, `${webUrl}/activity`, 2000);
       const box = page.getByRole('checkbox', { name: /^Reminders:/ });
       expect(!(await box.isChecked()), 'reminders are on by default');
-      await box.check();
+      // The box follows the stored setting, so it ticks once the server has saved it
+      await box.click();
       await page.waitForTimeout(1200);
       expect((await api('GET', '/activity')).data.preferences.reminders === true, 'the opt-in was not stored');
-      await box.uncheck();
+      await box.click();
       await page.waitForTimeout(1200);
       expect((await api('GET', '/activity')).data.preferences.reminders === false, 'the opt-out was not stored');
       await gotoAndSettle(page, `${webUrl}/roadmap`, 2500);
@@ -186,6 +187,7 @@ export async function run({ webUrl, apiUrl }) {
       await page.getByTestId('assessment-result').waitFor({ timeout: 15_000 });
       expect((await page.getByTestId('assessment-review').count()) === scored.review.length, 'the review does not list every question');
       expect((await page.getByTestId('assessment-result').innerText()).includes(`${scored.correct} of ${scored.of} correct`), 'the result does not show the server score');
+      await page.waitForTimeout(500); // let the result finish fading in before measuring contrast
       a11y = a11y.concat(await serious(page));
       expect(a11y.length === 0, a11y.join(' | '));
       return `${scored.correct} of ${scored.of}, ${scored.passed ? 'passed' : 'not passed'}`;

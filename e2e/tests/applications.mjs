@@ -43,8 +43,10 @@ export async function run({ webUrl, apiUrl }) {
       await completeOnboarding(page, 'Data Analyst');
     });
 
-    await t.step('with nothing tracked the sidebar opens an honest empty state', async () => {
-      await page.getByRole('link', { name: /^Applications$/ }).first().click();
+    await t.step('with nothing tracked, Jobs → Application history opens an honest empty state', async () => {
+      // Application history is reached from the Jobs page header (it is no longer a sidebar entry)
+      await gotoAndSettle(page, `${webUrl}/job-agent`, 2000);
+      await page.getByRole('link', { name: 'Application history' }).first().click();
       await page.waitForURL('**/applications', { timeout: 15_000 });
       await page.getByTestId('applications-empty').waitFor({ timeout: 15_000 });
     });
