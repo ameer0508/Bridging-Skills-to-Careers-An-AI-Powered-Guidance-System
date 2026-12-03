@@ -16,7 +16,7 @@ const CareerLabWorkspace = lazyWithRetry(() => import('../workspaces/CareerLabWo
 const ActivityWorkspace = lazyWithRetry(() => import('../workspaces/ActivityWorkspace/ActivityWorkspace'));
 const PortfolioWorkspace = lazyWithRetry(() => import('../workspaces/PortfolioWorkspace/PortfolioWorkspace'));
 const PublicPortfolioPage = lazyWithRetry(() => import('../workspaces/PortfolioWorkspace/PublicPortfolioPage'));
-const CareerIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/CareerIntelligenceWorkspace/CareerIntelligenceWorkspace'));
+const CareersPage = lazyWithRetry(() => import('../features/careers/components/CareersPage'));
 const LearningJourneyWorkspace = lazyWithRetry(() => import('../workspaces/LearningJourneyWorkspace/LearningJourneyWorkspace'));
 const AnalyticsWorkspace = lazyWithRetry(() => import('../workspaces/AnalyticsWorkspace/AnalyticsWorkspace'));
 const AICareerArchitectWorkspace = lazyWithRetry(() => import('../workspaces/AICareerArchitectWorkspace/AICareerArchitectWorkspace'));
@@ -146,7 +146,7 @@ export const router = createBrowserRouter([
             path: '/careers',
             element: (
               <WorkspaceSuspense>
-                <CareerIntelligenceWorkspace />
+                <CareersPage />
               </WorkspaceSuspense>
             ),
           },
