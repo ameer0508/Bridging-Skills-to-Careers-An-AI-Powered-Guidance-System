@@ -39,6 +39,28 @@ class RoadmapService {
   }
 
   /**
+   * The roadmap's changes for one career, newest first: what was added, dropped (and why), kept,
+   * and carried over from another career.
+   */
+  public async getCareerHistory(userId: string, careerId: string, limit = 20) {
+    const entries = await RoadmapHistory.find({
+      userId: new mongoose.Types.ObjectId(userId),
+      careerId: new mongoose.Types.ObjectId(careerId),
+      action: { $in: ['created', 'regenerated'] }
+    })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit)
+      .lean();
+    return entries.map(entry => ({
+      id: String(entry._id),
+      action: entry.action,
+      details: entry.details,
+      changes: entry.changes ?? null,
+      createdAt: entry.createdAt
+    }));
+  }
+
+  /**
    * Fetches history for a specific roadmap.
    */
   public async getRoadmapHistory(userId: string, roadmapId: string) {

@@ -59,7 +59,8 @@ Rules that apply to every authenticated endpoint:
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | `GET` | `/api/v1/users/me` | Yes | The signed-in user's profile. |
-| `PUT` | `/api/v1/users/me` | Yes | Update profile and onboarding fields. Unknown fields are rejected. |
+| `PUT` | `/api/v1/users/me` | Yes | Update profile and onboarding fields. Unknown fields are rejected. `education` takes `degree`, `branch`, `institution`, `startYear`, `endYear` and `grade` (`value` on a `scale` of 4, 5, 10 or 100) and recalculates readiness. Changing `targetCareerId` or `targetRole` keeps the previous target in `pastTargets`; a title is resolved to the catalogue career, an unknown career id is `404`. |
+| `GET` | `/api/v1/users/me/record` | Yes | What the student keeps whatever their target: `verifiedSkills` (skill check passed or public GitHub repository read), `finishedTasks` (completed roadmap tasks, once each, with the career they were done for), resume `achievements`, `interviewHistory` (`sessions`, `lastCompletedAt`, `averageScore` or null) and `pastTargets`. |
 | `DELETE` | `/api/v1/users/me` | Yes | Delete the account and everything stored about it. Body `password` and `confirm: "DELETE"`; a wrong password `403`. Removes resume files, recordings and every record with the account id; the token is refused afterwards. See `docs/PRIVACY_AND_RETENTION.md`. |
 | `GET` | `/api/v1/users/me/career-snapshot` | Yes | One summary of resume, skills, readiness, roadmap, tracked jobs (with due reminders) and interviews. Feeds the Command Center. |
 
@@ -116,7 +117,8 @@ Nothing in this group changes the user's skills or scores, except recording a co
 | `GET` | `/api/v1/recommendations` | Yes | Recommendations, those for the user's target career first (`isPrimaryCareer`). |
 | `POST` | `/api/v1/recommendations/generate` | Yes | Regenerate from the current gap analysis. |
 | `PATCH` | `/api/v1/recommendations/:id/status` | Yes | Set a recommendation's status. |
-| `GET` | `/api/v1/roadmap/:id` | Yes | Roadmap for a career id; created on first request. |
+| `GET` | `/api/v1/roadmap/:id` | Yes | Roadmap for a career id; created on first request. Phases are named after their skills; each task has `taskType` (`course`, `project`, `skill_check`, `resume`), `estimatedHours` with `hoursBasis`, and `carriedOver` (career and date) when it was finished on another career's roadmap. |
+| `GET` | `/api/v1/roadmap/:id/history` | Yes | Why the plan changed: the last 20 automatic changes, newest first, each with `details` and `changes` (`added`, `removed` with the reason, `preserved`, `carriedOver`). |
 | `POST` | `/api/v1/roadmap/:id/regenerate` | Yes | Rebuild the roadmap; items keep their ids, and anything started, completed or skipped stays. |
 | `PATCH` | `/api/v1/roadmap/:id/items/:id/status` | Yes | Set an item to not_started, in_progress, completed or skipped. |
 | `GET` | `/api/v1/roadmap/:id/schedule` | Yes | Hours of work remaining as a range, weeks and finish dates when weekly hours are set (`needsAvailability` otherwise), per-item effort with its basis (`catalogue` or `assumption`), blocked items, the next item, the assumptions used, and the last change to the roadmap with what was added or removed. `404 ROADMAP_NOT_FOUND`; does not create a roadmap. |

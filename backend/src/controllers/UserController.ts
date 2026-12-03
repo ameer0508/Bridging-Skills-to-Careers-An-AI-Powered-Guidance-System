@@ -116,6 +116,20 @@ export class UserController {
   };
 
   /**
+   * What the student keeps whatever their target: verified skills, finished roadmap tasks,
+   * achievements, interview history and earlier targets.
+   */
+  getRecord = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { default: StudentRecordService } = await import('../services/StudentRecordService.js');
+      const record = await StudentRecordService.getRecord(req.user!.userId);
+      res.status(200).json({ success: true, data: record });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
    * Retrieves the unified server-side career snapshot for the current authenticated user.
    */
   getCareerSnapshot = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
