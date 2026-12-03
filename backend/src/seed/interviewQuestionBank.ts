@@ -28,7 +28,12 @@ export interface BankQuestion {
   category: InterviewCategory;
   difficulty: InterviewDifficulty;
   text: string;
-  concepts: string[];
+  /**
+   * 3-6 short, checkable phrases a strong answer covers ("Points a strong answer covers" in the
+   * UI). Checked against the answer by services/interview/conceptCoverage.ts, using
+   * CONCEPT_SYNONYMS where a concept is usually expressed in other words.
+   */
+  expectedConcepts: string[];
   /** Facts that must be available to fill the template. */
   needs?: QuestionNeed[];
   /** Only for these role families (omit for any role). */
@@ -62,9 +67,9 @@ const q = (
   category: InterviewCategory,
   difficulty: InterviewDifficulty,
   text: string,
-  concepts: string[],
+  expectedConcepts: string[],
   extra: Pick<BankQuestion, 'needs' | 'families' | 'skills'> = {}
-): BankQuestion => ({ id, category, difficulty, text, concepts, ...extra });
+): BankQuestion => ({ id, category, difficulty, text, expectedConcepts, ...extra });
 
 export const INTERVIEW_QUESTION_BANK: BankQuestion[] = [
   // ---- Technical: grounded in a skill on the resume --------------------------------------
@@ -180,7 +185,7 @@ export const INTERVIEW_QUESTION_BANK: BankQuestion[] = [
   q('res_skill_level', 'resume', 'medium', 'How would you rate your {skill} ability, and what is something in {skill} you still find difficult?', ['Self-assessment', 'Known limits', 'Plan to improve'], { needs: ['skill'] }),
   q('res_generic_walk', 'resume', 'easy', 'Walk me through your background in two minutes, focusing on what is relevant to a {role} role.', ['Relevant highlights', 'Clear structure', 'Link to role'], {}),
   q('res_generic_strongest', 'resume', 'easy', 'Which single item on your resume best shows you can do a {role} job, and why that one?', ['Chosen evidence', 'Reasoning', 'Relevance'], {}),
-  q('res_generic_gapyear', 'resume', 'easy', 'Is there anything on your resume you expect an interviewer to question? How would you explain it?', ['Self-awareness', 'Clear explanation'], {}),
+  q('res_generic_gapyear', 'resume', 'easy', 'Is there anything on your resume you expect an interviewer to question? How would you explain it?', ['Self-awareness', 'Clear explanation', 'What you did in that period'], {}),
 
   // ---- Career -----------------------------------------------------------------------------------------------
   q('car_why_role', 'career', 'easy', 'Why do you want to work as a {role}, and what have you done so far that points in that direction?', ['Motivation', 'Evidence', 'Realistic view of the role'], {}),
@@ -188,7 +193,7 @@ export const INTERVIEW_QUESTION_BANK: BankQuestion[] = [
   q('car_strength_fit', 'career', 'easy', 'Which of your strengths matters most for a {role} role, and where have you used it?', ['Strength', 'Example', 'Relevance'], {}),
   q('car_first_90', 'career', 'medium', 'What would you aim to have done in your first ninety days as a {role}?', ['Learning', 'First contributions', 'Realistic scope'], {}),
   q('car_grow', 'career', 'easy', 'What do you want to be noticeably better at one year from now, and how will you get there?', ['Specific goal', 'Plan', 'Measure'], {}),
-  q('car_team', 'career', 'easy', 'What kind of team and working style helps you do your best work, and what do you find difficult?', ['Self-awareness', 'Specific examples'], {}),
+  q('car_team', 'career', 'easy', 'What kind of team and working style helps you do your best work, and what do you find difficult?', ['Self-awareness', 'Specific examples', 'How you handle what you find difficult'], {}),
   q('car_company_why', 'career', 'easy', 'Why are you interested in this {role} position at {company} specifically?', ['Knowledge of the company or role', 'Fit', 'Motivation'], { needs: ['company'] }),
   q('car_company_contribute', 'career', 'medium', 'Based on the job description at {company}, where do you think you would contribute soonest, and where would you need support?', ['Reading of the posting', 'Strengths', 'Honest gaps'], { needs: ['company'] }),
   q('car_job_gap', 'career', 'medium', 'This posting asks for {jobSkill}, which your resume does not clearly show. How would you address that if you were hired?', ['Honesty', 'Related experience', 'Learning plan'], { needs: ['jobSkill'] }),

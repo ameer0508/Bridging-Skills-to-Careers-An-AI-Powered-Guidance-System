@@ -269,7 +269,7 @@ export function selectFromQuestionBank(ctx: QuestionContext): IQuestionItem[] {
     question: c.text.replace(/\s+/g, ' ').trim(),
     category: c.bank.category,
     difficulty: c.bank.difficulty,
-    expectedConcepts: c.bank.concepts,
+    expectedConcepts: c.bank.expectedConcepts,
     source: 'question_bank' as const,
     groundedIn: c.groundedIn
   }));
