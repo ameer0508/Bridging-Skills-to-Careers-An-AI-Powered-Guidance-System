@@ -14,6 +14,7 @@ import CareerScoringEngine, {
   requirementCredit
 } from '../services/CareerScoringEngine.js';
 import { gradeCredit, isRelevantBranch, parseGrade, scoreEducation } from '../services/EducationScorer.js';
+import { educationFromResume } from '../services/ReadinessProfileLoader.js';
 import ReadinessCalculator from '../services/ReadinessCalculator.js';
 import ExplanationGenerator from '../services/ExplanationGenerator.js';
 import {
@@ -371,6 +372,25 @@ export async function runScoringAccuracyTests() {
   assert.deepEqual(parseGrade('GPA 3.6/4'), { value: 3.6, scale: 4 });
   assert.deepEqual(parseGrade('Percentage: 87%'), { value: 87, scale: 100 });
   assert.equal(parseGrade('First class'), null, 'no number, no grade');
+  assert.equal(parseGrade('GPA 3.6'), null, 'a scale is never guessed');
+  assert.equal(parseGrade('8.62'), null, 'a bare number has no scale');
+  assert.deepEqual(parseGrade('CPI: 9.1'), { value: 9.1, scale: 10 });
+  assert.deepEqual(
+    educationFromResume([{ degree: v('B.Tech'), branch: v('Computer Science'), grade: { value: 8.62, scale: 10, kind: 'CGPA' } }] as never)?.grade,
+    { value: 8.62, scale: 10 },
+    "the parser's structured grade is used"
+  );
+  assert.equal(
+    educationFromResume([{ degree: v('B.Sc'), grade: { value: 3.6, scale: null, kind: 'GPA' } }] as never)?.grade,
+    null,
+    'a grade without a scale counts for nothing'
+  );
+  assert.deepEqual(
+    educationFromResume([{ degree: v('B.E.'), gpa: v('8.1/10') }] as never)?.grade,
+    { value: 8.1, scale: 10 },
+    'older parsed resumes: the gpa text'
+  );
+  assert.equal(educationFromResume([{ institution: v('Example College') }] as never), null, 'no degree or branch: no education');
   assert.equal(parseGrade('11/10'), null, 'a grade above its scale is refused');
   assert.equal(gradeCredit({ value: 5, scale: 10 }), 0);
   assert.equal(gradeCredit({ value: 8, scale: 10 }), 1);

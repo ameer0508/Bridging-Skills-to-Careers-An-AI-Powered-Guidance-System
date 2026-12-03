@@ -56,8 +56,8 @@ export const isRelevantBranch = (education: EducationInput, careerDomain: string
 
 /**
  * Reads a grade written on a resume: "8.62/10", "CGPA 8.62", "3.6/4", "87%", "87 / 100".
- * A bare number up to 10 is read as a 10-point CGPA, above 10 as a percentage. Anything else
- * returns null rather than a guess.
+ * A scale is never guessed: a number without one counts only when it is called a CGPA, CPI or
+ * SGPA (Indian 10-point grades). "GPA 3.6" or a bare "8.62" returns null.
  */
 export const parseGrade = (text: string | null | undefined): EducationGrade | null => {
   if (!text) return null;
@@ -72,11 +72,11 @@ export const parseGrade = (text: string | null | undefined): EducationGrade | nu
     const value = Number(percent[1]);
     return value <= 100 ? { value, scale: 100 } : null;
   }
-  const bare = text.match(/(\d+(?:\.\d+)?)/);
-  if (!bare) return null;
-  const value = Number(bare[1]);
-  if (value <= 10) return { value, scale: 10 };
-  if (value <= 100) return { value, scale: 100 };
+  if (/\b(?:c\.?g\.?p\.?a|cpi|sgpa)\b/i.test(text)) {
+    const bare = text.match(/(\d+(?:\.\d+)?)/);
+    const value = bare ? Number(bare[1]) : NaN;
+    return value >= 0 && value <= 10 ? { value, scale: 10 } : null;
+  }
   return null;
 };
 

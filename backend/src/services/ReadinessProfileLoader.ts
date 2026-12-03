@@ -13,10 +13,15 @@ export const hasEnteredEducation = (education: IUserEducation | null | undefined
 export const educationFromResume = (entries: IParsedEducation[] | null | undefined): EducationInput | null => {
   const entry = (entries ?? []).find(e => e?.degree?.value || e?.branch?.value);
   if (!entry) return null;
+  // The parser's structured grade first; a grade whose scale the resume does not settle counts
+  // for nothing rather than being guessed. Resumes parsed before it existed carry only "gpa".
+  const structured = entry.grade && typeof entry.grade.value === 'number' && entry.grade.scale
+    ? { value: entry.grade.value, scale: entry.grade.scale }
+    : null;
   return {
     degree: entry.degree?.value ?? null,
     branch: entry.branch?.value ?? null,
-    grade: parseGrade(entry.gpa?.value)
+    grade: entry.grade ? structured : parseGrade(entry.gpa?.value)
   };
 };
 

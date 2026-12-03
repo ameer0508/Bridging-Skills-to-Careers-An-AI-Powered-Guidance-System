@@ -125,7 +125,9 @@ readiness = weighted sum x (1 - 0.3 x required missing / required total)     sam
   domain are listed in `backend/src/services/EducationScorer.ts` (for example Computer Science, IT
   and Electronics for software careers). The record comes from the education the student entered
   on the resume page; when they entered none, from the first resume education entry that names a
-  degree or branch. Nothing is assumed: with neither, the education record scores 0.
+  degree or branch. Nothing is assumed: with neither, the education record scores 0. A grade's
+  scale is never guessed: "8.62/10", "87%" and "CGPA 8.62" (a 10-point CGPA, CPI or SGPA) are
+  read; "GPA 3.6" with no scale earns no grade credit.
 - Experience, projects and certifications count only the skill itself, not a skill inferred from it.
 
 Worked example (Full Stack Developer, the resume above, entry level, no education recorded):
