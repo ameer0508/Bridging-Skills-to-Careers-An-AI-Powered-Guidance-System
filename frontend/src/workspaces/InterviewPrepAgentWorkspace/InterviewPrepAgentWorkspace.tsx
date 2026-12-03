@@ -188,7 +188,9 @@ export const InterviewPrepAgentWorkspace: React.FC = () => {
         { timeout: AI_BACKED_REQUEST_TIMEOUT_MS }
       );
       const updated = normaliseSession(response.data.data);
-      setSession(updated);
+      // The server moves its pointer to the next question; stay on this one so its feedback can be
+      // read, and move on with "Next question"
+      setSession({ ...updated, currentQuestionIndex: activeHere.currentQuestionIndex });
       const score = updated.questions[activeHere.currentQuestionIndex]?.evaluation?.score;
       addToast({ type: 'success', message: typeof score === 'number' ? `Answer scored ${score}/100.` : 'Answer saved.' });
     } catch (err) {

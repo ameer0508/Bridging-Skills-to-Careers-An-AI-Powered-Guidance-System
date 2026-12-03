@@ -103,6 +103,14 @@ export const LearningJourneyWorkspace: React.FC = () => {
   const user = useAuthStore((s) => s.user);
   const [selectedCareerId, setSelectedCareerId] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
+  // The tick shows in the same frame as the click; the cache update in onMutate follows a tick later
+  const [ticking, setTicking] = useState<Record<string, ItemStatus>>({});
+  const clearTicking = (itemId: string) =>
+    setTicking((t) => {
+      const next = { ...t };
+      delete next[itemId];
+      return next;
+    });
 
   const matches = useCareerMatches();
   const focus = pickCareer(matches.data?.matches, user?.targetCareerId, user?.targetRole);
@@ -159,7 +167,10 @@ export const LearningJourneyWorkspace: React.FC = () => {
         });
       }
     },
-    onSettled: () => invalidate(),
+    onSettled: (_d, _e, vars) => {
+      clearTicking(vars.itemId);
+      invalidate();
+    },
   });
   const regenerate = useMutation({
     mutationFn: async () => (await apiClient.post(`/roadmap/${careerId}/regenerate`)).data.data.roadmap,
@@ -301,15 +312,20 @@ export const LearningJourneyWorkspace: React.FC = () => {
                       const hours = hoursText(item, scheduleMap.get(item._id));
                       const busy = updateItem.isPending && updateItem.variables?.itemId === item._id;
                       const inputId = `task-${item._id}`;
+                      const shown = ticking[item._id] ?? item.status;
                       return (
                         <li key={item._id} className="flex gap-3 py-3" data-testid="roadmap-item" data-status={item.status}>
                           <input
                             id={inputId}
                             type="checkbox"
                             className="mt-1 h-4 w-4 shrink-0 accent-[#0f766e]"
-                            checked={item.status === 'completed' || item.status === 'skipped'}
+                            checked={shown === 'completed' || shown === 'skipped'}
                             disabled={busy || item.status === 'skipped'}
-                            onChange={(e) => updateItem.mutate({ itemId: item._id, status: e.target.checked ? 'completed' : 'not_started', from: item.status, title: item.title })}
+                            onChange={(e) => {
+                              const status: ItemStatus = e.target.checked ? 'completed' : 'not_started';
+                              setTicking((t) => ({ ...t, [item._id]: status }));
+                              updateItem.mutate({ itemId: item._id, status, from: item.status, title: item.title });
+                            }}
                           />
                           <div className="min-w-0 flex-1">
                             <label htmlFor={inputId} className={cx('block break-words text-sm font-medium', done(item.status) ? 'text-sb-muted line-through' : 'text-sb-ink')}>
