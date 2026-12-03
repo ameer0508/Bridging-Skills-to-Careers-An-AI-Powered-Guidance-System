@@ -32,7 +32,7 @@ graph TD
 
 - **Technology:** Python, FastAPI, Uvicorn, pdfplumber / PyMuPDF and python-docx for reading resumes, and the Google GenAI SDK for the optional AI provider.
 - **Architectural Pattern:** Independent Service Architecture.
-- **Core Principle:** Decoupled computing. Resume text extraction, rule-based parsing against the shared skill lexicon, and calls to the AI provider run in Python. Embeddings and vector search are not used by any endpoint; an experimental embedding-based parser (`resume_intelligence/transformer_parser.py`) is present but not called. Only the backend may call this service, with a shared internal key.
+- **Core Principle:** Decoupled computing. Resume text extraction, rule-based parsing against the shared skill lexicon, and calls to the AI provider run in Python. No machine-learning model is used for parsing or skill normalisation: the resume parsers (`resume_intelligence/`) and the skill engine (`skill_intelligence/rule_based_skill_engine.py`) are regular expressions, keyword lists and fixed tables. Embeddings and vector search are not used by any endpoint; an unused optional-model loader (`resume_intelligence/experimental_embedding_loader.py`, formerly `transformer_parser.py`) is present but not called, and without the optional packages (none is installed) it only produces a character-frequency vector, not an embedding. Only the backend may call this service, with a shared internal key.
 
 ---
 

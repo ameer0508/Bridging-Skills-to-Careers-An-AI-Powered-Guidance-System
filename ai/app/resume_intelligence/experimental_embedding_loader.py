@@ -1,20 +1,31 @@
+"""
+Experimental, UNUSED optional-model loader (formerly transformer_parser.py / TransformerModelManager).
+
+No endpoint, parser or service imports this module: the resume parser is rule-based (see
+parser_pipeline.py). It is kept only as a starting point for future work.
+
+What it would do if called: lazily load a sentence-transformers, spaCy or Hugging Face model when
+that optional package is installed. None of those packages is in requirements.txt, so in this
+project load_model() always ends in the fallback, and encode_text() then returns a 64-value
+character-frequency vector. That vector is NOT a semantic embedding and must not be presented
+as one. No machine-learning model runs in SkillBridge's resume parsing.
+"""
 import os
 import logging
 from typing import List, Dict, Any, Optional
 
 logger = logging.getLogger("skillbridge-ai")
 
-class TransformerModelManager:
+class ExperimentalEmbeddingLoader:
     """
-    Singleton Transformer Model Loader & Semantic Engine.
-    Supports Sentence Transformers, BERT, RoBERTa, DeBERTa, DistilBERT, spaCy, and Hugging Face pipelines.
-    Loads models lazily on first access and reuses instances across requests.
+    Unused singleton that would load an optional embedding/NER model if its package were
+    installed (none is). See the module docstring.
     """
-    _instance: Optional["TransformerModelManager"] = None
+    _instance: Optional["ExperimentalEmbeddingLoader"] = None
 
     def __new__(cls):
         if cls._instance is None:
-            cls._instance = super(TransformerModelManager, cls).__new__(cls)
+            cls._instance = super(ExperimentalEmbeddingLoader, cls).__new__(cls)
             cls._instance._initialized = False
         return cls._instance
 
@@ -26,7 +37,7 @@ class TransformerModelManager:
         self._model = None
         self._nlp_pipeline = None
         self._initialized = True
-        logger.info(f"TransformerModelManager configured for model [{self.active_model_name}] via [{self.provider_type}]")
+        logger.info(f"ExperimentalEmbeddingLoader configured for model [{self.active_model_name}] via [{self.provider_type}]")
 
     def load_model(self) -> Any:
         if self._model is not None:
@@ -78,7 +89,8 @@ class TransformerModelManager:
             except Exception:
                 pass
         
-        # Pure Python fallback embedding vector (hash-based normalized vector for semantic similarity)
+        # Fallback when no model is loaded: a normalised character-frequency vector. It carries no
+        # meaning beyond letter counts and is not a semantic embedding.
         import math
         vec = [0.0] * 64
         for idx, char in enumerate(text.lower()):
@@ -86,4 +98,4 @@ class TransformerModelManager:
         norm = math.sqrt(sum(v*v for v in vec)) or 1.0
         return [v / norm for v in vec]
 
-transformer_manager = TransformerModelManager()
+embedding_loader = ExperimentalEmbeddingLoader()

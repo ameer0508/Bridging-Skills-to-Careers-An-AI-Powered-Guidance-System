@@ -52,7 +52,7 @@ class ResumeIntelligencePipeline:
             # 4. All extraction below is deterministic and rule-based
             active_model = "rule-based:header-parser-v1"
 
-            # 5. Personal Info Semantic Extraction
+            # 5. Personal details (rule-based: header heuristics and regular expressions)
             personal_info = cls._extract_personal_info(sections.get("header", "") + "\n" + sections.get("summary", ""), active_model)
 
             # 6. Domain Intelligence Sub-Engines
@@ -139,7 +139,7 @@ class ResumeIntelligencePipeline:
 
     @classmethod
     def _convert_to_parsed_response(cls, profile: ResumeProfile) -> ParsedResumeResponse:
-        # Convert internal Semantic entities to ParsedResumeResponse model
+        # Convert the internal entity models to the ParsedResumeResponse model
         return ParsedResumeResponse(
             personalInfo={
                 "fullName": profile.personalInfo.fullName.model_dump() if profile.personalInfo.fullName else None,
