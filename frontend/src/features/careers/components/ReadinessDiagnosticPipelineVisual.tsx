@@ -57,7 +57,7 @@ const DIAGNOSTIC_STAGES: StageNode[] = [
     step: '04',
     title: 'Gap & Penalty Audit',
     category: 'Risk Mitigation',
-    detail: 'Audits missing required skills and applies deterministic penalty reduction (up to -40%).',
+    detail: 'Audits missing required skills and applies the shared penalty: 0.3 × missing required / required (up to -30%).',
     evidenceSource: 'GapPrioritizer.ts',
     icon: AlertCircle,
     accentColor: 'text-amber-700',

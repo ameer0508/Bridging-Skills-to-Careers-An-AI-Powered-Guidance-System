@@ -49,17 +49,17 @@ export const ReadinessMethodologyModal: React.FC<ReadinessMethodologyModalProps>
             </div>
             <div className="p-4 rounded-2xl bg-aurora-canvas/60 border border-aurora-line space-y-2 text-xs">
               <p className="text-aurora-indigo font-bold">
-                BaseScore = (Tech × 0.50) + (Exp × 0.25) + (Proj × 0.15) + (Cert × 0.10)
+                Base = weighted sum of the dimensions below (technical skills, experience, projects, education)
               </p>
               <p className="text-amber-700 font-bold">
-                Penalty = (Missing Required Competencies / Total Required) × 0.40
+                Penalty = 0.3 × (missing required skills / required skills)
               </p>
               <p className="text-emerald-700 font-bold">
-                Final Readiness = BaseScore × (1 - Penalty)
+                Readiness = Base × (1 − Penalty)
               </p>
             </div>
             <p className="text-xs text-aurora-muted leading-relaxed">
-              Readiness is never estimated arbitrarily. Each dimension scores the candidate's recorded evidence against role requirements published by industry benchmarks.
+              The same penalty is applied to the match score, to readiness and to job matches, so a missing required skill counts the same everywhere. Each dimension scores your recorded evidence against the career's requirements; none of it predicts hiring.
             </p>
           </div>
 
@@ -67,34 +67,34 @@ export const ReadinessMethodologyModal: React.FC<ReadinessMethodologyModalProps>
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-aurora-indigo uppercase tracking-wider">
               <Cpu className="w-4 h-4 text-aurora-indigo" />
-              <span>2. The Four Capability Pillars</span>
+              <span>2. The dimensions</span>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3.5 rounded-xl bg-aurora-canvas/60 border border-aurora-line space-y-1">
-                <span className="font-bold text-aurora-ink block">Technical Skills (50%)</span>
+                <span className="font-bold text-aurora-ink block">Technical skills</span>
                 <p className="text-aurora-muted text-[11px] leading-relaxed">
-                  Evaluates core competencies matching required skills. Scored from 0 to 100 based on keyword presence and evidence density.
+                  How much of the career's skill list your evidence covers, weighted by how strongly each skill is shown.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-aurora-canvas/60 border border-aurora-line space-y-1">
-                <span className="font-bold text-aurora-ink block">Professional Experience (25%)</span>
+                <span className="font-bold text-aurora-ink block">Experience</span>
                 <p className="text-aurora-muted text-[11px] leading-relaxed">
-                  Validates real-world application from employment tenure, company scale, and role responsibilities mapped to the skill domain.
+                  Required skills used in roles on your resume. For entry-level students, projects also count as experience at half credit.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-aurora-canvas/60 border border-aurora-line space-y-1">
-                <span className="font-bold text-aurora-ink block">Project Portfolio (15%)</span>
+                <span className="font-bold text-aurora-ink block">Projects</span>
                 <p className="text-aurora-muted text-[11px] leading-relaxed">
-                  Measures hands-on capstone builds, production code artifacts, architecture depth, and open-source contributions.
+                  Skills applied in projects on your resume or portfolio.
                 </p>
               </div>
 
               <div className="p-3.5 rounded-xl bg-aurora-canvas/60 border border-aurora-line space-y-1">
-                <span className="font-bold text-aurora-ink block">Education & Certifications (10%)</span>
+                <span className="font-bold text-aurora-ink block">Education</span>
                 <p className="text-aurora-muted text-[11px] leading-relaxed">
-                  Accounts for accredited degrees, certifications (AWS, GCP, CKA), and coursework that reinforce theoretical foundation.
+                  Your degree, whether its branch is relevant to the career, and your grade, from the education on your profile.
                 </p>
               </div>
             </div>
@@ -104,31 +104,31 @@ export const ReadinessMethodologyModal: React.FC<ReadinessMethodologyModalProps>
           <div className="space-y-3">
             <div className="flex items-center gap-2 text-xs font-bold text-amber-700 uppercase tracking-wider">
               <AlertTriangle className="w-4 h-4 text-amber-700" />
-              <span>3. Penalty Rigor & Readiness Tiers</span>
+              <span>3. Missing required skills and tiers</span>
             </div>
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2 text-xs">
               <div className="flex items-start gap-2">
                 <CheckCircle2 className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                 <p className="text-aurora-muted leading-relaxed">
-                  <span className="text-aurora-ink font-bold">Mandatory Core Skill Penalty:</span> If a candidate lacks required baseline competencies (e.g. SQL for a Data Engineer), a strict penalty reduces overall readiness by up to 40%.
+                  <span className="text-aurora-ink font-bold">Missing required skills:</span> each required skill with no evidence lowers readiness; with every required skill missing the reduction is 30%.
                 </p>
               </div>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-amber-200 text-[11px]">
                 <div className="p-2 rounded-lg bg-aurora-canvas/60 border border-aurora-line text-center">
-                  <span className="text-aurora-muted block text-[9px]">≥ 80%</span>
-                  <span className="text-emerald-700 font-bold">Senior Ready</span>
+                  <span className="text-aurora-muted block text-[9px]">≥ 75%</span>
+                  <span className="text-emerald-700 font-bold">Strong evidence</span>
                 </div>
                 <div className="p-2 rounded-lg bg-aurora-canvas/60 border border-aurora-line text-center">
-                  <span className="text-aurora-muted block text-[9px]">≥ 60%</span>
-                  <span className="text-aurora-violet font-bold">Mid Ready</span>
+                  <span className="text-aurora-muted block text-[9px]">≥ 50%</span>
+                  <span className="text-aurora-violet font-bold">Solid foundation</span>
                 </div>
                 <div className="p-2 rounded-lg bg-aurora-canvas/60 border border-aurora-line text-center">
-                  <span className="text-aurora-muted block text-[9px]">≥ 35%</span>
-                  <span className="text-aurora-indigo font-bold">Entry Ready</span>
+                  <span className="text-aurora-muted block text-[9px]">≥ 25%</span>
+                  <span className="text-aurora-indigo font-bold">Developing</span>
                 </div>
                 <div className="p-2 rounded-lg bg-aurora-canvas/60 border border-aurora-line text-center">
-                  <span className="text-aurora-muted block text-[9px]">&lt; 35%</span>
-                  <span className="text-rose-700 font-bold">Not Ready</span>
+                  <span className="text-aurora-muted block text-[9px]">&lt; 25%</span>
+                  <span className="text-rose-700 font-bold">Early stage</span>
                 </div>
               </div>
             </div>
