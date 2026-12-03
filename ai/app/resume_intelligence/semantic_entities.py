@@ -1,5 +1,6 @@
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field
+from app.schemas.resume import EducationGrade
 
 class SemanticExtractedEntity(BaseModel):
     value: str
@@ -24,6 +25,8 @@ class SemanticEducation(BaseModel):
     startYear: Optional[SemanticExtractedEntity] = None
     endYear: Optional[SemanticExtractedEntity] = None
     gpa: Optional[SemanticExtractedEntity] = None
+    grade: Optional[EducationGrade] = None
+    isCurrent: Optional[bool] = None
 
 class SemanticExperience(BaseModel):
     company: Optional[SemanticExtractedEntity] = None
