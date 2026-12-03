@@ -38,6 +38,7 @@ import { runLearningResourceTests } from './learning_resources.test.js';
 import { runNextBestActionTests } from './next_best_action.test.js';
 import { runReadinessBasisTests } from './readiness_basis.test.js';
 import { runPortfolioDedupTests } from './portfolio_dedup.test.js';
+import { runGithubSkillProofTests } from './github_skill_proof.test.js';
 import { runCareerMarketTests } from './career_market.test.js';
 import { runOnJobLiveListingsTests } from './onjob_live_listings.test.js';
 import { runEmployerPostingTests } from './employer_postings.test.js';
@@ -132,6 +133,7 @@ async function runAll() {
     await runMarketOpportunitySummaryTests();
     await runMarketSalaryTests();
     await runPortfolioDedupTests();
+    await runGithubSkillProofTests();
     await runCareerMarketTests();
     await runOnJobLiveListingsTests();
     await runEmployerPostingTests();
