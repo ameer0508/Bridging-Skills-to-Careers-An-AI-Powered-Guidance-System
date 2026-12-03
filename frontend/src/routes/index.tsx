@@ -60,7 +60,7 @@ const CareerIdentityWorkspace = lazyWithRetry(() => import('../workspaces/Career
 import LoginForm from '../features/auth/components/LoginForm';
 import RegisterForm from '../features/auth/components/RegisterForm';
 const ResumePage = lazyWithRetry(() => import('../features/resume/components/ResumePage'));
-const SkillIntelligencePage = lazyWithRetry(() => import('../features/skills/components/SkillIntelligencePage'));
+const SkillsPage = lazyWithRetry(() => import('../features/skills/components/SkillsPage'));
 const CareerReadinessPage = lazyWithRetry(() => import('../features/careers/components/CareerReadinessPage'));
 
 const RecommendationPage = lazyWithRetry(() => import('../features/recommendations/components/RecommendationPage'));
@@ -234,7 +234,7 @@ export const router = createBrowserRouter([
             path: '/skills',
             element: (
               <WorkspaceSuspense>
-                <SkillIntelligencePage />
+                <SkillsPage />
               </WorkspaceSuspense>
             ),
           },
