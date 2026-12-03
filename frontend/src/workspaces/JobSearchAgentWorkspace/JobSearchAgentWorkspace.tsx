@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from 'react-router-dom';
 import apiClient from '../../lib/axios';
@@ -7,7 +7,6 @@ import {
   ApplicationBoard,
   ApplicationTrackerPanel,
   JobListing,
-  RemoveJobDialog,
   SearchResultsNotice,
   APPLICATION_STATUS_LABEL,
   type ApplicationStatus,
@@ -15,13 +14,16 @@ import {
   type OpportunitySearchResult,
 } from '../../features/jobSearch/components';
 import { useCareerFocus } from '../../features/careers/careersApi';
-import { Button, ButtonLink, Card, Dialog, EmptyState, Notice, Page, PageHeader, TabPanel, Tabs, inputClass, labelClass } from '../../design/sb';
+import { Button, ButtonLink, Card, Dialog, EmptyState, Notice, Page, PageHeader, Skeleton, TabPanel, Tabs, inputClass, labelClass } from '../../design/sb';
 
 type SortKey = 'match' | 'date' | 'salary' | 'relevance';
 type View = 'search' | 'board';
 
 const PAGE_SIZE = 10;
 const MAX_PAGE_SIZE = 50;
+/** How long the Undo toast after removing a job stays; the delete is sent just after it closes. */
+const UNDO_WINDOW_MS = 8000;
+const SAVED_KEY = ['opportunities', 'saved'];
 
 const errorMessage = (error: unknown, fallback: string): string =>
   typeof (error as { message?: unknown })?.message === 'string' ? (error as { message: string }).message : fallback;
@@ -50,7 +52,8 @@ export const JobSearchAgentWorkspace: React.FC = () => {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [detailsId, setDetailsId] = useState<string | null>(null);
-  const [removing, setRemoving] = useState<OpportunityItem | null>(null);
+  const [pendingRemoval, setPendingRemoval] = useState<Set<string>>(() => new Set());
+  const removalTimers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const [trackerSaving, setTrackerSaving] = useState(false);
 
   // With no keyword the server searches for the user's best-matching career
@@ -80,7 +83,8 @@ export const JobSearchAgentWorkspace: React.FC = () => {
   });
 
   const listings = useMemo(() => search.data?.opportunities ?? [], [search.data]);
-  const savedJobs = useMemo(() => saved.data ?? [], [saved.data]);
+  // Jobs waiting out their Undo window stay hidden even if the list is refetched meanwhile
+  const savedJobs = useMemo(() => (saved.data ?? []).filter((j) => !pendingRemoval.has(j.externalId)), [saved.data, pendingRemoval]);
   const savedIds = useMemo(() => new Set(savedJobs.map((s) => s.externalId)), [savedJobs]);
   const meta = search.data?.meta;
   const detailsJob = savedJobs.find((j) => j.externalId === detailsId) ?? null;
@@ -147,34 +151,64 @@ export const JobSearchAgentWorkspace: React.FC = () => {
   };
 
   const move = async (job: OpportunityItem, status: ApplicationStatus) => {
-    if ((job.status || 'saved') === status) return;
+    const from = (job.status || 'saved') as ApplicationStatus;
+    if (from === status) return;
     setBusyId(job.externalId);
-    // Show the move at once; the refetch below confirms or reverts it
-    queryClient.setQueryData<OpportunityItem[]>(['opportunities', 'saved'], (old) => old?.map((j) => (j.externalId === job.externalId ? { ...j, status } : j)));
+    // Show the move at once; put the card back if the server refuses
+    await queryClient.cancelQueries({ queryKey: SAVED_KEY, exact: true });
+    queryClient.setQueryData<OpportunityItem[]>(SAVED_KEY, (old) => old?.map((j) => (j.externalId === job.externalId ? { ...j, status } : j)));
     try {
       await apiClient.patch(`/opportunities/saved/${encodeURIComponent(job.externalId)}/status`, { status });
       addToast({ type: 'success', message: `Moved "${job.title}" to ${APPLICATION_STATUS_LABEL[status] ?? status}.` });
     } catch (error) {
-      addToast({ type: 'error', message: errorMessage(error, 'The job could not be moved.') });
+      queryClient.setQueryData<OpportunityItem[]>(SAVED_KEY, (old) => old?.map((j) => (j.externalId === job.externalId ? { ...j, status: from } : j)));
+      addToast({
+        type: 'error',
+        message: `"${job.title}" could not be moved, so it is back under ${APPLICATION_STATUS_LABEL[from] ?? from}. ${errorMessage(error, '')}`.trim(),
+      });
     } finally {
       await invalidateTracking();
       setBusyId(null);
     }
   };
 
-  const remove = async (job: OpportunityItem) => {
-    setBusyId(job.externalId);
-    try {
-      await apiClient.delete(`/opportunities/saved/${encodeURIComponent(job.externalId)}`);
-      addToast({ type: 'info', message: `Removed "${job.title}" from your board.` });
-      setRemoving(null);
-      setDetailsId(null);
-      await invalidateTracking();
-    } catch (error) {
-      addToast({ type: 'error', message: errorMessage(error, 'The job could not be removed.') });
-    } finally {
-      setBusyId(null);
-    }
+  // Removing hides the card at once and waits a few seconds before deleting, so Undo can keep
+  // the job with its notes, reminder and history intact. Nothing is deleted if Undo is used.
+  const remove = (job: OpportunityItem) => {
+    const id = job.externalId;
+    setDetailsId(null);
+    setPendingRemoval((cur) => new Set(cur).add(id));
+    const unhide = () =>
+      setPendingRemoval((cur) => {
+        const next = new Set(cur);
+        next.delete(id);
+        return next;
+      });
+    const timer = setTimeout(async () => {
+      removalTimers.current.delete(id);
+      try {
+        await apiClient.delete(`/opportunities/saved/${encodeURIComponent(id)}`);
+        await invalidateTracking();
+      } catch (error) {
+        addToast({ type: 'error', message: `"${job.title}" could not be removed, so it is still on your board. ${errorMessage(error, '')}`.trim() });
+      } finally {
+        unhide();
+      }
+    }, UNDO_WINDOW_MS + 500);
+    removalTimers.current.set(id, timer);
+    addToast({
+      type: 'info',
+      message: `Removed "${job.title}" from your board.`,
+      duration: UNDO_WINDOW_MS,
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          clearTimeout(timer);
+          removalTimers.current.delete(id);
+          unhide();
+        },
+      },
+    });
   };
 
   const updateDetails = async (job: OpportunityItem, body: { notes?: string; reminderAt?: string | null; reminderNote?: string }, done: string) => {
@@ -318,12 +352,21 @@ export const JobSearchAgentWorkspace: React.FC = () => {
             )}
 
             {search.isLoading ? (
-              <p className="text-sm text-sb-muted" role="status">
-                Loading job listings…
-              </p>
+              <div className="space-y-3">
+                <span role="status" className="sr-only">
+                  Loading job listings
+                </span>
+                {[0, 1, 2].map((i) => (
+                  <div key={i} aria-hidden="true" className="space-y-3 rounded-sb-lg border border-sb-line bg-white p-5">
+                    <Skeleton className="h-5 w-1/2" />
+                    <Skeleton className="h-3.5 w-1/3" />
+                    <Skeleton className="h-3.5 w-2/3" />
+                  </div>
+                ))}
+              </div>
             ) : listings.length === 0 ? (
               meta?.source !== 'unavailable' && (
-                <EmptyState title="No listings match this search" testId="job-list-empty" action={<Button onClick={resetFilters}>Reset all filters</Button>}>
+                <EmptyState title="No listings match this search" testId="job-list-empty" action={<Button variant="primary" onClick={resetFilters}>Reset all filters</Button>}>
                   Try a broader title, another location, or fewer filters.
                 </EmptyState>
               )
@@ -350,11 +393,19 @@ export const JobSearchAgentWorkspace: React.FC = () => {
               </Notice>
             )}
             {saved.isLoading ? (
-              <p className="text-sm text-sb-muted" role="status">
-                Loading your board…
-              </p>
+              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <span role="status" className="sr-only">
+                  Loading your board
+                </span>
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} aria-hidden="true" className="space-y-2 rounded-sb-lg border border-sb-line bg-sb-page p-3">
+                    <Skeleton className="h-4 w-20" />
+                    <Skeleton className="h-20 w-full" />
+                  </div>
+                ))}
+              </div>
             ) : savedJobs.length === 0 && !saved.error ? (
-              <EmptyState title="No saved jobs yet" testId="board-empty" action={<Button onClick={() => setView('search')}>Search jobs</Button>}>
+              <EmptyState title="No saved jobs yet" testId="board-empty" action={<Button variant="primary" onClick={() => setView('search')}>Search jobs</Button>}>
                 Save a listing from the search and it appears here under Saved. Use “Move to” on a card as your application moves forward.
               </EmptyState>
             ) : (
@@ -363,7 +414,7 @@ export const JobSearchAgentWorkspace: React.FC = () => {
                 busyId={busyId}
                 onMove={move}
                 onOpenDetails={(job) => setDetailsId(job.externalId)}
-                onRemove={(job) => setRemoving(job)}
+                onRemove={remove}
               />
             )}
           </>
@@ -390,7 +441,6 @@ export const JobSearchAgentWorkspace: React.FC = () => {
         </Dialog>
       )}
 
-      {removing && <RemoveJobDialog job={removing} busy={busyId === removing.externalId} onCancel={() => setRemoving(null)} onConfirm={() => remove(removing)} />}
     </Page>
   );
 };

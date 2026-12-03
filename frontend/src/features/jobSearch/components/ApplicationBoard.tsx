@@ -1,5 +1,5 @@
 import React from 'react';
-import { Badge, Button, Dialog, cx, labelClass } from '../../../design/sb';
+import { Badge, Button, cx, labelClass } from '../../../design/sb';
 import { APPLICATION_STATUS_LABEL, formatDateTime } from './jobFormat';
 import { BOARD_COLUMNS, MOVE_TO_OPTIONS, type ApplicationStatus, type OpportunityItem } from './jobTypes';
 
@@ -84,25 +84,4 @@ export const ApplicationBoard: React.FC<{
       );
     })}
   </div>
-);
-
-/** Confirms removing a saved job, which also deletes its notes, reminder and history. */
-export const RemoveJobDialog: React.FC<{ job: OpportunityItem; busy: boolean; onCancel: () => void; onConfirm: () => void }> = ({ job, busy, onCancel, onConfirm }) => (
-    <Dialog
-      title={`Remove ${job.title}?`}
-      onClose={onCancel}
-      testId="remove-job-dialog"
-      footer={
-        <>
-          <Button onClick={onCancel}>Keep it</Button>
-          <Button variant="danger" onClick={onConfirm} disabled={busy}>
-            Remove from board
-          </Button>
-        </>
-      }
-    >
-      <p className="text-sm text-sb-muted">
-        This removes {job.title} at {job.company} from your board, with its notes, reminder and status history.
-      </p>
-    </Dialog>
 );
