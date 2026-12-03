@@ -143,6 +143,24 @@ not assessed.
 
 An unanswered question counts as zero in the session score.
 
+**Concept coverage (feedback, not scored).** Every evaluated answer, on either path, also reports
+`conceptCoverage: { covered, missing, total }`: which of the question's expected concepts it
+mentions (`backend/src/services/interview/conceptCoverage.ts`). Answer and concepts are
+lower-cased, punctuation is removed and words are reduced to simple stems (plural, -ing, -ed,
+-ment, -ation endings; "ise"/"ize" and "colour"/"color" alike). A concept is covered when the answer
+contains all of its key words if it has one or two, at least half (rounded up) if it has more, or
+all words of one synonym listed for it in `CONCEPT_SYNONYMS` (a synonym word of five or more
+letters also matches longer words that start with it; `#number` matches any number). Filler words
+and a leading label such as "STAR:" are ignored. It shows what was mentioned, not whether it was
+right, and an accurate answer in other words can be marked as missing a concept. It does **not**
+change any score: the relevance dimension still counts concept words with its own older rule
+(question terms and concept words, full at three hits), and `missingConcepts` (which drives
+follow-up questions) is unchanged, so the two lists can differ. On the AI path `missingConcepts`
+is the model's judgement, while `conceptCoverage` is always the keyword rule. Answers that are not
+scored (not in English) get no coverage. Adding expected concepts to bank questions (the 70 new
+questions, and a third concept on two older ones) gives relevance more words to match for those
+questions; no weight, cap or threshold changed.
+
 The old scorer gave every answer, including an empty one, at least 30 points, then added points
 for single keywords, any action verb and any number. The one-sentence answer below scored 90
 under it (measured in the milestone-1 test run).
@@ -208,7 +226,7 @@ last ten sessions as ones to avoid. Its output is accepted only if it contains a
 requested number of usable questions (known category, not a repeat). Otherwise it is discarded
 whole: questions are never padded. The session is marked `questionSource: ai`.
 
-**Otherwise** questions come from a built-in bank of 108 (`backend/src/seed/interviewQuestionBank.ts`),
+**Otherwise** questions come from a built-in bank of 178 (`backend/src/seed/interviewQuestionBank.ts`),
 and the session is marked `questionSource: question_bank`. Selection is deterministic for a given
 user and session number:
 
@@ -219,6 +237,10 @@ user and session number:
    project is invented, and a test checks that no question names a skill that is not on record.
 3. Role-family questions (frontend, backend, data, machine learning, DevOps, security, design,
    mobile, product) are chosen from the role title. An unrecognised title gets the general set.
+   Every family has at least 10 technical questions at easy, medium and hard difficulty.
+7. Every bank question lists 3-6 `expectedConcepts`: short phrases a strong answer covers. They
+   are shown with the question and used by concept coverage (section 6). Writing them was an
+   editorial choice; they have not been validated against interview outcomes.
 4. Technical slots rotate between a question about a specific skill, a gap, the role family and a
    general skill question, and questions are spread across different skills.
 5. Questions asked in the last ten sessions are avoided while unused ones remain. Six consecutive

@@ -172,12 +172,12 @@ Nothing in this group changes the user's skills or scores, except recording a co
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| `POST` | `/api/v1/interviews` | Yes | Start a session. Body: `mode` (technical, behavioral, project, resume, career, mixed), `questionCount` (1-10), `targetCareerTitle`, `opportunityContext` (`title`, `company`, `description`). The session records `questionSource` (ai or question_bank). |
+| `POST` | `/api/v1/interviews` | Yes | Start a session. Body: `mode` (technical, behavioral, project, resume, career, mixed), `questionCount` (1-10), `targetCareerTitle`, `opportunityContext` (`title`, `company`, `description`). The session records `questionSource` (ai or question_bank). Each question carries `expectedConcepts: string[]` (3-6 for bank questions; the points a strong answer covers). |
 | `GET` | `/api/v1/interviews/history` | Yes | The caller's last 20 sessions. |
-| `GET` | `/api/v1/interviews/:id` | Yes | One session with questions, answers and evaluations. |
-| `POST` | `/api/v1/interviews/:id/respond` | Yes | Answer a question (10,000 characters at most). The evaluation records its `source` (ai or heuristic) and `dimensions`. |
+| `GET` | `/api/v1/interviews/:id` | Yes | One session with questions (with `expectedConcepts`), answers and evaluations (with `conceptCoverage`). |
+| `POST` | `/api/v1/interviews/:id/respond` | Yes | Answer a question (10,000 characters at most). The evaluation records its `source` (ai or heuristic), `dimensions` and `conceptCoverage: { covered: string[], missing: string[], total: number }` (which expected concepts the answer mentions, by a keyword rule; feedback only, not part of the score; absent for answers that are not scored). |
 | `POST` | `/api/v1/interviews/:id/complete` | Yes | Finish and score the session. |
-| `GET` | `/api/v1/interviews/:id/report` | Yes | Report with `questionSource`, `evaluationSource`, `dimensionScores`, `answeredCount` and the job context. |
+| `GET` | `/api/v1/interviews/:id/report` | Yes | Report with `questionSource`, `evaluationSource`, `dimensionScores`, `answeredCount` and the job context. Each question has `expectedConcepts` and, when answered, `evaluation.conceptCoverage` (worked out for answers evaluated before it was stored). |
 | `GET` | `/api/v1/interviews/rubrics` | Yes | Role rubrics with their weights; `role` query resolves one. |
 | `GET` | `/api/v1/interviews/progress` | Yes | Per-dimension trend over the caller's completed sessions (a trend only from three sessions). |
 | `GET` | `/api/v1/interviews/assessments/catalog` | Yes | Skills and task kinds available for technical assessments. |
