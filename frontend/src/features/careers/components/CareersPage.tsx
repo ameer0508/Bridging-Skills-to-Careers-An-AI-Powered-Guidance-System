@@ -223,6 +223,11 @@ export const CareersPage: React.FC = () => {
                 {selected.careerId.title}
               </h2>
               <p className="text-sm text-sb-muted">{selected.careerId.category}</p>
+              {selected.careerId.source?.kind === 'onet' && (
+                <p className="mt-1 text-xs text-sb-muted" data-testid="career-source-note">
+                  Requirements informed by O*NET-SOC {selected.careerId.source.code} (United States occupational data, CC BY 4.0); a skills baseline, not a measure of hiring demand in India.
+                </p>
+              )}
             </div>
             {isTarget ? (
               <Badge tone="accent">Your target</Badge>
@@ -286,6 +291,9 @@ export const CareersPage: React.FC = () => {
             </ButtonLink>
             <ButtonLink to="/readiness" size="sm" variant="ghost">
               Readiness in detail
+            </ButtonLink>
+            <ButtonLink to="/career-domains" size="sm" variant="ghost">
+              More career domains
             </ButtonLink>
           </div>
 

@@ -230,7 +230,7 @@ export const JobSearchAgentWorkspace: React.FC = () => {
     <Page testId="jobs-page">
       <PageHeader
         title="Jobs"
-        lead="Search postings, save the ones you want, and keep track of where each application stands."
+        lead="Search postings, save the ones you want, and keep track of where each application stands. Skill match compares the skills a posting names with yours; it is not a hiring prediction."
         actions={
           <ButtonLink to="/applications" variant="ghost">
             Application history
