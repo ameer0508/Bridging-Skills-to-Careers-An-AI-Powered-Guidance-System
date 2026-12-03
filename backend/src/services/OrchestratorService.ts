@@ -70,16 +70,15 @@ export class OrchestratorService {
         id: 'orchestrator',
         name: 'Multi-Agent Orchestrator',
         version: '2.4.0',
-        status: 'ACTIVE',
+        // Every module runs when a page or request asks for it; none runs on its own
+        status: 'READY',
         route: '/orchestrator',
         category: 'CORE',
-        purpose: 'Coordinates multi-agent DAG workflows, task scheduling, dependency resolution, and explainable outcome synthesis.',
+        purpose: 'Builds one summary by calling the modules below in a fixed order when you ask for it, and says where each figure came from.',
         capabilities: [
-          '4-Phase DAG Workflow Execution',
-          'Inter-Agent Dependency Resolution',
-          'Conflict Arbitration & Harmonization',
-          'Cross-Subsystem Context Assembly',
-          'Explainable Reasoning Generation'
+          'Calls the modules in a fixed order',
+          'Collects their stored results into one summary',
+          'Names the source of each figure'
         ],
         inputContracts: ['User Career Goal', 'Candidate Snapshot State', 'Execution Scheduler Config'],
         outputContracts: ['Synthesized Strategy Plan', 'Task Execution DAG', 'Follow-up Subsystem Triggers'],
@@ -106,14 +105,15 @@ export class OrchestratorService {
         id: 'career_agent',
         name: 'Career Planning Agent',
         version: '2.1.0',
-        status: 'ACTIVE',
+        // Every module runs when a page or request asks for it; none runs on its own
+        status: 'READY',
         route: '/careers',
         category: 'ANALYSIS',
-        purpose: 'Role taxonomy matching, market seniority benchmarking, and career trajectory synthesis.',
+        purpose: 'Matches your evidenced skills against the requirements of each career in the catalogue.',
         capabilities: [
-          'Target Role Fit Scoring',
-          'Seniority Benchmark Evaluation',
-          'Trajectory Strategy Synthesis'
+          'Career match score per career (weighted requirements)',
+          'Per-requirement breakdown: applied, listed, inferred or missing',
+          'Staged transition plan between careers'
         ],
         inputContracts: ['Verified User Skills', 'Target Role Title'],
         outputContracts: ['CareerMatch Document', 'Match Score (0-100%)', 'Target Requirements Vector'],
@@ -130,14 +130,15 @@ export class OrchestratorService {
         id: 'skill_agent',
         name: 'Skill Intelligence Agent',
         version: '2.2.0',
-        status: 'ACTIVE',
+        // Every module runs when a page or request asks for it; none runs on its own
+        status: 'READY',
         route: '/skills',
         category: 'ANALYSIS',
-        purpose: 'Living capability matrix, multi-source evidence calculation, and critical competency gap auditing.',
+        purpose: 'Scores each skill from where it appears: work roles, projects, education, certifications, skill checks and portfolio entries.',
         capabilities: [
-          'Multi-Source Evidence Scoring',
-          'Skill Normalization & Taxonomy Graph',
-          'Critical Gap Identification'
+          'Evidence score per skill (0-100)',
+          'Shared skill list with aliases',
+          'Missing required skills per career'
         ],
         inputContracts: ['Extracted Resume Skills', 'Target Career Requirement Vector'],
         outputContracts: ['UserSkill Records', 'GapAnalysis Document', 'Critical Gaps Array'],
@@ -154,14 +155,15 @@ export class OrchestratorService {
         id: 'readiness_agent',
         name: 'Career Readiness Agent',
         version: '2.0.0',
-        status: 'ACTIVE',
+        // Every module runs when a page or request asks for it; none runs on its own
+        status: 'READY',
         route: '/readiness',
         category: 'ANALYSIS',
-        purpose: '4-dimensional readiness diagnostics evaluating technical depth, experience, soft skills, and role alignment.',
+        purpose: 'Readiness per career from four weighted parts: skills, experience, projects, and education and certifications.',
         capabilities: [
-          'Dimensional Readiness Scoring',
-          'Diagnostic Gap Severity Auditing',
-          'Interview Practice Review'
+          'Readiness score with its four parts',
+          'Gaps ranked by a fixed priority formula',
+          'Does not predict hiring'
         ],
         inputContracts: ['UserSkill Evidence Vectors', 'CareerMatch Requirements'],
         outputContracts: ['CareerReadiness Document', 'Dimension Scores', 'Overall Readiness %'],
@@ -177,14 +179,15 @@ export class OrchestratorService {
         id: 'learning_agent',
         name: 'Learning Roadmap Agent',
         version: '2.0.4',
-        status: 'ACTIVE',
+        // Every module runs when a page or request asks for it; none runs on its own
+        status: 'READY',
         route: '/roadmap',
         category: 'PREPARATION',
-        purpose: 'Adaptive milestone progression, dependency tree sequencing, and curated resource assignment.',
+        purpose: 'Turns your gaps into phases of tasks (courses, projects, skill checks, resume updates) and keeps your progress across careers.',
         capabilities: [
-          'Milestone Dependency Tree Sequencing',
-          'Curated Course/Resource Matching',
-          'Adaptive Phase Velocity Tracking'
+          'Tasks ordered by their prerequisites',
+          'Resources from the built-in catalogue',
+          'Finished tasks carried over to a new target'
         ],
         inputContracts: ['Critical Gaps List', 'Target Career Role'],
         outputContracts: ['LearningRoadmap Document', 'Phase Sequenced Milestones', 'Completion Velocity'],
@@ -194,21 +197,22 @@ export class OrchestratorService {
         candidateContext: {
           roadmapInitialized: snapshot.roadmap?.isInitialized || false,
           progressPercent: snapshot.roadmapProgress,
-          currentPhase: snapshot.roadmap?.currentPhaseTitle || 'Phase 1: Foundation'
+          currentPhase: snapshot.roadmap?.currentPhaseTitle || 'No roadmap yet'
         }
       },
       {
         id: 'job_agent',
         name: 'Job Search Agent',
         version: '2.1.0',
-        status: 'ACTIVE',
+        // Every module runs when a page or request asks for it; none runs on its own
+        status: 'READY',
         route: '/job-agent',
         category: 'DISCOVERY',
-        purpose: 'Intelligent opportunity discovery, semantic job search, and application lifecycle management.',
+        purpose: 'Keyword job search (live listings only when a licensed source is configured, otherwise labelled samples) and tracking of saved jobs.',
         capabilities: [
-          'Multi-Source Job Aggregation (JSearch/RapidAPI)',
-          'Personalized Fit Scoring (0-100%)',
-          'Application Pipeline Status Machine'
+          'Search with filters (JSearch when configured)',
+          'Job match score from the posting\'s named skills',
+          'Saved, applied, interview and outcome statuses'
         ],
         inputContracts: ['Target Career Title', 'Candidate Skills Vector', 'Search Intent Keywords'],
         outputContracts: ['Normalized Opportunities Array', 'SavedOpportunity Documents'],
@@ -226,14 +230,15 @@ export class OrchestratorService {
         id: 'interview_agent',
         name: 'Interview Prep Agent',
         version: '2.0.0',
-        status: 'ACTIVE',
+        // Every module runs when a page or request asks for it; none runs on its own
+        status: 'READY',
         route: '/interview-agent',
         category: 'PREPARATION',
-        purpose: '3-mode AI Interview Studio, real-time STAR response evaluation, and private debrief coaching.',
+        purpose: 'Practice questions for your role and projects, scored on a published rubric (by an AI provider when one is available, otherwise by rules).',
         capabilities: [
-          'Grounded Contextual Scenario Generation',
-          'Deterministic STAR Rubric Evaluator',
-          'Dimensional Debrief & Action Plan'
+          'Questions from your role, skills and projects',
+          'Rubric scores per dimension',
+          'Concepts a strong answer covers'
         ],
         inputContracts: ['Verified Skills', 'Critical Gaps', 'Resume Experience', 'Opportunity Context'],
         outputContracts: ['InterviewSession Document', 'Question Evaluations', 'Preparation Recommendations'],
@@ -250,14 +255,15 @@ export class OrchestratorService {
         id: 'resume_agent',
         name: 'Resume Optimization Agent',
         version: '2.2.1',
-        status: 'ACTIVE',
+        // Every module runs when a page or request asks for it; none runs on its own
+        status: 'READY',
         route: '/resume',
         category: 'PREPARATION',
-        purpose: 'Resume entity parsing, ATS score indexing, and differential skill extraction.',
+        purpose: 'Reads PDF and DOCX resumes with rules, finds skills from the shared list, and shows what changed when you upload a new one.',
         capabilities: [
-          'PDF/DOCX Resume Extraction',
-          'ATS Scoring Engine',
-          'Dynamic Differential Skill Cascade'
+          'Rule-based PDF/DOCX extraction',
+          'Section completeness check (not an ATS prediction)',
+          'Skills added and removed between uploads'
         ],
         inputContracts: ['Raw Document Buffer', 'Target Role Context'],
         outputContracts: ['ParsedResume Document', 'ATS Score (0-100)', 'Extracted Work History'],
@@ -274,14 +280,15 @@ export class OrchestratorService {
         id: 'analytics_agent',
         name: 'Telemetry Analytics Agent',
         version: '2.0.0',
-        status: 'ACTIVE',
+        // Every module runs when a page or request asks for it; none runs on its own
+        status: 'READY',
         route: '/analytics',
         category: 'CORE',
-        purpose: 'Temporal career progress observatory, developmental velocity calculations, and chronological activity tracking.',
+        purpose: 'Shows the snapshots and activity SkillBridge has recorded for you, in date order.',
         capabilities: [
-          'Daily Snapshot Aggregation',
-          'Velocity & Trend Calculation',
-          'Chronological Activity Moments Stream'
+          'Recorded snapshots',
+          'Change between snapshots',
+          'Activity in date order'
         ],
         inputContracts: ['All Subsystem Mutation Events', 'AnalyticsSnapshot Records'],
         outputContracts: ['Progress Observatory Dashboard', 'Developmental Velocity Index'],
@@ -297,14 +304,15 @@ export class OrchestratorService {
         id: 'recommendation_agent',
         name: 'Action Intelligence Agent',
         version: '2.1.0',
-        status: 'ACTIVE',
+        // Every module runs when a page or request asks for it; none runs on its own
+        status: 'READY',
         route: '/recommendations',
         category: 'CORE',
-        purpose: 'Synthesizes high-priority tactical actions, milestone nudges, and velocity optimization across all agent signals.',
+        purpose: 'Picks your next step with a fixed rule: resume, skills, goal, gap, practice, then jobs.',
         capabilities: [
-          'Signal Harmonization & Conflict Arbitration',
-          'Next-Best-Action Decision Engine',
-          'Targeted Micro-Action Generation'
+          'One next step from a fixed rule',
+          'The expected effect on your match, computed with the real formula',
+          'Why that step was chosen'
         ],
         inputContracts: ['GapAnalysis', 'CareerReadiness', 'LearningRoadmap', 'InterviewSession'],
         outputContracts: ['Recommendation Documents', 'Priority Queue (1-5)'],
