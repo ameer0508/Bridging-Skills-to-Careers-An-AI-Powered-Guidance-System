@@ -162,7 +162,7 @@ Every known outbound entry point is guarded by the policy itself, not only by th
 | JSearch (`backend/.../JSearchProvider.ts`) | A key only changes the health status to `BLOCKED_BY_POLICY`, never `UP`. Search returns the labelled demo listings. The live branch is reachable only through `guardedFetch`. |
 | Tests | Every AI test runs inside a session-wide network tripwire that fails the run on any live connection attempt. |
 
-**Consequence:** with only a free Gemini key, chat and the personal structured services (career matching, readiness, recommendations, roadmap, resume intelligence) use the local model if one is enabled, and otherwise report themselves unavailable with their existing labelled fallbacks. Interview questions and interview scoring need a provider that implements them, which the local adapter does not, so they stay unavailable. The deterministic features are unchanged.
+**Consequence:** with only a free Gemini key, chat and the personal structured services (career matching, readiness, recommendations, roadmap, resume intelligence, interview questions and interview scoring) use the local model if one is enabled, and otherwise report themselves unavailable with their existing labelled fallbacks. The local adapter uses the same interview prompts and schema validation as the Gemini adapter; output that does not validate (for example a score outside 0-5) is a failure and the endpoint answers 503. The deterministic features are unchanged.
 
 **Remaining known gaps:**
 - Model weight downloads by `sentence-transformers` / `transformers` if those optional packages are installed. They are not installed today. Set `HF_HUB_OFFLINE=1` before installing them.
