@@ -129,6 +129,17 @@ export class UserController {
     }
   };
 
+  /** Readiness over time for one career (query careerId; default the target), with dated events. */
+  getJourney = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const { default: JourneyService } = await import('../services/JourneyService.js');
+      const careerId = typeof req.query.careerId === 'string' && req.query.careerId ? req.query.careerId : undefined;
+      res.status(200).json({ success: true, data: await JourneyService.getJourney(req.user!.userId, careerId) });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   /**
    * Retrieves the unified server-side career snapshot for the current authenticated user.
    */

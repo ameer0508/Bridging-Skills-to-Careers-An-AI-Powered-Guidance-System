@@ -65,6 +65,12 @@ class CareerLabController {
     res.status(200).json({ success: true, data: await CareerScenarioService.compare(userIdOf(req), careerIds) });
   });
 
+  /** "Why this score?": the match and readiness for one career, worked out line by line. */
+  receipt = handle(async (req, res) => {
+    const { default: ScoreReceiptService } = await import('../services/ScoreReceiptService.js');
+    res.status(200).json({ success: true, data: await ScoreReceiptService.getReceipt(userIdOf(req), String(req.params.careerId)) });
+  });
+
   whatIf = handle(async (req, res) => {
     const { changes, careerIds } = parse(whatIfSchema, req.body);
     res.status(200).json({ success: true, data: await CareerScenarioService.whatIf(userIdOf(req), changes, careerIds) });

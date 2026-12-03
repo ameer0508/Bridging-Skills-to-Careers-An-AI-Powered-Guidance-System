@@ -35,6 +35,38 @@ const isProject = (e: IEvidence) =>
     ((e.sourceType === 'github_repository' || e.sourceType === 'portfolio_project') && (e.points || 0) > 0));
 const isCertification = (e: IEvidence) => e.sourceType === 'resume_certifications';
 
+/** How one requirement counted in each dimension: the working behind the readiness score. */
+export interface ReadinessLine {
+  skillName: string;
+  importance: string;
+  pointsPossible: number;
+  /** Technical credit (0-1), the same as the match score's. 0 when missing. */
+  credit: number;
+  inferredFrom?: string;
+  /** 'work': used in a role (full); 'project': entry level, used only in a project (half); 'none'. */
+  experience: 'work' | 'project' | 'none';
+  project: boolean;
+  certified: boolean;
+}
+
+export interface ReadinessResult {
+  overallScore: number;
+  dimensions: IDimensionScore[];
+  tier: string;
+  interpretation: string;
+  /** The working: one line per requirement, the education record and the penalty. */
+  working: {
+    lines: ReadinessLine[];
+    pointsPossible: number;
+    education: ReturnType<typeof scoreEducation>;
+    certifiedShare: number;
+    weightedSum: number;
+    penalty: number;
+    requiredMissing: number;
+    requiredTotal: number;
+  };
+}
+
 export const isFresher = (profile?: ReadinessProfile): boolean =>
   !profile?.experienceLevel || profile.experienceLevel === 'entry';
 
@@ -56,8 +88,9 @@ export class ReadinessCalculator {
     requirements: ICareerRequirement[],
     userSkills: IUserSkill[],
     profile: ReadinessProfile = {}
-  ): { overallScore: number; dimensions: IDimensionScore[]; tier: string; interpretation: string } {
+  ): ReadinessResult {
     let pointsPossible = 0;
+    const lines: ReadinessLine[] = [];
     let techEarned = 0;
     let expEarned = 0;
     let projEarned = 0;
@@ -73,36 +106,58 @@ export class ReadinessCalculator {
       pointsPossible += possible;
 
       const match = findUserSkill(userSkillIndex, req.skillName);
+      const line: ReadinessLine = {
+        skillName: req.skillName,
+        importance: req.importance,
+        pointsPossible: possible,
+        credit: 0,
+        experience: 'none',
+        project: false,
+        certified: false
+      };
+      lines.push(line);
       if (!match) {
         if (req.importance === 'required') requiredMissingCount++;
         continue;
       }
 
-      techEarned += possible * matchCredit(match);
+      line.credit = matchCredit(match);
+      techEarned += possible * line.credit;
       // Experience, projects and certifications describe the skill itself, not a related one
-      if (match.inferredFrom) continue;
+      if (match.inferredFrom) {
+        line.inferredFrom = match.inferredFrom;
+        continue;
+      }
 
       const hasWork = match.evidences.some(isWork);
       const hasProject = match.evidences.some(isProject);
-      if (hasWork) expEarned += possible;
-      else if (fresher && hasProject) {
+      if (hasWork) {
+        expEarned += possible;
+        line.experience = 'work';
+      } else if (fresher && hasProject) {
         expEarned += possible * FRESHER_PROJECT_EXPERIENCE_CREDIT;
         projectsCountedAsExperience++;
+        line.experience = 'project';
       }
       if (hasProject) projEarned += possible;
-      if (match.evidences.some(isCertification)) certEarned += possible;
+      line.project = hasProject;
+      if (match.evidences.some(isCertification)) {
+        certEarned += possible;
+        line.certified = true;
+      }
     }
 
+    const education = scoreEducation(profile.education, profile.careerDomain);
     if (pointsPossible === 0) {
       return {
         overallScore: 0,
         dimensions: [],
         tier: 'Early stage',
-        interpretation: 'No skill requirements are defined for this career.'
+        interpretation: 'No skill requirements are defined for this career.',
+        working: { lines, pointsPossible, education, certifiedShare: 0, weightedSum: 0, penalty: 0, requiredMissing: 0, requiredTotal: 0 }
       };
     }
 
-    const education = scoreEducation(profile.education, profile.careerDomain);
     const certShare = certEarned / pointsPossible;
     const educationDimension =
       EDUCATION_DIMENSION_SPLIT.education * education.score + EDUCATION_DIMENSION_SPLIT.certifications * certShare;
@@ -161,7 +216,22 @@ export class ReadinessCalculator {
       '(skills 50%, experience 25%, projects 15%, education and certifications 10%). ' +
       'It is not a prediction of interview or hiring outcomes.';
 
-    return { overallScore, dimensions, tier, interpretation };
+    return {
+      overallScore,
+      dimensions,
+      tier,
+      interpretation,
+      working: {
+        lines,
+        pointsPossible,
+        education,
+        certifiedShare: certShare,
+        weightedSum: weighted,
+        penalty,
+        requiredMissing: requiredMissingCount,
+        requiredTotal
+      }
+    };
   }
 
   /**

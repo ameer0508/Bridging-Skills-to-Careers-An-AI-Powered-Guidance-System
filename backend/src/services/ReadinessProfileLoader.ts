@@ -30,7 +30,11 @@ export const educationFromResume = (entries: IParsedEducation[] | null | undefin
  * education. Education the student entered wins over what the resume parser read; nothing is
  * assumed when neither exists.
  */
-export const loadReadinessProfile = async (userId: string): Promise<Omit<ReadinessProfile, 'careerDomain'>> => {
+export type EducationSource = 'profile' | 'resume' | 'none';
+
+export const loadReadinessProfile = async (
+  userId: string
+): Promise<Omit<ReadinessProfile, 'careerDomain'> & { educationSource: EducationSource }> => {
   const uid = new mongoose.Types.ObjectId(userId);
   const user = await User.findById(uid).select('experienceLevel education').lean();
 
@@ -47,5 +51,6 @@ export const loadReadinessProfile = async (userId: string): Promise<Omit<Readine
     education = educationFromResume(parsed?.education);
   }
 
-  return { experienceLevel: user?.experienceLevel ?? 'entry', education };
+  const educationSource: EducationSource = hasEnteredEducation(user?.education) ? 'profile' : education ? 'resume' : 'none';
+  return { experienceLevel: user?.experienceLevel ?? 'entry', education, educationSource };
 };
