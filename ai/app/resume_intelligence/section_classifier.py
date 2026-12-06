@@ -13,11 +13,15 @@ _SKILL_SUB_LABEL = re.compile(
     re.IGNORECASE,
 )
 
+_HEADING_CONNECTORS = {"and", "&", "/", "of", "+"}
+_MAX_HEADING_WORDS = 5
+
 
 class SectionClassifier:
     """
     Rule-based: classifies resume lines into canonical sections by matching heading lines
-    against fixed regular expressions. No machine-learning model is used.
+    against fixed regular expressions, or against a fixed list of heading words for headings
+    written with extra words. No machine-learning model is used.
     """
 
     SECTION_PATTERNS: Dict[str, List[str]] = {
@@ -63,6 +67,30 @@ class SectionClassifier:
         ]
     }
 
+    # Words that make up section headings written with extra words ("Technical skills and Interests",
+    # "Skills & Interests", "Relevant Coursework"). Each maps to the section it opens; None marks a
+    # word that only qualifies another ("Technical", "Relevant", "Known").
+    HEADING_WORDS: Dict[str, Optional[str]] = {
+        **dict.fromkeys(("skills", "skill", "competencies", "proficiencies", "expertise", "abilities", "strengths"), "skills"),
+        **dict.fromkeys(("projects",), "projects"),
+        **dict.fromkeys(("experience", "internships", "internship", "employment"), "experience"),
+        **dict.fromkeys(("education", "qualifications", "qualification"), "education"),
+        **dict.fromkeys(("certifications", "certification", "certificates", "licenses", "licences"), "certifications"),
+        **dict.fromkeys(("achievements", "achievement", "awards", "honors", "honours", "accomplishments", "recognitions"), "achievements"),
+        **dict.fromkeys(("languages",), "languages"),
+        **dict.fromkeys(("summary", "objective", "profile"), "summary"),
+        **dict.fromkeys((
+            "interests", "interest", "hobbies", "coursework", "activities", "extracurricular", "extra-curricular",
+            "co-curricular", "volunteering", "publications", "responsibility", "responsibilities", "references",
+            "declaration",
+        ), "other"),
+        **dict.fromkeys((
+            "technical", "relevant", "key", "core", "professional", "personal", "academic", "other", "additional",
+            "soft", "areas", "area", "known", "spoken", "work", "industry", "career", "positions", "position",
+            "extra", "curricular", "general",
+        ), None),
+    }
+
     # Sections in which "Languages:", "Tools:", "Technologies:" are sub-labels of the same block
     _BLOCKS_WITH_SKILL_LABELS = ("skills", "projects", "experience")
 
@@ -93,7 +121,7 @@ class SectionClassifier:
                 sections[current_section].append("")
                 continue
 
-            detected = cls._match_heading(line)
+            detected = cls._match_heading(line) or cls._match_keyword_heading(line)
             if detected:
                 current_section = detected
                 continue
@@ -160,3 +188,26 @@ class SectionClassifier:
                 if re.fullmatch(p, clean_line):
                     return canonical
         return None
+
+    @classmethod
+    def _match_keyword_heading(cls, line: str) -> Optional[str]:
+        """
+        A heading written with extra words ("Technical skills and Interests", "Skills & Interests",
+        "Relevant Coursework"). Only whole lines are considered, and only when they are short, start
+        with a capital, carry no sentence punctuation and every word is a heading word, so a
+        sentence such as "Implemented skills tracking" never ends a section.
+        """
+        text = line.strip().rstrip(":").strip()
+        if not text or len(text) > 50 or not text[0].isupper() or re.search(r"[.,;:!?()]", text):
+            return None
+        words = [w for w in re.split(r"\s+|(?<=\w)(?=[&/+])|(?<=[&/+])(?=\w)", text.lower()) if w]
+        if len(words) > _MAX_HEADING_WORDS:
+            return None
+        section: Optional[str] = None
+        for word in words:
+            if word in _HEADING_CONNECTORS:
+                continue
+            if word not in cls.HEADING_WORDS:
+                return None
+            section = section or cls.HEADING_WORDS[word]
+        return section
