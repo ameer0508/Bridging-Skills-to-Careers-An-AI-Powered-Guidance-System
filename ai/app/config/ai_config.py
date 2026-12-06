@@ -1,5 +1,5 @@
 import os
-from typing import List, Dict, Any
+from typing import List, Dict
 from pydantic import BaseModel, Field
 
 class ProviderConfig(BaseModel):

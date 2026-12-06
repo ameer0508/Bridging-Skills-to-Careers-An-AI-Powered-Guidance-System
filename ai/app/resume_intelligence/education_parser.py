@@ -205,11 +205,6 @@ class EducationParser:
             return "", 0
         return re.sub(r"\s+", " ", best.group(0)).strip(), best.end()
 
-    @classmethod
-    def _extract_degree(cls, text: str) -> str:
-        """The degree as written, or "" when no degree is written (none is assumed)."""
-        return cls._find_degree(text)[0]
-
     @staticmethod
     def _extract_known_branch(text: str, institution: str = "") -> str:
         searchable = text.replace(institution, " ") if institution else text
@@ -323,13 +318,6 @@ class EducationParser:
             if 0 < value <= 100:
                 return EducationGrade(value=value, scale=100.0, kind="Percentage", text=match.group(0).strip(), scaleInferred=False)
         return None
-
-    @classmethod
-    def _extract_gpa(cls, text: str) -> str:
-        grade = cls.extract_grade(text)
-        if not grade or grade.kind == "Percentage":
-            return ""
-        return f"{grade.value:g}/{grade.scale:g}" if grade.scale and not grade.scaleInferred else f"{grade.value:g}"
 
     @classmethod
     def _extract_year(cls, text: str) -> str:

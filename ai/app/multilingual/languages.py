@@ -114,8 +114,6 @@ MONTHS: Dict[str, Dict[str, int]] = {
 
 PRESENT_WORDS = {"present", "current", "now", "till date", "to date", "actualidad", "presente", "actual", "la fecha", "वर्तमान", "अब तक", "आज तक"}
 
-# Words that join the two ends of a date range, besides dashes.
-RANGE_WORDS = {"to", "till", "until", "a", "hasta", "al", "से", "तक"}
 
 DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
 

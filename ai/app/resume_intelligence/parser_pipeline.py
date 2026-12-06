@@ -1,7 +1,6 @@
-import os
 import re
 import logging
-from typing import Dict, Any, Optional
+from typing import Optional
 from app.resume_intelligence.layout_detector import LayoutDetector
 from app.resume_intelligence.section_classifier import SectionClassifier
 from app.resume_intelligence.skill_mapper import SkillMapper

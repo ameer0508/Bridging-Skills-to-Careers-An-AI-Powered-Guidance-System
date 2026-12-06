@@ -1,6 +1,6 @@
 import re
 from app.resume_intelligence.skill_lexicon import get_lexicon
-from typing import Dict, Optional, Tuple
+from typing import Dict, Tuple
 
 class SkillNameResolver:
     """
