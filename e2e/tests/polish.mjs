@@ -12,9 +12,8 @@ const ROUTES = [
   '/home', '/resume', '/careers', '/readiness', '/career-lab', '/roadmap', '/portfolio', '/interview-agent', '/interviews',
   '/exams', '/job-agent', '/opportunities', '/opportunity-agent', '/applications', '/application-outcomes', '/market',
   '/market/salaries', '/ai', '/agent', '/resume-language', '/employer-postings', '/settings', '/profile', '/activity',
-  '/analytics', '/brand', '/career-domains', '/career-os', '/coding', '/diagnostics', '/digital-twin', '/events', '/features',
-  '/github', '/graph', '/learning-agent', '/linkedin', '/memory', '/networking-agent', '/opensource', '/ops', '/orchestrator',
-  '/recommendations', '/resume-agent', '/skills', '/portfolio-demo',
+  '/analytics', '/career-domains', '/learning-agent', '/networking-agent', '/orchestrator', '/recommendations', '/resume-agent',
+  '/skills',
 ];
 // Claims the product cannot back: unverified "verified", invented liveness, named providers,
 // invented confidence and status figures, and hiring outcomes

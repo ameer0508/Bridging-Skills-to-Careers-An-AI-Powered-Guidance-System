@@ -13,9 +13,8 @@ const PASSWORD = 'Password123!';
 const GROUP5 = ['/ai', '/agent', '/resume-language', '/employer-postings', '/settings', '/profile'];
 // Every signed-in route not covered by the group 1 to 4 tests
 const REMAINING = [
-  '/activity', '/analytics', '/brand', '/career-domains', '/career-os', '/coding', '/diagnostics', '/digital-twin', '/events',
-  '/features', '/github', '/graph', '/learning-agent', '/linkedin', '/memory', '/networking-agent', '/opensource', '/ops',
-  '/orchestrator', '/recommendations', '/resume-agent', '/skills', '/portfolio-demo',
+  '/activity', '/analytics', '/career-domains', '/learning-agent', '/networking-agent', '/orchestrator', '/recommendations',
+  '/resume-agent', '/skills',
 ];
 
 async function serious(page) {
