@@ -59,16 +59,6 @@ class RoadmapService {
       createdAt: entry.createdAt
     }));
   }
-
-  /**
-   * Fetches history for a specific roadmap.
-   */
-  public async getRoadmapHistory(userId: string, roadmapId: string) {
-    return await RoadmapHistory.find({
-      userId: new mongoose.Types.ObjectId(userId),
-      roadmapId: new mongoose.Types.ObjectId(roadmapId)
-    }).sort({ createdAt: -1 });
-  }
 }
 
 export default new RoadmapService();

@@ -36,13 +36,6 @@ export interface ExamSection {
   topics: ExamTopic[];
 }
 
-export interface MarkingRule {
-  /** Marks for a correct answer of this weight. */
-  correct: number;
-  /** Marks deducted for a wrong answer (0 = none). */
-  wrongPenalty: number;
-}
-
 export interface ExamDefinition {
   id: 'gate-cs-2026' | 'ssc-cgl-2026-tier1';
   name: string;

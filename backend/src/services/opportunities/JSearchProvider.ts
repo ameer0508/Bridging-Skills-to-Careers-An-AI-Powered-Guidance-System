@@ -196,11 +196,6 @@ export class JSearchProvider implements OpportunityProvider {
     void externalId;
     return null;
   }
-
-  /** Demo listings, as returned when no live key is configured. */
-  getSandboxOpportunities(searchQuery: string): CanonicalOpportunity[] {
-    return searchSampleOpportunities({ keywords: searchQuery });
-  }
 }
 
 export default JSearchProvider;
