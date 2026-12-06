@@ -119,7 +119,7 @@ export async function runPortfolioDedupTests() {
     // === A different project counts =================================================================
     const predictedOther = await whatIf('Deploy tool', ['Node.js']);
     const other = await add({ title: 'Deploy tool', skills: ['Node.js'], evidenceUrl: 'https://example.com/sam/deploy-tool' });
-    assert.deepEqual(skillOf(other.body.data.entry, 'Node.js'), { skill: 'Node.js', points: SECOND, countedElsewhere: null, countedElsewhereBecause: null, verifiedBySkillCheck: false, checkedOnGithub: false });
+    assert.deepEqual(skillOf(other.body.data.entry, 'Node.js'), { skill: 'Node.js', points: SECOND, countedElsewhere: null, countedElsewhereBecause: null, verifiedBySkillCheck: false });
     assert.equal(await score('Node.js'), LISTED + FIRST + SECOND);
     assert.equal(predictedOther['Node.js'], LISTED + FIRST + SECOND, 'what-if predicted exactly this');
 

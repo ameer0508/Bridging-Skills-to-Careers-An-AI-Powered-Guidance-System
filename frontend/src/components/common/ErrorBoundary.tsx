@@ -5,8 +5,6 @@ import { isChunkLoadError, resetFailedLazyPages } from '../../routes/lazyWithRet
 interface Props {
   children: ReactNode;
   fallbackTitle?: string;
-  /** When this changes (the route's path), a caught error is cleared so the next page renders. */
-  resetKey?: string;
 }
 
 interface State {
@@ -26,11 +24,6 @@ export class ErrorBoundary extends Component<Props, State> {
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
     console.error('SkillBridge ErrorBoundary caught an exception:', error, errorInfo);
-  }
-
-  public componentDidUpdate(prevProps: Props) {
-    // Leaving a page that failed: the error belongs to that page, not to the one opened next
-    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) this.handleRetry();
   }
 
   // Renders the page again. Lazy pages (lazyWithRetry) fetch their code afresh, so a page whose

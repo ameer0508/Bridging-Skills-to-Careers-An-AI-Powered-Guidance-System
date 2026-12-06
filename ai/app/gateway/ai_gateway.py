@@ -1,3 +1,4 @@
+import os
 import time
 import logging
 from typing import Dict, List, Any, Optional, Type
@@ -152,7 +153,7 @@ class AIGateway:
             # 3. Rate Limit Check
             if not rate_limiter.check_rate_limit(provider_name, rpm):
                 err_msg = f"Rate limit exceeded for provider '{provider_name}'"
-                logger.warning(f"[AI Gateway] {err_msg}")
+                logger.warn(f"[AI Gateway] {err_msg}")
                 audit_log.record("rate_limited", service_name, provider_name, attempt=idx + 1, personal_data=personal)
                 errors.append(err_msg)
                 continue

@@ -126,6 +126,42 @@ export const TREND_REASON_TEXT: Record<TrendReason, (t: SkillTrends) => string> 
   one_employer_dominates: () => EMPLOYER_REASON_TEXT.one_employer_dominates,
 };
 
+/**
+ * MarketOpportunitySummary (contract v2) for Career Lab / next-best-action consumers.
+ * Mirrors backend/src/services/market/MarketOpportunitySummary.ts. Only evidenceClass
+ * 'sourced_valid' (usableForRecommendations) may inform a real recommendation.
+ */
+export interface MarketOpportunitySummary {
+  contractVersion: 2;
+  careerId: string;
+  careerTitle: string;
+  location: { country: string | null; label: string };
+  period: { from: string; to: string };
+  dataset: MarketDataset;
+  evidenceClass: 'sourced_valid' | 'sourced_sparse' | 'no_legitimate_source' | 'synthetic_test_data';
+  usableForRecommendations: boolean;
+  matchingRule: string | null;
+  sourcedObservations: number;
+  distinctPostings: number;
+  sources: Array<{ id: string; name: string; licence: string; postings: number }>;
+  freshness: { latestPostedAt: string | null; latestRetrievedAt: string | null; ageDays: number | null };
+  demand: null | { monthly: Array<{ month: string; postings: number }>; minimums: { distinctPostings: number; monthsWithPostings: number } };
+  available: boolean;
+  insufficientDataReasons: string[];
+}
+
+export async function fetchMarketOpportunitySummary(
+  careerId: string,
+  options: { country?: string; from?: string; to?: string; dataset?: MarketDataset } = {}
+): Promise<MarketOpportunitySummary> {
+  const params: Record<string, string> = { dataset: options.dataset ?? 'sourced' };
+  if (options.country) params.country = options.country;
+  if (options.from) params.from = options.from;
+  if (options.to) params.to = options.to;
+  const res = await apiClient.get(`/market/careers/${encodeURIComponent(careerId)}/summary`, { params });
+  return res.data.data as MarketOpportunitySummary;
+}
+
 /** C3 salary insights. Mirrors backend/src/services/market/MarketSalaryService.ts. */
 export type SalaryPeriod = 'HOUR' | 'DAY' | 'WEEK' | 'MONTH' | 'YEAR';
 export type SalaryReason = 'no_registered_source' | 'no_records' | 'no_salary_records' | 'too_few_complete_ranges' | EmployerDiversityReason;

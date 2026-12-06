@@ -1,6 +1,6 @@
 import time
 import logging
-from app.schemas.modules import RoadmapRequest
+from app.schemas.modules import RoadmapRequest, RoadmapResponse
 from app.schemas.ai_response import UnifiedAIResponse
 from app.utils.response_normalizer import ResponseNormalizer
 from app.roadmap_intelligence.roadmap_pipeline import RoadmapPipeline

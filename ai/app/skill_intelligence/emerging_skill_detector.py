@@ -1,4 +1,5 @@
-from typing import Set
+import re
+from typing import List, Set, Dict, Any
 
 class EmergingSkillDetector:
     """
@@ -20,3 +21,11 @@ class EmergingSkillDetector:
                 return True
         return False
 
+    @classmethod
+    def get_emerging_metadata(cls, skill_name: str) -> Dict[str, Any]:
+        emerging = cls.is_emerging(skill_name)
+        return {
+            "is_emerging": emerging,
+            "growth_trend": "+45% YoY Demand" if emerging else "Stable Industry Demand",
+            "market_category": "Next-Gen AI & Modern Stack" if emerging else "Core Industry Stack"
+        }

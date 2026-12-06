@@ -28,8 +28,6 @@ export const AFFECTED_MODULES: Record<RecalculationTrigger, IntelligenceModule[]
   skill_evidence_changed: ['matches', 'readiness', 'recommendations'],
   taxonomy_changed: ['matches', 'readiness', 'recommendations'],
   manual: ['matches', 'readiness', 'recommendations'],
-  // Education and experience level change readiness (and so the gaps), not the match scores
-  profile_changed: ['readiness', 'recommendations'],
   // The role the user is aiming for decides which career's actions lead; scores do not depend on it
   target_role_changed: ['recommendations'],
   // Interview weaknesses feed recommendations; they are not skill evidence
@@ -132,14 +130,12 @@ class RecalculationService {
   private async fingerprint(uid: mongoose.Types.ObjectId): Promise<string> {
     const [skills, user, interviews] = await Promise.all([
       UserSkill.find({ userId: uid }).select('skillId evidenceScore').lean(),
-      User.findById(uid).select('targetRole experienceLevel education').lean(),
+      User.findById(uid).select('targetRole').lean(),
       InterviewSession.countDocuments({ userId: uid, status: 'completed' })
     ]);
     const state = {
       skills: skills.map(s => `${String(s.skillId)}:${s.evidenceScore}`).sort(),
       targetRole: user?.targetRole || '',
-      experienceLevel: user?.experienceLevel || 'entry',
-      education: user?.education ?? null,
       interviews,
       scoring: SCORING_VERSION,
       taxonomy: taxonomyVersion()

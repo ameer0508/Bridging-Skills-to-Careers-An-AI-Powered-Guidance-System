@@ -137,7 +137,7 @@ export const InterviewJourneyHistory: React.FC<InterviewJourneyHistoryProps> = (
                       <span
                         className={`text-base font-bold ${
                           score >= 80
-                            ? 'text-sb-accent'
+                            ? 'text-emerald-700'
                             : score >= 60
                             ? 'text-amber-700'
                             : 'text-rose-700'

@@ -1,405 +1,307 @@
 import React, { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link } from 'react-router-dom';
+import { BellRing, ClipboardCheck, Compass, Layers, RefreshCw, Target } from 'lucide-react';
 import apiClient from '../../lib/axios';
 import { messageOf } from '../../lib/collections';
-import { useAuthStore } from '../../store/authStore';
 import { StudyPlanPanel } from '../../features/roadmaps/components/StudyPlan';
 import { PracticeProjectsPanel } from '../../features/roadmaps/components/PracticeProjects';
 import { FreeResourcesPanel } from '../../features/roadmaps/components/FreeResources';
 import { phaseName } from '../../features/roadmaps/aurora/phaseName';
-import type { ItemStatus, JourneyItem, JourneyPhase, ScheduleItem } from '../../features/roadmaps/roadmapTypes';
-import { useCareerFocus } from '../../features/careers/careersApi';
-import { CareerFocusLine } from '../../features/careers/components/CareerFocusLine';
-import {
-  REMOVED_REASON_TEXT,
-  TASK_TYPE_TEXT,
-  historyActionText,
-  isPlanChange,
-  roadmapApi,
-  type RoadmapHistoryEntry,
-  type RoadmapTaskType,
-} from '../../features/roadmaps/roadmapApi';
-import { Badge, Button, ButtonLink, Card, EmptyState, Notice, Page, PageHeader, PageLoading, ProgressBar, SkeletonBlock, cx, formatDate, inputClass } from '../../design/sb';
-import { useToast } from '../../components/composite/Toast';
-import { JourneyTimeline } from '../../features/journey/components/JourneyTimeline';
+import { RoadmapJourney, type ItemStatus, type JourneyItem, type JourneyPhase, type ScheduleItem } from '../../features/roadmaps/aurora/RoadmapJourney';
+import { careerLabApi, type AssessmentOverview } from '../../features/careerLab/careerLabApi';
+import type { CareerMatchData } from '../../features/careers/aurora/types';
+import { Notice, PageHeader, PageSkeleton, Pill, fieldClass } from '../../design/aurora/kit';
+import { CardHeader, EmptyNote, Ring, cardClass } from '../../design/aurora/ui';
+import { auroraButtonClass } from '../../design/aurora/buttonStyles';
+import { primaryButton, quietButton } from '../../design/aurora/labStyles';
 
-/** A roadmap item with the fields the adaptive roadmap adds; all optional on older roadmaps. */
-interface RoadmapItem extends JourneyItem {
-  taskType?: RoadmapTaskType;
-  estimatedHours?: number | null;
-  carriedOver?: { fromCareerTitle: string; completedAt: string | null };
-}
-interface RoadmapPhase extends Omit<JourneyPhase, 'items'> {
-  items: RoadmapItem[];
-}
 interface RoadmapResponse {
   _id: string;
-  phases: RoadmapPhase[];
+  phases: JourneyPhase[];
   progressPercentage: number;
   updatedAt?: string;
 }
 interface ScheduleResponse {
-  schedule: { items: ScheduleItem[]; remainingHours: { low: number; high: number }; remainingItems: number };
+  schedule: { items: ScheduleItem[]; nextItem: { itemId: string; title: string; phaseOrder: number } | null; remainingHours: { low: number; high: number }; remainingItems: number };
+}
+interface ReadinessEntry {
+  careerId: { _id: string };
+  gaps: { criticalGaps: Array<{ skillName: string }>; weakAreas: Array<{ skillName: string }> };
+}
+interface ActivityPrefs {
+  preferences: { reminders: boolean; milestoneNotifications: boolean };
+  policy: { inactiveDays: number; stalledDays: number };
 }
 
 const done = (s: ItemStatus) => s === 'completed' || s === 'skipped';
 
-/** One tick or untick; `from` is the status before it, so Undo can put it back exactly. */
-interface TaskChange {
-  itemId: string;
-  status: ItemStatus;
-  from: ItemStatus;
-  title: string;
-  isUndo?: boolean;
-}
-
-/** Hours for a task: the roadmap's own estimate, else the scheduler's range; nothing when neither exists. */
-const hoursText = (item: RoadmapItem, schedule?: ScheduleItem): string | null => {
-  if (typeof item.estimatedHours === 'number' && item.estimatedHours > 0) return `${item.estimatedHours} h`;
-  const e = schedule?.effort;
-  if (e && e.highHours > 0) return e.lowHours === e.highHours ? `${e.highHours} h` : `${e.lowHours}–${e.highHours} h`;
-  return null;
-};
-
-const ChangeSummary: React.FC<{ entry: RoadmapHistoryEntry }> = ({ entry }) => {
-  const c = entry.changes;
-  if (!c) return null;
-  return (
-    <div className="mt-2 space-y-2 text-sm">
-      {c.added.length > 0 && (
-        <div>
-          <p className="font-medium text-sb-ink">Added</p>
-          <ul className="list-disc pl-5 text-sb-muted">
-            {c.added.map((t) => (
-              <li key={t}>{t}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {c.removed.length > 0 && (
-        <div>
-          <p className="font-medium text-sb-ink">Removed</p>
-          <ul className="list-disc pl-5 text-sb-muted">
-            {c.removed.map((r) => (
-              <li key={`${r.title}-${r.targetSkill}`}>
-                {r.title}: {REMOVED_REASON_TEXT[r.reason] ?? r.reason}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {c.preserved > 0 && (
-        <p className="text-sb-muted">
-          {c.preserved} task{c.preserved === 1 ? '' : 's'} you had started or finished {c.preserved === 1 ? 'was' : 'were'} kept.
-        </p>
-      )}
-    </div>
-  );
-};
-
-/** Roadmap: phases of checkable tasks for one career, the last automatic change and why the plan changed. */
+/** The learning roadmap for one career: a path of phases built from the student's own gaps. */
 export const LearningJourneyWorkspace: React.FC = () => {
   const queryClient = useQueryClient();
-  const { addToast } = useToast();
-  const user = useAuthStore((s) => s.user);
   const [selectedCareerId, setSelectedCareerId] = useState<string | null>(null);
+  const [focusSkill, setFocusSkill] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
-  // The tick shows in the same frame as the click; the cache update in onMutate follows a tick later
-  const [ticking, setTicking] = useState<Record<string, ItemStatus>>({});
-  const clearTicking = (itemId: string) =>
-    setTicking((t) => {
-      const next = { ...t };
-      delete next[itemId];
-      return next;
-    });
 
-  const { matches, focus } = useCareerFocus();
-  const careerId = selectedCareerId || focus?.careerId || null;
-  const careerTitle = matches.data?.matches.find((m) => m.careerId._id === careerId)?.careerId.title ?? (careerId === focus?.careerId ? focus?.title : null);
+  const matches = useQuery<CareerMatchData[]>({
+    queryKey: ['careers-for-roadmap'],
+    queryFn: async () => (await apiClient.get('/careers/matches')).data.data.matches || [],
+  });
+  const careerId = selectedCareerId || matches.data?.[0]?.careerId._id || null;
+  const career = matches.data?.find(m => m.careerId._id === careerId) ?? null;
 
   const roadmapQuery = useQuery<RoadmapResponse | null>({
     queryKey: ['roadmap', careerId],
     queryFn: async () => (careerId ? (await apiClient.get(`/roadmap/${careerId}`)).data.data.roadmap : null),
     enabled: !!careerId,
   });
+  // The same query the study plan uses, so both stay in step
   const scheduleQuery = useQuery<ScheduleResponse>({
     queryKey: ['roadmap', careerId, 'schedule'],
     queryFn: async () => (await apiClient.get(`/roadmap/${careerId}/schedule`)).data.data,
     enabled: !!careerId && !!roadmapQuery.data,
   });
-  const history = useQuery<RoadmapHistoryEntry[] | null>({
-    queryKey: ['roadmap', careerId, 'history'],
-    queryFn: () => roadmapApi.history(careerId!),
-    enabled: !!careerId && !!roadmapQuery.data,
-    retry: false,
-  });
+  const readiness = useQuery<ReadinessEntry[]>({ queryKey: ['readiness', 'list'], queryFn: async () => (await apiClient.get('/readiness')).data.data.readiness || [] });
+  const activity = useQuery<ActivityPrefs>({ queryKey: ['activity'], queryFn: async () => (await apiClient.get('/activity')).data.data });
+  const checks = useQuery<AssessmentOverview>({ queryKey: ['career-lab', 'assessments'], queryFn: careerLabApi.assessments });
 
-  const invalidate = () => {
-    for (const key of [['roadmap', careerId], ['readiness'], ['careers', 'matches'], ['career-snapshot'], ['next-actions'], ['userProfile', 'record'], ['journey'], ['activity']]) {
-      queryClient.invalidateQueries({ queryKey: key });
-    }
-  };
-  // The tick shows at once; if the server refuses, the task goes back as it was and a toast says so
   const updateItem = useMutation({
-    mutationFn: async ({ itemId, status }: TaskChange) => {
+    mutationFn: async ({ itemId, status }: { itemId: string; status: ItemStatus; title: string }) => {
       await apiClient.patch(`/roadmap/${careerId}/items/${itemId}/status`, { status });
     },
-    onMutate: async (vars) => {
-      const key = ['roadmap', careerId];
-      await queryClient.cancelQueries({ queryKey: key, exact: true });
-      const previous = queryClient.getQueryData<RoadmapResponse | null>(key);
-      queryClient.setQueryData<RoadmapResponse | null>(key, (old) =>
-        old ? { ...old, phases: old.phases.map((p) => ({ ...p, items: p.items.map((i) => (String(i._id) === vars.itemId ? { ...i, status: vars.status } : i)) })) } : old
-      );
-      return { previous, key };
-    },
-    onError: (err, vars, context) => {
-      if (context) queryClient.setQueryData(context.key, context.previous);
-      addToast({ type: 'error', message: `“${vars.title}” could not be saved, so it is back as it was. ${messageOf(err, '')}`.trim() });
-    },
     onSuccess: (_d, vars) => {
-      setAnnounce(vars.status === 'completed' ? `${vars.title} marked done.` : `${vars.title} marked not done.`);
-      if (vars.status === 'completed' && !vars.isUndo) {
-        addToast({
-          type: 'success',
-          message: `Marked “${vars.title}” done.`,
-          action: { label: 'Undo', onClick: () => updateItem.mutate({ itemId: vars.itemId, status: vars.from, from: 'completed', title: vars.title, isUndo: true }) },
-        });
-      }
-    },
-    onSettled: (_d, _e, vars) => {
-      clearTicking(vars.itemId);
-      invalidate();
+      setAnnounce(vars.status === 'completed' ? `${vars.title} marked complete.` : vars.status === 'in_progress' ? `${vars.title} started.` : vars.status === 'skipped' ? `${vars.title} skipped.` : `${vars.title} reset.`);
+      queryClient.invalidateQueries({ queryKey: ['roadmap', careerId] });
+      queryClient.invalidateQueries({ queryKey: ['readiness'] });
+      queryClient.invalidateQueries({ queryKey: ['careers', 'matches'] });
+      queryClient.invalidateQueries({ queryKey: ['careers-for-roadmap'] });
+      queryClient.invalidateQueries({ queryKey: ['career-snapshot'] });
     },
   });
   const regenerate = useMutation({
     mutationFn: async () => (await apiClient.post(`/roadmap/${careerId}/regenerate`)).data.data.roadmap,
     onSuccess: () => {
-      setAnnounce('Roadmap rebuilt.');
-      invalidate();
+      queryClient.invalidateQueries({ queryKey: ['roadmap', careerId] });
+      queryClient.invalidateQueries({ queryKey: ['readiness'] });
+      queryClient.invalidateQueries({ queryKey: ['careers-for-roadmap'] });
+    },
+  });
+  // The box follows the click at once; it shows the stored value again once the server answers
+  const [remindersDraft, setRemindersDraft] = useState<boolean | null>(null);
+  const setReminders = useMutation({
+    mutationFn: (reminders: boolean) => apiClient.put('/users/me/learning-preferences', { reminders }),
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['activity'] });
+      setRemindersDraft(null);
     },
   });
 
-  const phases = useMemo<RoadmapPhase[]>(
+  const phases = useMemo<JourneyPhase[]>(
     () =>
       [...(roadmapQuery.data?.phases ?? [])]
         .sort((a, b) => a.order - b.order)
-        .map((p) => ({ ...p, items: (p.items ?? []).map((i) => ({ ...i, _id: String(i._id), status: (i.status || 'not_started') as ItemStatus })) })),
+        .map(p => ({ ...p, items: (p.items ?? []).map(i => ({ ...i, _id: String(i._id), status: (i.status || 'not_started') as ItemStatus })) })),
     [roadmapQuery.data]
   );
-  const scheduleMap = useMemo(() => new Map((scheduleQuery.data?.schedule.items ?? []).map((i) => [i.itemId, i])), [scheduleQuery.data]);
-  const allItems = phases.flatMap((p) => p.items);
-  const doneCount = allItems.filter((i) => done(i.status)).length;
+  const scheduleMap = useMemo(() => new Map((scheduleQuery.data?.schedule.items ?? []).map(i => [i.itemId, i])), [scheduleQuery.data]);
+  const allItems = phases.flatMap(p => p.items);
+  const doneCount = allItems.filter(i => done(i.status)).length;
   const progress = roadmapQuery.data?.progressPercentage ?? null;
-  const planChanges = (history.data ?? []).filter(isPlanChange);
-  const lastChange = planChanges.find((h) => h.action !== 'created') ?? null;
+  const currentPhase = phases.find(p => p.items.some(i => !done(i.status))) ?? null;
+  const nextId = scheduleQuery.data?.schedule.nextItem?.itemId ?? allItems.find(i => i.status === 'in_progress')?._id ?? allItems.find(i => !done(i.status))?._id;
+  const nextItem: JourneyItem | undefined = allItems.find(i => i._id === nextId);
 
-  if (matches.isLoading || (careerId && roadmapQuery.isLoading)) return <PageLoading label="Loading your roadmap" />;
+  const gaps = useMemo(() => {
+    const entry = readiness.data?.find(r => r.careerId._id === careerId);
+    const list = [...(entry?.gaps.criticalGaps ?? []).map(g => ({ skill: g.skillName, kind: 'missing' as const })), ...(entry?.gaps.weakAreas ?? []).map(g => ({ skill: g.skillName, kind: 'weak' as const }))];
+    return list.map(g => ({ ...g, items: allItems.filter(i => i.targetSkill === g.skill).length }));
+  }, [readiness.data, careerId, allItems]);
 
-  const header = (
-    <PageHeader
-      title="Roadmap"
-      lead="A plan in phases of tasks built from the gaps between your evidence and the career. Tick a task when you have done it."
-      actions={
-        careerId ? (
-          <>
-            {(matches.data?.matches.length ?? 0) > 1 && (
-              <label className="flex items-center gap-2 text-sm text-sb-muted">
-                <span className="shrink-0">Career</span>
-                <select value={careerId} onChange={(e) => setSelectedCareerId(e.target.value)} className={cx(inputClass, 'w-auto max-w-[220px]')} aria-label="Roadmap for career">
-                  {focus?.isTarget && !matches.data!.matches.some((m) => m.careerId._id === focus.careerId) && <option value={focus.careerId}>{focus.title}</option>}
-                  {matches.data!.matches.map((m) => (
-                    <option key={m.careerId._id} value={m.careerId._id}>
-                      {m.careerId.title}
-                      {m.careerId._id === user?.targetCareerId ? ' (target)' : ''}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
-            <Button onClick={() => regenerate.mutate()} disabled={regenerate.isPending} title="Rebuild the roadmap from your current gaps">
-              {regenerate.isPending ? 'Rebuilding…' : 'Rebuild'}
-            </Button>
-          </>
-        ) : undefined
-      }
-    >
-      <CareerFocusLine focus={focus} viewingTitle={careerId && careerId !== focus?.careerId ? careerTitle ?? undefined : undefined} />
-    </PageHeader>
-  );
+  const status = (itemId: string, s: ItemStatus) => {
+    const item = allItems.find(i => i._id === itemId);
+    updateItem.mutate({ itemId, status: s, title: item?.title ?? 'Item' });
+  };
+
+  if (matches.isLoading || (careerId && roadmapQuery.isLoading)) return <PageSkeleton label="Loading your roadmap" />;
 
   if (!careerId) {
     return (
-      <Page>
-        {header}
-        <EmptyState title="No roadmap yet" action={<ButtonLink to="/resume" variant="primary">Upload a resume</ButtonLink>}>
-          A roadmap is built from the gaps between your evidence and a career. Upload a resume so SkillBridge can match you, then choose a target on Careers.
-        </EmptyState>
-      </Page>
+      <div className="mx-auto max-w-7xl space-y-6 px-4 pb-16 pt-6 sm:px-6">
+        <PageHeader eyebrow="Learning Roadmap" icon={<Layers className="h-7 w-7" aria-hidden="true" />} title="Your learning path starts with a career match" lead="A roadmap is built from the gaps between your evidence and a career. Upload a resume so SkillBridge can match you, then come back here." />
+        <div className="flex flex-wrap gap-2">
+          <Link to="/resume" className={auroraButtonClass('primary', 'md')}>Upload a resume</Link>
+          <Link to="/careers" className={auroraButtonClass('secondary', 'md')}>See careers</Link>
+        </div>
+      </div>
     );
   }
 
   if (roadmapQuery.isError) {
     return (
-      <Page>
-        {header}
-        <Notice tone="danger" title="Your roadmap could not be loaded." action={<Button size="sm" onClick={() => roadmapQuery.refetch()}>Try again</Button>}>
+      <div className="mx-auto max-w-3xl px-4 pt-8 sm:px-6">
+        <Notice tone="error" title="Your roadmap could not be loaded." action={<button type="button" className={quietButton} onClick={() => roadmapQuery.refetch()}>Try again</button>}>
           {messageOf(roadmapQuery.error, 'Please try again.')}
         </Notice>
-      </Page>
+      </div>
     );
   }
 
+  const careerSelect = (matches.data?.length ?? 0) > 1 && (
+    <label className="flex items-center gap-2 text-sm text-aurora-muted">
+      <span className="shrink-0">Career</span>
+      <select value={careerId} onChange={e => { setSelectedCareerId(e.target.value); setFocusSkill(null); }} className={`${fieldClass} w-auto max-w-[220px]`} aria-label="Roadmap for career">
+        {matches.data!.map(m => (
+          <option key={m.careerId._id} value={m.careerId._id}>{m.careerId.title}</option>
+        ))}
+      </select>
+    </label>
+  );
+
   return (
-    <Page testId="roadmap-page">
-      <p className="sr-only" role="status" aria-live="polite">
-        {announce}
-      </p>
-      {header}
+    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-16 pt-6 sm:px-6">
+      <p className="sr-only" role="status" aria-live="polite">{announce}</p>
+      <PageHeader
+        eyebrow="Learning Roadmap"
+        icon={<Layers className="h-7 w-7" aria-hidden="true" />}
+        title={career ? `Your path to ${career.careerId.title}` : 'Your learning path'}
+        lead="Phases are ordered from the skills you are missing most. Progress moves only when you mark items yourself; opening a resource never marks anything."
+        actions={
+          <>
+            {careerSelect}
+            <button type="button" className={quietButton} onClick={() => regenerate.mutate()} disabled={regenerate.isPending} title="Rebuild the roadmap from your current gaps">
+              <RefreshCw className={`h-4 w-4 ${regenerate.isPending ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
+              {regenerate.isPending ? 'Rebuilding…' : 'Rebuild'}
+            </button>
+          </>
+        }
+      >
+        {phases.length > 0 && (
+          <div className="grid gap-4 md:grid-cols-[auto_1fr] md:items-center">
+            <div className="flex items-center gap-4">
+              <span className="relative inline-flex shrink-0 items-center justify-center">
+                <Ring value={progress} size={96} stroke={9} label="Roadmap progress" tone="sky" />
+                <span aria-hidden="true" className="absolute font-heading text-xl font-extrabold text-aurora-ink">{progress === null ? '–' : `${progress}%`}</span>
+              </span>
+              <div className="space-y-1">
+                <p className="font-heading text-lg font-bold text-aurora-ink" data-testid="roadmap-progress">
+                  {doneCount} of {allItems.length} tasks done
+                </p>
+                <p className="text-sm text-aurora-muted">{currentPhase ? `Now in phase ${currentPhase.order}: ${phaseName(currentPhase.title)}` : 'Every phase is done.'}</p>
+                {scheduleQuery.data && scheduleQuery.data.schedule.remainingItems > 0 && (
+                  <p className="text-xs text-aurora-muted">
+                    {scheduleQuery.data.schedule.remainingHours.low} to {scheduleQuery.data.schedule.remainingHours.high} hours left, from the stated or assumed effort of each item.
+                  </p>
+                )}
+              </div>
+            </div>
+            {nextItem && !done(nextItem.status) && (
+              <div className="rounded-3xl border border-aurora-violet/20 bg-white/90 p-4 shadow-aurora-sm" data-testid="roadmap-next">
+                <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-aurora-violet">Suggested next</p>
+                <p className="mt-1 font-heading text-base font-bold text-aurora-ink">{nextItem.title}</p>
+                {nextItem.careerRelevance && <p className="mt-1 line-clamp-2 text-sm text-aurora-muted">{nextItem.careerRelevance}</p>}
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {nextItem.status !== 'in_progress' && (
+                    <button type="button" className={quietButton} disabled={updateItem.isPending} onClick={() => status(nextItem._id, 'in_progress')}>
+                      Start it
+                    </button>
+                  )}
+                  <button type="button" className={primaryButton} disabled={updateItem.isPending} onClick={() => status(nextItem._id, 'completed')}>
+                    Mark Complete
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </PageHeader>
 
-      {regenerate.isError && <Notice tone="danger">{messageOf(regenerate.error, 'The roadmap could not be rebuilt.')}</Notice>}
-
-      {lastChange && (
-        <Notice tone="info" title={`Your plan changed on ${formatDate(lastChange.createdAt)}`} testId="roadmap-last-change">
-          {lastChange.details || historyActionText(lastChange.action)}
-          {lastChange.changes && (
-            <>
-              {' '}
-              {lastChange.changes.added.length} task{lastChange.changes.added.length === 1 ? '' : 's'} added, {lastChange.changes.removed.length} removed
-              {lastChange.changes.preserved > 0 ? `, ${lastChange.changes.preserved} you had started or finished kept` : ''}. See “Why the plan changed”.
-            </>
-          )}
-        </Notice>
-      )}
+      {updateItem.isError && <Notice tone="error">{messageOf(updateItem.error, 'That change could not be saved.')}</Notice>}
+      {regenerate.isError && <Notice tone="error">{messageOf(regenerate.error, 'The roadmap could not be rebuilt.')}</Notice>}
 
       {phases.length === 0 ? (
-        <EmptyState title="No roadmap tasks yet" action={<Button variant="primary" onClick={() => regenerate.mutate()} disabled={regenerate.isPending}>Rebuild</Button>}>
-          No gap was found to build tasks from for this career, or the roadmap has not been generated yet.
-        </EmptyState>
+        <section className={cardClass}>
+          <CardHeader id="empty-roadmap" icon={<Compass className="h-5 w-5" aria-hidden="true" />} title="No roadmap items yet" />
+          <EmptyNote to="/careers" cta="Check your career matches">
+            No gap was found to build a roadmap from for this career, or it has not been generated yet. Try Rebuild, or
+          </EmptyNote>
+        </section>
       ) : (
         <div className="grid items-start gap-6 lg:grid-cols-12">
-          <div className="min-w-0 space-y-4 lg:col-span-8">
-            <Card testId="roadmap-progress-card">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <p className="text-[13px] font-medium text-sb-muted">Progress</p>
-                  <p className="font-sb-heading text-[28px] font-semibold leading-tight">{progress === null ? <span className="text-base text-sb-muted">Not measured yet</span> : `${progress}%`}</p>
+          <div className="space-y-4 lg:col-span-8">
+            {gaps.length > 0 && (
+              <section className={cardClass} aria-labelledby="gaps-heading" data-testid="roadmap-gaps">
+                <CardHeader id="gaps-heading" icon={<Target className="h-5 w-5" aria-hidden="true" />} title="Skill gaps on this path" lead="Choose one to highlight the items that work on it." />
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Highlight items for a skill">
+                  {gaps.map(g => (
+                    <button
+                      key={g.skill}
+                      type="button"
+                      aria-pressed={focusSkill === g.skill}
+                      onClick={() => setFocusSkill(focusSkill === g.skill ? null : g.skill)}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-violet ${
+                        focusSkill === g.skill ? 'border-transparent text-white [background:var(--aurora-gradient-action)]' : g.kind === 'missing' ? 'border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100' : 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                      }`}
+                    >
+                      {g.skill}
+                      {/* Full-strength text: faded, it fell below 4.5:1 contrast on the amber and rose chips */}
+                      <span className={focusSkill === g.skill ? 'text-white/85' : 'font-medium'}>· {g.kind === 'missing' ? 'missing' : 'weak'} · {g.items} item{g.items === 1 ? '' : 's'}</span>
+                    </button>
+                  ))}
                 </div>
-                <p className="text-sm text-sb-muted" data-testid="roadmap-progress">
-                  {doneCount} of {allItems.length} tasks done
-                  {scheduleQuery.data && scheduleQuery.data.schedule.remainingItems > 0
-                    ? ` · ${scheduleQuery.data.schedule.remainingHours.low} to ${scheduleQuery.data.schedule.remainingHours.high} hours left`
-                    : ''}
-                </p>
-              </div>
-              {progress !== null && (
-                <div className="mt-3">
-                  <ProgressBar value={progress} label="Roadmap progress" />
-                </div>
-              )}
-            </Card>
-
-            {phases.map((phase, pi) => {
-              const phaseDone = phase.items.filter((i) => done(i.status)).length;
-              return (
-                <Card
-                  key={phase._id ?? phase.order}
-                  title={phaseName(phase.title)}
-                  description={phase.objective}
-                  actions={<Badge tone={phaseDone === phase.items.length ? 'success' : 'neutral'}>{`Phase ${pi + 1} · ${phaseDone}/${phase.items.length}`}</Badge>}
-                  testId="roadmap-phase"
-                >
-                  <ul className="divide-y divide-sb-line">
-                    {phase.items.map((item) => {
-                      const hours = hoursText(item, scheduleMap.get(item._id));
-                      const inputId = `task-${item._id}`;
-                      const shown = ticking[item._id] ?? item.status;
-                      return (
-                        <li key={item._id} className="flex gap-3 py-3" data-testid="roadmap-item" data-status={item.status}>
-                          <input
-                            id={inputId}
-                            type="checkbox"
-                            className="mt-1 h-4 w-4 shrink-0 accent-sb-accent"
-                            checked={shown === 'completed' || shown === 'skipped'}
-                            disabled={item.status === 'skipped'}
-                            onChange={(e) => {
-                              const status: ItemStatus = e.target.checked ? 'completed' : 'not_started';
-                              setTicking((t) => ({ ...t, [item._id]: status }));
-                              updateItem.mutate({ itemId: item._id, status, from: item.status, title: item.title });
-                            }}
-                          />
-                          <div className="min-w-0 flex-1">
-                            <label htmlFor={inputId} className={cx('block break-words text-sm font-medium', done(item.status) ? 'text-sb-muted line-through' : 'text-sb-ink')}>
-                              {item.title}
-                            </label>
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-sb-muted">
-                              {item.taskType && <Badge tone="accent">{TASK_TYPE_TEXT[item.taskType] ?? item.taskType}</Badge>}
-                              {hours && <Badge>{hours}</Badge>}
-                              {item.targetSkill && <span>for {item.targetSkill}</span>}
-                              {item.status === 'in_progress' && <Badge tone="warning">In progress</Badge>}
-                              {item.status === 'skipped' && <Badge>Skipped</Badge>}
-                              {item.carriedOver && (
-                                <Badge tone="success">
-                                  Done for {item.carriedOver.fromCareerTitle}
-                                  {formatDate(item.carriedOver.completedAt) ? ` on ${formatDate(item.carriedOver.completedAt)}` : ''}
-                                </Badge>
-                              )}
-                            </div>
-                            {item.careerRelevance && <p className="mt-1 text-xs text-sb-muted">{item.careerRelevance}</p>}
-                            {item.actionLink && /^https?:\/\//.test(item.actionLink) && (
-                              <a href={item.actionLink} target="_blank" rel="noreferrer" className="mt-1 inline-block rounded-sm text-xs font-semibold text-sb-accent underline-offset-2 hover:underline">
-                                Open resource<span className="sr-only"> for {item.title} (opens in a new tab)</span>
-                              </a>
-                            )}
-                          </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </Card>
-              );
-            })}
+              </section>
+            )}
+            <RoadmapJourney phases={phases} schedule={scheduleMap} focusSkill={focusSkill} busyItem={updateItem.isPending ? updateItem.variables?.itemId ?? null : null} onStatus={status} />
           </div>
 
-          <aside className="min-w-0 space-y-4 lg:sticky lg:top-4 lg:col-span-4">
-            {history.data !== null && (
-              <Card title="Why the plan changed" description="Each time the roadmap was rebuilt, what was added and removed, and why." testId="roadmap-history">
-                {history.isLoading ? (
-                  <SkeletonBlock label="Loading the plan's history" lines={4} />
-                ) : history.isError ? (
-                  <p className="text-sm text-sb-muted">
-                    The history could not be loaded.{' '}
-                    <Button size="sm" variant="ghost" onClick={() => history.refetch()}>
-                      Try again
-                    </Button>
-                  </p>
-                ) : planChanges.length === 0 ? (
-                  <p className="text-sm text-sb-muted">No changes to this plan yet.</p>
-                ) : (
-                  <ol className="space-y-4">
-                    {planChanges.map((h) => (
-                      <li key={`${h.action}-${h.createdAt}`} className="border-l-2 border-sb-line pl-3">
-                        <p className="text-sm font-semibold text-sb-ink">{historyActionText(h.action)}</p>
-                        <p className="text-xs text-sb-muted">{formatDate(h.createdAt)}</p>
-                        {h.details && <p className="mt-1 text-sm text-sb-muted">{h.details}</p>}
-                        <ChangeSummary entry={h} />
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </Card>
-            )}
+          <aside className="space-y-4 lg:col-span-4">
+            <section className={cardClass} aria-labelledby="reminders-heading" data-testid="roadmap-reminders">
+              <CardHeader id="reminders-heading" icon={<BellRing className="h-5 w-5" aria-hidden="true" />} title="Study reminders" />
+              {activity.data ? (
+                <>
+                  <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-aurora-line p-3">
+                    <input
+                      type="checkbox"
+                      className="mt-1 h-4 w-4 shrink-0 accent-[#5540f5]"
+                      checked={remindersDraft ?? activity.data.preferences.reminders}
+                      onChange={e => {
+                        setRemindersDraft(e.target.checked);
+                        setReminders.mutate(e.target.checked);
+                      }}
+                    />
+                    <span className="text-sm text-aurora-ink">
+                      Remind me after {activity.data.policy.inactiveDays} days without activity, or when an item has been in progress for {activity.data.policy.stalledDays} days
+                    </span>
+                  </label>
+                  {setReminders.isError && <p role="alert" className="mt-2 text-xs text-rose-700">The setting could not be saved. Please try again.</p>}
+                  <p className="mt-2 text-xs text-aurora-muted">Off until you switch it on. Reminders appear on the bell and the Learning Activity page only; nothing is e-mailed.</p>
+                </>
+              ) : (
+                <p className="text-sm text-aurora-muted">{activity.isError ? 'Reminder settings could not be loaded.' : 'Loading…'}</p>
+              )}
+            </section>
+            <section className={cardClass} aria-labelledby="checks-heading" data-testid="roadmap-skill-checks">
+              <CardHeader id="checks-heading" icon={<ClipboardCheck className="h-5 w-5" aria-hidden="true" />} title="Skill checks" lead="Short quizzes that turn a stated skill into one verified by SkillBridge." />
+              {checks.data ? (
+                <ul className="flex flex-wrap gap-1.5">
+                  {checks.data.skills.map(s => (
+                    <li key={s.skill}>
+                      <Pill tone={s.verified ? 'mint' : 'neutral'}>{s.skill}{s.verified ? ' · verified' : ''}</Pill>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-aurora-muted">{checks.isError ? 'Skill checks could not be loaded.' : 'Loading…'}</p>
+              )}
+              <Link to="/career-lab?tab=verify" className={`${quietButton} mt-4`}>Open skill checks</Link>
+            </section>
           </aside>
         </div>
       )}
 
-      {/* Without a career picked here, the server follows the target (else the closest match) and says which */}
-      <JourneyTimeline variant="full" careerId={selectedCareerId} />
-
       {phases.length > 0 && <StudyPlanPanel careerId={careerId} />}
       <PracticeProjectsPanel careerId={careerId} />
       <FreeResourcesPanel careerId={careerId} />
-    </Page>
+    </div>
   );
 };
 

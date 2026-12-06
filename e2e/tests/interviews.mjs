@@ -77,13 +77,13 @@ export async function run({ webUrl, apiUrl }) {
 
   /** Starts a session from the lobby, answers the first question and finalises the round. */
   const playOneQuestion = async () => {
-    await page.getByRole('button', { name: /^Start a technical round$/ }).click();
+    await page.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
     const box = page.locator('textarea').first();
     await box.waitFor({ timeout: 20_000 });
     await box.fill(ANSWER);
     await page.getByRole('button', { name: /Submit answer for evaluation/ }).click();
     await page.waitForTimeout(1500);
-    await page.getByRole('button', { name: /^Finish round$/ }).click();
+    await page.getByRole('button', { name: /Conclude Round/ }).click();
     await page.waitForTimeout(3000);
   };
   const latestSession = async () => (await api('GET', '/interviews/history')).data.history[0];
@@ -136,13 +136,11 @@ export async function run({ webUrl, apiUrl }) {
     await t.step('with follow-ups on, an answer that misses a point is followed up at once', async () => {
       await gotoAndSettle(page, `${webUrl}/interview-agent`, 2500);
       await page.getByLabel(/Ask follow-up questions/).check();
-      await page.getByRole('button', { name: /^Start a technical round$/ }).click();
+      await page.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
       const box = page.locator('textarea').first();
       await box.waitFor({ timeout: 20_000 });
       await box.fill(VAGUE);
       await page.getByRole('button', { name: /Submit answer for evaluation/ }).click();
-      // The feedback stays with its question; the follow-up is the next question
-      await page.getByRole('button', { name: 'Next question' }).click({ timeout: 20_000 });
       const badge = page.getByTestId('follow-up-badge');
       await badge.waitFor({ timeout: 20_000 });
       const grounding = await page.getByTestId('question-grounding').first().innerText();
@@ -157,7 +155,7 @@ export async function run({ webUrl, apiUrl }) {
       await box.fill(`${ANSWER} The key point I missed is handled explicitly, with a measured result.`);
       await page.getByRole('button', { name: /Submit answer for evaluation/ }).click();
       await page.waitForTimeout(1500);
-      await page.getByRole('button', { name: /^Finish round$/ }).click();
+      await page.getByRole('button', { name: /Conclude Round/ }).click();
       const summary = page.getByTestId('follow-up-summary');
       await summary.waitFor({ timeout: 15_000 });
       expect(/1 asked, 1 answered/.test(await summary.innerText()), `summary: ${await summary.innerText()}`);
@@ -170,7 +168,7 @@ export async function run({ webUrl, apiUrl }) {
     // ---- D6 historical comparison ----------------------------------------------------------------------------
     await t.step('history compares the dimensions of completed sessions, like with like', async () => {
       await gotoAndSettle(page, `${webUrl}/interview-agent`, 2000);
-      await page.getByRole('button', { name: /^Past rounds/ }).click();
+      await page.getByRole('button', { name: /Inspect Past Sessions/ }).click();
       const panel = page.getByTestId('interview-progress');
       await panel.getByTestId('progress-series').first().waitFor({ timeout: 15_000 });
       const progress = (await api('GET', '/interviews/progress')).data;
@@ -187,7 +185,7 @@ export async function run({ webUrl, apiUrl }) {
     // ---- D2 speech-to-text --------------------------------------------------------------------------------
     await t.step('dictation does nothing until the user consents, and says where audio goes', async () => {
       await gotoAndSettle(page, `${webUrl}/interview-agent`, 2000);
-      await page.getByRole('button', { name: /^Start a technical round$/ }).click();
+      await page.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
       await page.locator('textarea').first().waitFor({ timeout: 20_000 });
       const enable = page.getByRole('button', { name: 'Enable voice dictation' });
       await enable.waitFor({ timeout: 10_000 });
@@ -226,7 +224,7 @@ export async function run({ webUrl, apiUrl }) {
       await page.getByRole('button', { name: 'Turn off dictation' }).click();
       await page.getByRole('button', { name: 'Enable voice dictation' }).waitFor({ timeout: 10_000 });
       expect((await api('GET', '/interviews/voice-settings')).data.dictationConsent === 'none', 'consent was not withdrawn');
-      await page.getByRole('button', { name: /^Finish round$/ }).click();
+      await page.getByRole('button', { name: /Conclude Round/ }).click();
       await page.waitForTimeout(2500);
     });
 
@@ -241,7 +239,7 @@ export async function run({ webUrl, apiUrl }) {
       await register(other, webUrl, 'No Speech Tester', `nospeech.${stamp}@example.com`, PASSWORD);
       await completeOnboarding(other, 'Data Analyst');
       await gotoAndSettle(other, `${webUrl}/interview-agent`, 2000);
-      await other.getByRole('button', { name: /^Start a technical round$/ }).click();
+      await other.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
       await other.getByTestId('dictation-unsupported').waitFor({ timeout: 20_000 });
       expect((await other.getByRole('button', { name: /dictat/i }).count()) === 0, 'a dictation button is shown without support');
       await other.getByLabel('Your answer').fill(ANSWER);
@@ -256,7 +254,7 @@ export async function run({ webUrl, apiUrl }) {
     let recordingRound;
     await t.step('recording is off until the user consents and picks a retention', async () => {
       await gotoAndSettle(page, `${webUrl}/interview-agent`, 2000);
-      await page.getByRole('button', { name: /^Start a technical round$/ }).click();
+      await page.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
       await page.locator('textarea').first().waitFor({ timeout: 20_000 });
       recordingRound = (await latestSession())._id;
       await page.getByRole('button', { name: 'Record spoken answers' }).click();
@@ -297,25 +295,24 @@ export async function run({ webUrl, apiUrl }) {
       const settings = (await api('GET', '/interviews/voice-settings')).data;
       expect(settings.recordingConsent === false, 'consent was not withdrawn');
       expect((await api('GET', `/interviews/${recordingRound}/recordings`)).data.recordings.length === 0, 'recordings survived withdrawal');
-      await page.getByRole('button', { name: /^Finish round$/ }).click();
+      await page.getByRole('button', { name: /Conclude Round/ }).click();
       await page.waitForTimeout(2500);
     });
 
     // ---- X9 scoring quality ----------------------------------------------------------------------------------
     await t.step('each scored answer shows its method, uncertainty, factors and limits', async () => {
       await gotoAndSettle(page, `${webUrl}/interview-agent`, 2000);
-      await page.getByRole('button', { name: /^Start a technical round$/ }).click();
+      await page.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
       const box = page.locator('textarea').first();
       await box.waitFor({ timeout: 20_000 });
       await box.fill(ANSWER);
       await page.getByRole('button', { name: /Submit answer for evaluation/ }).click();
-      // Move on to question 2 and answer it in Hindi
-      await page.getByRole('button', { name: 'Next question' }).click({ timeout: 20_000 });
-      await page.waitForFunction(() => /Question 2 of/i.test(document.body.innerText), null, { timeout: 20_000 });
+      // The room moves on to question 2: answer it in Hindi
+      await page.waitForFunction(() => document.body.innerText.includes('QUESTION 2 OF'), null, { timeout: 20_000 });
       await page.locator('textarea').first().fill('मैंने इस समस्या पर टीम के साथ काम किया और एक भरोसेमंद समाधान बनाया जो भारी ट्रैफ़िक में भी चलता रहा।');
       await page.getByRole('button', { name: /Submit answer for evaluation/ }).click();
       await page.waitForTimeout(1500);
-      await page.getByRole('button', { name: /^Finish round$/ }).click();
+      await page.getByRole('button', { name: /Conclude Round/ }).click();
       const details = page.getByTestId('evaluation-details').first();
       await details.waitFor({ timeout: 20_000 });
       expect(['medium', 'high'].includes(await details.getAttribute('data-uncertainty')), 'rule-based scoring shows at least medium uncertainty');

@@ -1,13 +1,7 @@
 import { ICareerRequirement } from '../models/CareerRequirement.js';
 import { IUserSkill } from '../models/UserSkill.js';
 import { IRequirementBreakdown, RequirementStatus } from '../models/CareerMatch.js';
-import {
-  buildUserSkillIndex,
-  findUserSkill,
-  hasAppliedEvidence,
-  INFERENCE_DISCOUNT,
-  type SkillEvidenceMatch
-} from '../utils/skillMatching.js';
+import { buildUserSkillIndex, findUserSkill, hasAppliedEvidence } from '../utils/skillMatching.js';
 
 export interface ScoreResult {
   totalScore: number; // 0-100
@@ -22,35 +16,16 @@ export interface ScoreResult {
 /** Weight multiplier per requirement importance. */
 export const IMPORTANCE_MULTIPLIER = { required: 3, preferred: 2, supporting: 1 } as const;
 
-/** Share of a requirement's points earned just for having the skill on record at all. */
-export const PRESENCE_CREDIT = 0.25;
-
 /**
- * Credit for a requirement the candidate has: a quarter for having it at all, the other three
- * quarters scaled by how strong the evidence is. A skill that is only listed (evidence 10) earns
- * 32.5%; one used across jobs and projects earns up to 100%.
+ * Credit for a requirement the candidate has: half for having it at all, the other half
+ * scaled by how strong the evidence is. A skill that is only listed earns ~55%; one used
+ * across jobs and projects earns up to 100%.
  */
 export const requirementCredit = (evidenceScore: number): number =>
-  PRESENCE_CREDIT + (1 - PRESENCE_CREDIT) * (Math.max(0, Math.min(100, evidenceScore)) / 100);
-
-/**
- * Credit for a matched requirement. A skill met only indirectly (SQL through PostgreSQL) earns
- * INFERENCE_DISCOUNT (70%) of the credit the source skill would earn for itself.
- */
-export const matchCredit = (match: SkillEvidenceMatch): number =>
-  match.inferredFrom
-    ? INFERENCE_DISCOUNT * requirementCredit(match.userSkill.evidenceScore)
-    : requirementCredit(match.evidenceScore);
+  0.5 + 0.5 * (Math.max(0, Math.min(100, evidenceScore)) / 100);
 
 /** Share of the score removed when every required skill is missing (scaled by the share missing). */
 export const MISSING_REQUIRED_PENALTY = 0.3;
-
-/**
- * The single missing-required penalty used by career match, readiness and job match:
- * MISSING_REQUIRED_PENALTY x (required skills missing / required skills).
- */
-export const missingRequiredPenalty = (missingRequired: number, required: number): number =>
-  required > 0 ? MISSING_REQUIRED_PENALTY * (missingRequired / required) : 0;
 
 export class CareerScoringEngine {
   /**
@@ -59,8 +34,8 @@ export class CareerScoringEngine {
    *   score = 100 x sum(points earned) / sum(points possible) x (1 - penalty)
    *
    *   points possible = requirement weight (1-5) x importance (required 3, preferred 2, supporting 1)
-   *   points earned   = points possible x credit, where credit = 0.25 + 0.75 x evidence / 100
-   *                     (x 0.7 when the skill is only inferred from a related one), otherwise 0
+   *   points earned   = points possible x requirementCredit(evidence) when the skill is evidenced,
+   *                     otherwise 0
    *   penalty         = MISSING_REQUIRED_PENALTY x (required skills missing / required skills)
    *
    * 0 means none of the career's skills appear in the candidate's evidence. 100 means every
@@ -92,7 +67,7 @@ export class CareerScoringEngine {
       let earned = 0;
 
       if (match) {
-        earned = possible * matchCredit(match);
+        earned = possible * requirementCredit(match.evidenceScore);
         const applied = hasAppliedEvidence(match.evidences);
         status = match.inferredFrom ? 'inferred' : applied ? 'applied' : 'listed';
         if (status === 'applied') appliedCount++;
@@ -128,7 +103,8 @@ export class CareerScoringEngine {
     }
 
     const coverage = pointsEarned / pointsPossible;
-    const penalty = missingRequiredPenalty(missingRequiredCount, requiredCount);
+    const penalty =
+      requiredCount > 0 ? MISSING_REQUIRED_PENALTY * (missingRequiredCount / requiredCount) : 0;
 
     // Confidence: share of the matched requirements backed by applied evidence (work, project
     // or certification) rather than a bare listing or an inference.

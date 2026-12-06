@@ -66,7 +66,7 @@
 ## 4. `MarketOpportunitySummary` (contract v2 for Agent A)
 
 - **Producer:** `MarketOpportunityService.summaryForCareer`, served at `GET /api/v1/market/careers/:careerId/summary?dataset&country&from&to` (sign-in required).
-- **Types:** `backend/src/services/market/MarketOpportunitySummary.ts`. No frontend page calls this endpoint; its unused frontend fetcher was removed in the frontend clean-up.
+- **Types:** `backend/src/services/market/MarketOpportunitySummary.ts`, mirrored for the frontend in `frontend/src/features/market/marketApi.ts` (`fetchMarketOpportunitySummary`).
 
 | `evidenceClass` | Meaning | `usableForRecommendations` | `demand` |
 |---|---|---|---|
@@ -310,8 +310,6 @@ Shared files touched, each kept to a minimum:
 | `backend/src/tests/runAllTests.ts` | Registers the market, salary and cost-policy suites. |
 
 ### 7a. Audit: hard-coded market panels (not edited here)
-
-> **Update:** the frontend clean-up deleted both panels and `CareerIntelligencePage.tsx`; no page rendered them. The audit is kept as a record.
 
 Both panels are rendered by `frontend/src/workspaces/CareerIntelligenceWorkspace/CareerIntelligenceWorkspace.tsx` (lines 412 and 456) and `frontend/src/features/careers/components/CareerIntelligencePage.tsx` (lines 203–204). Both are in Agent A's area, so this branch does not edit them.
 

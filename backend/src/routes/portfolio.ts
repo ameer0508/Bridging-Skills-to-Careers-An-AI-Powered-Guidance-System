@@ -13,7 +13,6 @@ router.get('/', PortfolioController.list);
 router.post('/', PortfolioController.create);
 router.put('/share', PortfolioController.updateShare);
 router.put('/:entryId', PortfolioController.update);
-router.post('/:entryId/github-check', PortfolioController.githubCheck);
 router.delete('/:entryId', PortfolioController.remove);
 
 export default router;

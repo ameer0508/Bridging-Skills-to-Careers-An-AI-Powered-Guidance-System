@@ -1,8 +1,16 @@
-import { Request } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import CareerDomainService, { catalogueView } from '../services/careers/CareerDomainService.js';
 import { AppError } from '../middlewares/errorHandler.js';
-import { handle, userIdOf } from '../utils/requestHelpers.js';
 
+type Handler = (req: Request, res: Response) => Promise<void>;
+const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
+  fn(req, res).catch(next);
+};
+const userIdOf = (req: Request): string => {
+  const userId = req.user?.userId;
+  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
+  return userId;
+};
 const noQuery = (req: Request) => {
   if (Object.keys(req.query ?? {}).length) throw new AppError('Invalid request: this endpoint takes no parameters', 400, 'VALIDATION_ERROR');
 };

@@ -3,7 +3,7 @@ Dependency Analyzer Module for Adaptive AI Learning Roadmap Engine.
 Validates prerequisite DAG relationships to prevent invalid learning sequences.
 """
 
-from typing import List, Dict, Set, Tuple
+from typing import List, Dict, Set, Any, Tuple
 
 
 DEFAULT_PREREQUISITE_MAP: Dict[str, List[str]] = {
@@ -33,6 +33,20 @@ class DependencyAnalyzer:
     def get_prerequisites(self, skill: str) -> List[str]:
         """Returns direct prerequisites for a given skill."""
         return self.prerequisites.get(skill.lower().strip(), [])
+
+    def get_all_ancestor_prerequisites(self, skill: str) -> Set[str]:
+        """Recursively resolves all ancestor prerequisites for a given skill."""
+        normalized = skill.lower().strip()
+        ancestors: Set[str] = set()
+
+        def _resolve(target: str):
+            for prereq in self.prerequisites.get(target, []):
+                if prereq not in ancestors:
+                    ancestors.add(prereq)
+                    _resolve(prereq)
+
+        _resolve(normalized)
+        return ancestors
 
     def validate_sequence(self, skill_sequence: List[str], user_acquired_skills: List[str] = None) -> Tuple[bool, List[str]]:
         """

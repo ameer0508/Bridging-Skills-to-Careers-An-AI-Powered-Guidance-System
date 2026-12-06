@@ -16,7 +16,7 @@ from app.resume_intelligence.skill_lexicon import get_lexicon
 
 from .detect import detect_language
 from .document import DocumentText
-from .languages import DEVANAGARI_DIGITS, MONTHS, PRESENT_WORDS, SECTION_HEADINGS, TRANSLATED_SKILL_TERMS
+from .languages import DEVANAGARI_DIGITS, MONTHS, PRESENT_WORDS, SECTION_HEADINGS, SUPPORTED, TRANSLATED_SKILL_TERMS
 
 METHOD_VERSION = "multilingual-rules-4"
 
@@ -240,3 +240,5 @@ def _mark_ocr_sources(node, ocr_lines: Dict[int, float]) -> None:
             _mark_ocr_sources(item, ocr_lines)
 
 
+def supported_languages() -> List[dict]:
+    return [{"code": code, "name": name} for code, name in SUPPORTED.items()]

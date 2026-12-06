@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, BellRing, CalendarClock, FlaskConical, Pencil, Plus, RotateCw, Trash2 } from 'lucide-react';
 import { messageOf } from '../../../lib/collections';
-import { formatDateTime } from '../../../design/sb/styles';
 import {
   addApplicationEvent,
   ApplicationHistory,
@@ -30,6 +29,8 @@ const secondaryButton = 'inline-flex items-center gap-1 rounded-2xl border borde
 
 /** Event dates are stored by UTC day (as C6 groups them), so they are shown by UTC day too. */
 const formatDay = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const formatDateTime = (iso: string) => new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
 const SOURCE_TEXT: Record<TimelineEvent['dateSource'], string> = {
   user_stated: 'date you entered',
   recorded_at_change: 'date the status was changed in SkillBridge',

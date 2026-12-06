@@ -1,6 +1,6 @@
 """
-The AI analytics route returns no unsupported numbers: no forecast, salary, growth, readiness or
-confidence figure is presented as intelligence. It says plainly that predictive analytics are
+The AI analytics routes return no unsupported numbers: no forecast, salary, growth, readiness or
+confidence figure is presented as intelligence. They say plainly that predictive analytics are
 unavailable for lack of evidence, and echo only exact counts of what was sent.
 """
 import importlib.util
@@ -12,7 +12,7 @@ import pytest
 from app.core.security import ACTING_USER_HEADER
 
 USER = "64b000000000000000000001"
-ROUTES = ["/api/v1/analytics/insights"]
+ROUTES = ["/api/v1/analytics/insights", "/api/v1/analytics/simulate"]
 FULL_REQUEST = {
     "user_id": USER,
     "target_role": "Backend Developer",

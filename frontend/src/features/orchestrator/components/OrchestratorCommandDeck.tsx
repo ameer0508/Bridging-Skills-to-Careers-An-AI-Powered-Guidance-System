@@ -17,6 +17,7 @@ export interface OrchestratorCommandDeckProps {
   onCompanyChange: (val: string) => void;
   isExecuting: boolean;
   onExecute: () => void;
+  activeAgentsCount: number;
   totalAgentsCount: number;
   latestLatencyMs?: number;
   workflowStatus: 'IDLE' | 'RUNNING' | 'COMPLETED' | 'PAUSED';
@@ -29,6 +30,7 @@ export const OrchestratorCommandDeck: React.FC<OrchestratorCommandDeckProps> = (
   onCompanyChange,
   isExecuting,
   onExecute,
+  activeAgentsCount,
   totalAgentsCount,
   latestLatencyMs = 120,
   workflowStatus,
@@ -72,9 +74,9 @@ export const OrchestratorCommandDeck: React.FC<OrchestratorCommandDeckProps> = (
           <div className="flex flex-col sm:flex-row md:flex-col gap-3 min-w-[220px]">
             <div className="p-3.5 rounded-2xl bg-aurora-canvas/60 border border-aurora-line flex items-center justify-between">
               <div>
-                <span className="text-[10px] text-aurora-muted uppercase block">Modules</span>
+                <span className="text-[10px] text-aurora-muted uppercase block">Modules available</span>
                 <span className="text-lg font-bold text-aurora-ink">
-                  {totalAgentsCount}
+                  {activeAgentsCount} of {totalAgentsCount}
                 </span>
               </div>
               <Cpu className="w-5 h-5 text-emerald-700/70" />

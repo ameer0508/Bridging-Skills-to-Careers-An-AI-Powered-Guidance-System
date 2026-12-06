@@ -44,3 +44,13 @@ export interface UnifiedCareerSnapshot {
   };
   telemetry?: { timestamp: string; databaseStatus: string; primaryProvider: string; aiStatus?: 'LIVE' | 'FALLBACK'; marketStatus?: 'LIVE' | 'SANDBOX' };
 }
+
+export interface SkillsSummary {
+  categories?: Record<string, Array<{ name: string; category?: string }>>;
+  totalSkills: number;
+}
+
+export interface ActivityOverview {
+  streak: { current: number; activeToday: boolean; lastActiveOn: string | null };
+  recent?: Array<{ at: string; type: string; label: string }>;
+}

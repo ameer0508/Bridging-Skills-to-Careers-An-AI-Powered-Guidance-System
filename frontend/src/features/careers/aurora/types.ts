@@ -5,8 +5,6 @@ export interface CareerMatchData {
     _id: string;
     title: string;
     category: string;
-    /** Broad domain, e.g. "Software Engineering"; used to group careers under the student's domain. */
-    domain?: string;
     description: string;
     /** E1: requirements informed by an external occupational source (O*NET). */
     source?: { kind: string; code: string; title: string };

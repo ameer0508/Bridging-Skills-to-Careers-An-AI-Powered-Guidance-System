@@ -25,14 +25,14 @@ graph TD
 ### 2. Business Logic Layer (Backend API)
 
 - **Technology:** Node.js, Express.js, TypeScript.
-- **Architectural Pattern:** Layered architecture: routes → controllers → services → models.
-- **Core Principle:** Separation of concerns. Routes declare paths and middleware, controllers handle request/response formatting, services hold the business rules and scoring, and Mongoose models define the stored data. A few services (authentication, users, resumes) read and write through small repositories. Winston handles unified logging.
+- **Architectural Pattern:** Layered (Controller-Service-Repository) Architecture.
+- **Core Principle:** Separation of concerns. Controllers handle request/response formatting, Services handle business operations, Repositories handle database interactions, and Winston handles unified logging.
 
 ### 3. Intelligence Layer (AI Service)
 
 - **Technology:** Python, FastAPI, Uvicorn, pdfplumber / PyMuPDF and python-docx for reading resumes, and the Google GenAI SDK for the optional AI provider.
 - **Architectural Pattern:** Independent Service Architecture.
-- **Core Principle:** Decoupled computing. Resume text extraction, rule-based parsing against the shared skill lexicon, and calls to the AI provider run in Python. No machine-learning model is used for parsing or skill normalisation: the resume parsers (`resume_intelligence/`) and the skill engine (`skill_intelligence/rule_based_skill_engine.py`) are regular expressions, keyword lists and fixed tables. Embeddings and vector search are not used. Only the backend may call this service, with a shared internal key.
+- **Core Principle:** Decoupled computing. Resume text extraction, rule-based parsing against the shared skill lexicon, and calls to the AI provider run in Python. Embeddings and vector search are not used by any endpoint; an experimental embedding-based parser (`resume_intelligence/transformer_parser.py`) is present but not called. Only the backend may call this service, with a shared internal key.
 
 ---
 
@@ -44,26 +44,32 @@ We employ a **Feature-First** structure. While generic configurations sit in cor
 
 ```text
 src/
-├── main.tsx      # Entry point: fonts, global CSS, <App />
-├── app/          # App component
-├── providers/    # Error boundary, React Query, theme and router providers
-├── routes/       # Route table (index.tsx) and lazyWithRetry for code-split pages
-├── layouts/      # Signed-in shell: AppShell, Sidebar, TopBar (Header), BottomTabBar, AuthLayout
-├── workspaces/   # Page-level screens (Home, Roadmap, Portfolio, Jobs, Interview prep, ...)
-├── features/     # Feature folders, e.g. features/market/
-│   └── market/
-│       ├── marketApi.ts  # Feature API calls and response types
-│       └── components/   # Feature pages and components
-├── design/       # Design system: sb/ (current) and aurora/ (landing and lab screens)
-├── components/   # Shared UI: base/, composite/, common/, experience/, primitives/
-├── hooks/        # Global React hooks (breakpoint, reduced motion)
-├── lib/          # API client (axios), query client and shared helpers
-├── services/     # Cross-feature helpers (AI provider badge)
-├── store/        # Global Zustand store (auth)
-├── styles/       # Tailwind entry and root CSS rules
-├── theme/        # Theme context
-├── tokens/       # Design tokens used in code (breakpoints)
-└── types/        # Shared TypeScript types
+├── app/          # App entry wrappers, providers, and route routing configs
+├── assets/       # Static assets (images, icons)
+├── components/   # Pure UI components (Buttons, Cards, Modals)
+├── config/       # Environment & package initialization parameters
+├── constants/    # Fixed data structures and configs
+├── contexts/     # React state contexts (e.g. Theme, Authentication)
+├── features/     # Feature-based folder architecture
+│   └── resume/   # Example Feature Folder
+│       ├── api/          # Feature API request handlers
+│       ├── components/   # Feature-specific UI components
+│       ├── hooks/        # Feature custom hooks
+│       ├── store/        # Feature state (Zustand slice)
+│       ├── types/        # Feature types
+│       └── utils/        # Feature utilities
+├── hooks/        # Global custom React hooks
+├── layouts/      # Shell templates (SidebarLayout, CleanLayout)
+├── lib/          # Custom third-party clients (axios, react-query)
+├── providers/    # App context providers
+├── routes/       # React Router path matching config
+├── services/     # Cross-feature business services
+├── shared/       # Reusable shared items
+├── store/        # Core global Zustand store
+├── styles/       # Tailwind directive and root CSS rules
+├── theme/        # Theme configuration variables
+├── types/        # Global TypeScript interfaces
+└── utils/        # Global utility functions
 ```
 
 ### Backend (`backend/src/`)
@@ -72,56 +78,39 @@ We employ a **Layered Architecture** to segregate REST handling, business rules,
 
 ```text
 src/
-├── app.ts          # Express app: security middleware, rate limits and router mounts
-├── server.ts       # Entry point: database connection, startup jobs, graceful shutdown
-├── config/         # Environment validation (Zod), logger, zero-cost policy, market sources, feature flags
-├── controllers/    # Request/response handling for each route group
-├── middlewares/    # Authentication, diagnostics access, error handler, request logger, uploads, validation, rate limits
+├── config/         # System environmental validations, loggers, db connection
+├── controllers/    # Route controllers mapped to HTTP verbs
+├── middlewares/    # Error middleware, request logger, cors, validation middlewares
 ├── models/         # Mongoose schema definitions (DB entities)
-├── repositories/   # Data access for users, refresh tokens and resumes
-├── routes/         # Router declarations under /api/v1 (system.ts: /, /health, /api/v1/realtime, /api/v1)
-├── scripts/        # Command-line jobs (legacy migration, user restore, market import, recording purge, match refresh)
-├── seed/           # Fixed catalogues: career taxonomy, skill lexicon, question banks, exams, learning resources
-├── services/       # Business logic and scoring, grouped in sub-folders by domain (market, interview, exams, ...)
-├── tests/          # Backend test suite (runAllTests.ts) and its helpers
-├── types/          # Express request extensions
-├── utils/          # Small shared helpers (skill matching, JWT, per-user locks, versions)
+├── modules/        # Domain business packages
+├── repositories/   # Data Access Layer (handles database queries)
+├── routes/         # Router declarations with version nesting (/api/v1)
+├── services/       # Core business logic processing
+├── types/          # Express extensions, global type declarations
+├── utils/          # Formatting tools and global scripts
 └── validators/     # Request payload validation rules (Zod)
 ```
 
 ### AI Service (`ai/`)
 
 FastAPI application structured for clean endpoint routing, configuration isolation, and model modularity.
-It serves only the routes the backend calls, plus `/api/v1/health` and a developer status page.
 
 ```text
 app/
-├── core/                        # Settings (Pydantic Settings), logging, service-key security
-├── config/                      # AI provider configuration
-├── routers/                     # FastAPI routers, one per endpoint group
-├── schemas/                     # Request and response models (Pydantic)
-├── services/                    # Text extraction and the service layer behind each router
-├── gateway/                     # AI gateway: provider chain, cache, rate limits, retries
-├── providers/                   # Provider adapters (local Ollama, Gemini, development mock, blocked paid ones)
-├── prompts/                     # Prompt templates
-├── cost_policy/                 # Zero-cost provider policy, registry and audit
-├── observability/               # AI gateway audit log
-├── explanations/                # Prompts and checks for the four guidance explanations
-├── resume_intelligence/         # Rule-based resume parsers
-├── skill_intelligence/          # Rule-based skill normalisation
-├── recommendation_intelligence/ # Rule-based recommendations
-├── roadmap_intelligence/        # Rule-based roadmap planning
-├── multilingual/                # Language detection, document reading and OCR
-├── resources/                   # Shared skill lexicon (mirrored in the backend)
-├── utils/                       # Response envelope, cache, rate limiter, retries, cost tracking
-└── main.py                      # App, middleware and router registration
+├── core/           # Configuration parsing, logging, dependencies
+├── config/         # App base settings (Pydantic Settings)
+├── routers/        # FastAPI sub-routers (health, skills, analysis)
+├── schemas/        # Request and response models (Pydantic)
+├── services/       # Document parsers and provider-backed services
+├── utils/          # General helper functions
+└── main.py         # App entry and middleware configurations
 ```
 
 ---
 
 ## 🔒 Security & Data Flow Principles
 
-1. **Authentication:** Short-lived JWT access tokens and rotating refresh tokens stored in the database.
+1. **Authentication:** JWT tokens (implemented in later milestones).
 2. **Environment Isolation:** Secrets and configurations are loaded strictly from `.env` files and validated at startup using **Zod** (Backend/Frontend) and **Pydantic** (AI Service).
 3. **Data Integrity:** Strict input data validation on both frontend and backend using **Zod** and **Pydantic**.
 4. **Resilience:** Express backend handles unhandled rejections, exceptions, and executes a **graceful shutdown** on receipt of SIGTERM/SIGINT, closing MongoDB client connection pools and HTTP listeners.

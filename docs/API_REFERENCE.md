@@ -59,9 +59,7 @@ Rules that apply to every authenticated endpoint:
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | `GET` | `/api/v1/users/me` | Yes | The signed-in user's profile. |
-| `PUT` | `/api/v1/users/me` | Yes | Update profile and onboarding fields. Unknown fields are rejected. `education` takes `degree`, `branch`, `institution`, `startYear`, `endYear` and `grade` (`value` on a `scale` of 4, 5, 10 or 100) and recalculates readiness. Changing `targetCareerId` or `targetRole` keeps the previous target in `pastTargets`; a title is resolved to the catalogue career, an unknown career id is `404`. |
-| `GET` | `/api/v1/users/me/journey` | Yes | Readiness over time for one career (`careerId` query; default the target, else the closest match, stated in `basis`): every recorded readiness score in date order and dated `events` (resume uploads, finished tasks, passed skill checks, finished interviews, GitHub checks, target changes). Nothing is interpolated. |
-| `GET` | `/api/v1/users/me/record` | Yes | What the student keeps whatever their target: `verifiedSkills` (skill check passed or public GitHub repository read), `finishedTasks` (completed roadmap tasks, once each, with the career they were done for), resume `achievements`, `interviewHistory` (`sessions`, `lastCompletedAt`, `averageScore` or null) and `pastTargets`. |
+| `PUT` | `/api/v1/users/me` | Yes | Update profile and onboarding fields. Unknown fields are rejected. |
 | `DELETE` | `/api/v1/users/me` | Yes | Delete the account and everything stored about it. Body `password` and `confirm: "DELETE"`; a wrong password `403`. Removes resume files, recordings and every record with the account id; the token is refused afterwards. See `docs/PRIVACY_AND_RETENTION.md`. |
 | `GET` | `/api/v1/users/me/career-snapshot` | Yes | One summary of resume, skills, readiness, roadmap, tracked jobs (with due reminders) and interviews. Feeds the Command Center. |
 
@@ -81,6 +79,7 @@ Rules that apply to every authenticated endpoint:
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | `GET` | `/api/v1/skills/me` | Yes | Skills grouped by category with evidence score and proficiency. |
+| `GET` | `/api/v1/skills/graph` | Yes | Skill relationship graph. |
 | `GET` | `/api/v1/careers/matches` | Yes | Career matches with score, summary and per-requirement breakdown. |
 | `GET` | `/api/v1/readiness` | Yes | Readiness per career with dimensions and gap analysis. |
 | `GET` | `/api/v1/analytics` | Yes | Progress history. |
@@ -93,8 +92,7 @@ Nothing in this group changes the user's skills or scores, except recording a co
 |---|---|---|---|
 | `GET` | `/api/v1/careers/catalog` | Yes | Every career that can be compared or targeted. |
 | `POST` | `/api/v1/careers/compare` | Yes | Body `careerIds` (2 to 4). Requirements, evidence and effort per career, plus `market` per career (state `sourced_valid`, `no_source`, `sparse`, `stale`, `synthetic` or `error`; a posting count with source, period and freshness only when `usable`) and `marketData`. Market evidence is read server-side from sourced records only; it cannot be supplied in the request. Also `liveListings` per career (state `listings`, `none`, `off` or `unavailable`; up to five live India listings from OnJob.io with title, employer, place, date and OnJob.io link; matching rule and read time; never a count) and a top-level `liveListings` scope note. Off unless the operator enables the OnJob feed (docs/MARKET_DATA_SOURCES.md). |
-| `POST` | `/api/v1/careers/what-if` | Yes | Body `changes` (1 to 10 of `add_skill`, `remove_skill`, `add_project`, `add_certification`, `add_experience`, `pass_assessment`) and optional `careerIds`. Match scores before and after with requirement-level changes, and `readinessBefore` / `readinessAfter` / `readinessDelta` computed with the student's own education and experience level. `400 UNKNOWN_SKILL` for a skill that is not recognised. Nothing is saved. |
-| `GET` | `/api/v1/careers/:id/receipt` | Yes | "Why this score?": match and readiness for one career worked out line by line with the student's numbers: per requirement the points possible, credit and points earned with the working, the penalty, the four readiness dimensions with their contributions, the education record and where it came from, and the stored scores for comparison. `400` for an invalid id, `404 CAREER_NOT_FOUND`. |
+| `POST` | `/api/v1/careers/what-if` | Yes | Body `changes` (1 to 10 of `add_skill`, `remove_skill`, `add_project`, `add_certification`, `add_experience`, `pass_assessment`) and optional `careerIds`. Scores before and after with requirement-level changes. `400 UNKNOWN_SKILL` for a skill that is not recognised. Nothing is saved. |
 | `GET` | `/api/v1/careers/:id/counterfactuals` | Yes | Ranked single changes and a path to `targetScore` (query, 0-100). |
 | `GET` | `/api/v1/careers/:id/market-evidence` | Yes | Market evidence for one career: a posting count only for valid, fresh, sourced data, otherwise "unavailable" with the reason. |
 | `GET` | `/api/v1/careers/:id/explanation` | Yes | The saved local-AI explanation of your match for one career, with the facts it was based on and whether the match has changed since (`stale`). Never runs the model. 404 for a career you have no match for. |
@@ -118,8 +116,7 @@ Nothing in this group changes the user's skills or scores, except recording a co
 | `GET` | `/api/v1/recommendations` | Yes | Recommendations, those for the user's target career first (`isPrimaryCareer`). |
 | `POST` | `/api/v1/recommendations/generate` | Yes | Regenerate from the current gap analysis. |
 | `PATCH` | `/api/v1/recommendations/:id/status` | Yes | Set a recommendation's status. |
-| `GET` | `/api/v1/roadmap/:id` | Yes | Roadmap for a career id; created on first request. Phases are named after their skills; each task has `taskType` (`course`, `project`, `skill_check`, `resume`), `estimatedHours` with `hoursBasis`, and `carriedOver` (career and date) when it was finished on another career's roadmap. |
-| `GET` | `/api/v1/roadmap/:id/history` | Yes | Why the plan changed: the last 20 automatic changes, newest first, each with `details` and `changes` (`added`, `removed` with the reason, `preserved`, `carriedOver`). |
+| `GET` | `/api/v1/roadmap/:id` | Yes | Roadmap for a career id; created on first request. |
 | `POST` | `/api/v1/roadmap/:id/regenerate` | Yes | Rebuild the roadmap; items keep their ids, and anything started, completed or skipped stays. |
 | `PATCH` | `/api/v1/roadmap/:id/items/:id/status` | Yes | Set an item to not_started, in_progress, completed or skipped. |
 | `GET` | `/api/v1/roadmap/:id/schedule` | Yes | Hours of work remaining as a range, weeks and finish dates when weekly hours are set (`needsAvailability` otherwise), per-item effort with its basis (`catalogue` or `assumption`), blocked items, the next item, the assumptions used, and the last change to the roadmap with what was added or removed. `404 ROADMAP_NOT_FOUND`; does not create a roadmap. |
@@ -130,11 +127,10 @@ Nothing in this group changes the user's skills or scores, except recording a co
 | `POST` | `/api/v1/projects` | Yes | Body `briefId`, optional `careerId`. Takes a project on (`201`), or returns the existing one (`200`). `409 PROJECT_NOT_RELEVANT` when it addresses none of the caller's gaps. |
 | `PATCH` | `/api/v1/projects/:id` | Yes | Body `status` (`planned`, `in_progress`, `completed`) and/or `task` (`index`, `done`). The caller's own record; changes no score. |
 | `DELETE` | `/api/v1/projects/:id` | Yes | Remove a project the caller took on. |
-| `GET` | `/api/v1/portfolio` | Yes | The caller's entries (each with the points it earned per skill, whether that skill was separately verified by a skill check, `checkedOnGithub` per skill, the last `githubCheck` or `null`, and `githubEvidence`: skills credited from the linked repository's languages), limits, and the sharing settings. |
-| `POST` | `/api/v1/portfolio` | Yes | Body `title`, `skills` (1 to 8 recognised skills), `completedOn` (`YYYY-MM-DD`, not in the future), optional `description`, `evidenceUrl` (https, no credentials), `sourceProjectId`, `visibility` (`private` default, or `shared`). `400 UNKNOWN_SKILL`, `409 PROJECT_NOT_COMPLETED`, `409 PROJECT_ALREADY_IN_PORTFOLIO`, `409 PORTFOLIO_FULL`. Rebuilds evidence and recalculates. Returns `{ entry, recalculation, githubCheckQueued }`: with a GitHub repository link and the policy allowing it, the GitHub check runs in the background (`githubCheckQueued: true`); when the policy does not allow it, `entry.githubCheck.status` is `disabled_by_policy` at once. |
-| `PUT` | `/api/v1/portfolio/:id` | Yes | Replace an entry (same body, same response). Changing the link to another repository or page removes the evidence read from the old one and queues a new check. |
-| `DELETE` | `/api/v1/portfolio/:id` | Yes | Remove an entry and the evidence it added, including evidence read from its GitHub repository. |
-| `POST` | `/api/v1/portfolio/:entryId/github-check` | Yes | Reads the entry's linked public GitHub repository now (unauthenticated GitHub REST API, through the zero-cost policy `github_rest_public`; 5 s deadline). Always `200` with `{ status, repo?, languages: [{ name, bytes, share }], skillsAdded: string[], checkedAt, message, fork?, recalculation? }`, `status` one of `verified`, `no_matching_skills`, `not_github`, `not_found_or_private`, `rate_limited`, `unavailable`, `disabled_by_policy`. The outcome is stored on the entry as `githubCheck`. `404 PORTFOLIO_ENTRY_NOT_FOUND` for another user's or an unknown entry. See docs/SCORING.md section 15. |
+| `GET` | `/api/v1/portfolio` | Yes | The caller's entries (each with the points it earned per skill and whether that skill was separately verified by a skill check), limits, and the sharing settings. |
+| `POST` | `/api/v1/portfolio` | Yes | Body `title`, `skills` (1 to 8 recognised skills), `completedOn` (`YYYY-MM-DD`, not in the future), optional `description`, `evidenceUrl` (https, no credentials), `sourceProjectId`, `visibility` (`private` default, or `shared`). `400 UNKNOWN_SKILL`, `409 PROJECT_NOT_COMPLETED`, `409 PROJECT_ALREADY_IN_PORTFOLIO`, `409 PORTFOLIO_FULL`. Rebuilds evidence and recalculates. |
+| `PUT` | `/api/v1/portfolio/:id` | Yes | Replace an entry (same body). |
+| `DELETE` | `/api/v1/portfolio/:id` | Yes | Remove an entry and the evidence it added. |
 | `PUT` | `/api/v1/portfolio/share` | Yes | Body `enabled` and/or `showName`. Switching on issues a new link token; switching off disables it. |
 | `GET` | `/api/v1/portfolio/shared/:token` | No | Public. Entries marked as shared, the owner's name only if allowed, and a note on what the entries mean. `404` for an unknown or switched-off link. |
 | `GET` | `/api/v1/activity` | Yes | Learning streak (UTC days), the last 10 recorded learning activities, in-app notifications with the unread count, and the two notification settings. Works out any reminder that is due. |
@@ -175,12 +171,12 @@ Nothing in this group changes the user's skills or scores, except recording a co
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| `POST` | `/api/v1/interviews` | Yes | Start a session. Body: `mode` (technical, behavioral, project, resume, career, mixed), `questionCount` (1-10), `targetCareerTitle`, `opportunityContext` (`title`, `company`, `description`). The session records `questionSource` (ai or question_bank). Each question carries `expectedConcepts: string[]` (3-6 for bank questions; the points a strong answer covers). |
+| `POST` | `/api/v1/interviews` | Yes | Start a session. Body: `mode` (technical, behavioral, project, resume, career, mixed), `questionCount` (1-10), `targetCareerTitle`, `opportunityContext` (`title`, `company`, `description`). The session records `questionSource` (ai or question_bank). |
 | `GET` | `/api/v1/interviews/history` | Yes | The caller's last 20 sessions. |
-| `GET` | `/api/v1/interviews/:id` | Yes | One session with questions (with `expectedConcepts`), answers and evaluations (with `conceptCoverage`). |
-| `POST` | `/api/v1/interviews/:id/respond` | Yes | Answer a question (10,000 characters at most). The evaluation records its `source` (ai or heuristic), `dimensions` and `conceptCoverage: { covered: string[], missing: string[], total: number }` (which expected concepts the answer mentions, by a keyword rule; feedback only, not part of the score; absent for answers that are not scored). |
+| `GET` | `/api/v1/interviews/:id` | Yes | One session with questions, answers and evaluations. |
+| `POST` | `/api/v1/interviews/:id/respond` | Yes | Answer a question (10,000 characters at most). The evaluation records its `source` (ai or heuristic) and `dimensions`. |
 | `POST` | `/api/v1/interviews/:id/complete` | Yes | Finish and score the session. |
-| `GET` | `/api/v1/interviews/:id/report` | Yes | Report with `questionSource`, `evaluationSource`, `dimensionScores`, `answeredCount` and the job context. Each question has `expectedConcepts` and, when answered, `evaluation.conceptCoverage` (worked out for answers evaluated before it was stored). |
+| `GET` | `/api/v1/interviews/:id/report` | Yes | Report with `questionSource`, `evaluationSource`, `dimensionScores`, `answeredCount` and the job context. |
 | `GET` | `/api/v1/interviews/rubrics` | Yes | Role rubrics with their weights; `role` query resolves one. |
 | `GET` | `/api/v1/interviews/progress` | Yes | Per-dimension trend over the caller's completed sessions (a trend only from three sessions). |
 | `GET` | `/api/v1/interviews/assessments/catalog` | Yes | Skills and task kinds available for technical assessments. |
@@ -602,6 +598,30 @@ Updates specific user profile attributes.
       ]
     },
     "totalSkills": 1
+  }
+}
+```
+
+### Get Knowledge Graph
+
+- **URL:** `/api/v1/skills/graph`
+- **Method:** `GET`
+- **Auth Required:** `Bearer Token`
+- **Description:** Retrieves the global Skill Knowledge Graph edges representing 'parent', 'sub', or 'related' relationships between technical skills.
+
+**Response:** `200 OK`
+
+```json
+{
+  "success": true,
+  "data": {
+    "edges": [
+      {
+        "source": "React",
+        "target": "JavaScript",
+        "type": "parent"
+      }
+    ]
   }
 }
 ```

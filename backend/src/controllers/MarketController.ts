@@ -1,3 +1,4 @@
+import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { listMarketSources } from '../config/marketSources.js';
 import MarketIngestionService, { importRequestSchema } from '../services/market/MarketIngestionService.js';
@@ -12,7 +13,6 @@ import mongoose from 'mongoose';
 import { Career } from '../models/Career.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { lookupSkill } from '../utils/skillLexicon.js';
-import { handle, parse, userIdOf } from '../utils/requestHelpers.js';
 
 const month = z.string().regex(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/, 'must be YYYY-MM');
 
@@ -80,6 +80,26 @@ const salaryQuerySchema = z
     to: month.optional(),
   })
   .strict();
+
+function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, input: unknown): T {
+  const parsed = schema.safeParse(input ?? {});
+  if (!parsed.success) {
+    const detail = parsed.error.issues.map(i => `${i.path.join('.') || 'request'} ${i.message}`).join('; ');
+    throw new AppError(`Invalid request: ${detail}`, 400, 'VALIDATION_ERROR');
+  }
+  return parsed.data;
+}
+
+const userIdOf = (req: Request): string => {
+  const userId = req.user?.userId;
+  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
+  return userId;
+};
+
+type Handler = (req: Request, res: Response) => Promise<void>;
+const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
+  fn(req, res).catch(next);
+};
 
 const currentMonth = (now = new Date()) => now.toISOString().slice(0, 7);
 const monthsBefore = (monthText: string, count: number) => {

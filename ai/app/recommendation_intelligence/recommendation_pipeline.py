@@ -5,7 +5,9 @@ from app.recommendation_intelligence.recommendation_validator import Recommendat
 from app.recommendation_intelligence.recommendation_reasoner import RecommendationReasoner
 from app.recommendation_intelligence.impact_predictor import ImpactPredictor
 from app.recommendation_intelligence.roi_estimator import ROIEstimator
+from app.recommendation_intelligence.learning_priority import LearningPriorityEngine
 from app.recommendation_intelligence.recommendation_ranker import RecommendationRanker
+from app.recommendation_intelligence.recommendation_explainer import RecommendationExplainer
 from app.schemas.modules import RecommendationResponse, RecommendationItem
 
 logger = logging.getLogger("skillbridge-ai")

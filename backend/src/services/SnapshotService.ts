@@ -100,7 +100,7 @@ export class SnapshotService {
     const { default: InterviewSession } = await import('../models/InterviewSession.js');
     const { default: User } = await import('../models/User.js');
 
-    const userDoc = await User.findById(userObjId).select('fullName email targetRole targetCareerId primaryCareerDomain profileCompleted');
+    const userDoc = await User.findById(userObjId).select('fullName email targetRole primaryCareerDomain profileCompleted');
 
     if (mongoose.connection.readyState !== 1) {
       return {
@@ -164,13 +164,8 @@ export class SnapshotService {
       };
     }
 
-    // 1. The career Home reports on: the target the student chose, else their closest match
-    const targetMatch = userDoc?.targetCareerId
-      ? await CareerMatch.findOne({ userId: userObjId, careerId: userDoc.targetCareerId }).populate<{ careerId: { title: string } }>('careerId')
-      : null;
-    const topMatch =
-      targetMatch ||
-      (await CareerMatch.findOne({ userId: userObjId }).sort({ matchScore: -1, confidence: -1, _id: 1 }).populate<{ careerId: { title: string } }>('careerId'));
+    // 1. Target career match & target role resolution
+    const topMatch = await CareerMatch.findOne({ userId: userObjId }).sort({ matchScore: -1, confidence: -1, _id: 1 }).populate<{ careerId: { title: string } }>('careerId');
     const targetCareer = topMatch?.careerId && typeof topMatch.careerId === 'object'
       ? topMatch.careerId.title
       : userDoc?.targetRole || userDoc?.primaryCareerDomain || 'Target Career Role';
@@ -188,8 +183,8 @@ export class SnapshotService {
     const matchScore = isMatchEvaluated ? topMatch!.matchScore : null;
 
     // 3. Readiness & Dimensions
-    // Readiness and gaps are reported for the same career (the target, else the top match), so
-    // every page shows the same figure. (Previously an arbitrary career's readiness was returned.)
+    // Readiness and gaps are reported for the same career as the top match, so every page
+    // shows the same figure. (Previously an arbitrary career's readiness was returned.)
     const topCareerId = (topMatch?.careerId as unknown as { _id?: mongoose.Types.ObjectId } | null)?._id;
     const readiness =
       (topCareerId && (await CareerReadiness.findOne({ userId: userObjId, careerId: topCareerId }))) ||
@@ -209,11 +204,8 @@ export class SnapshotService {
       .sort({ priority: 1, createdAt: -1 })
       .limit(3);
 
-    // 6. Roadmap Progress: the roadmap for the same career when there is one, so Home never
-    // reports another career's plan as the target's
-    const roadmaps = topCareerId
-      ? await LearningRoadmap.find({ userId: userObjId, careerId: topCareerId })
-      : await LearningRoadmap.find({ userId: userObjId });
+    // 6. Roadmap Progress
+    const roadmaps = await LearningRoadmap.find({ userId: userObjId });
     let totalItems = 0;
     let completedItems = 0;
     roadmaps.forEach((r) => {

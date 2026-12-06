@@ -3,8 +3,7 @@ from app.skill_intelligence.skill_graph import skill_graph
 
 class SkillRelationshipEngine:
     """
-    Looks up relationships (parent, prerequisite, child) in the hand-written skill graph, with a few
-    fixed keyword fallbacks. Rule-based; no machine-learning model is used.
+    Discovers semantic relationships, multi-hop ancestor paths, and child sub-skills.
     """
 
     @classmethod

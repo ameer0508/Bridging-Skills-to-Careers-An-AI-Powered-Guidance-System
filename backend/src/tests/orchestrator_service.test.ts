@@ -14,7 +14,7 @@ export async function runOrchestratorServiceTests() {
   }
 
   const orchestratorAgent = agents.find(a => a.id === 'orchestrator');
-  if (!orchestratorAgent || orchestratorAgent.status !== 'READY') {
+  if (!orchestratorAgent || orchestratorAgent.status !== 'ACTIVE') {
     throw new Error('Orchestrator agent metadata missing or inactive');
   }
 

@@ -1,4 +1,4 @@
-from typing import Any, Dict
+from typing import Any, List, Dict
 from app.schemas.ai_response import UnifiedAIResponse, TokenUsage
 from app.utils.cost_tracker import CostTracker
 

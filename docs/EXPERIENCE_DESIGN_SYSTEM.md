@@ -1,10 +1,5 @@
 # SkillBridge — Experience Design System Architecture & Specification (Phase Ω.2)
 
-> **Historical.** The frontend clean-up removed most of what this document describes: the lighting
-> profiles, `experienceMotion.ts`, `ExperienceContext` and its initialization state machine,
-> `GlassLoadingOverlay`, `LightingSurface`, `SpotlightCard` and `InteractiveCard`. None of them was
-> used by a page. The current design system is in `frontend/src/design/sb/`.
-
 > **Document Version:** `2.0.0-Ω.2`  
 > **Target Audience:** Frontend Engineers, Design System Engineers, Motion Designers, UX Architects  
 > **Status:** Production Hardened & Standardized  

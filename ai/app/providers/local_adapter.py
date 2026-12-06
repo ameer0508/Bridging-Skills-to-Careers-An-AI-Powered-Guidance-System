@@ -100,11 +100,6 @@ class LocalModelAdapter(BaseAIProvider):
         return int(_env_number("LOCAL_MODEL_STRUCTURED_MAX_TOKENS", 768, 16))
 
     @staticmethod
-    def interview_questions_max_tokens() -> int:
-        # Up to ten questions with their expected concepts do not fit the default structured budget
-        return int(_env_number("LOCAL_MODEL_INTERVIEW_QUESTIONS_MAX_TOKENS", 1536, 16))
-
-    @staticmethod
     def explanation_max_tokens() -> int:
         # A short paragraph (at most about 150 words); longer output is cut off and then rejected
         return int(_env_number("LOCAL_MODEL_EXPLANATION_MAX_TOKENS", 320, 16))
@@ -231,16 +226,15 @@ class LocalModelAdapter(BaseAIProvider):
             return None
         return {"prompt_tokens": stats["prompt_tokens"], "completion_tokens": stats.get("completion_tokens") or 0}
 
-    def _execute_prompt(self, prompt: str, schema_class: Any, tag: str, max_tokens: Optional[int] = None) -> UnifiedAIResponse:
+    def _execute_prompt(self, prompt: str, schema_class: Any, tag: str) -> UnifiedAIResponse:
         start_time = time.time()
-        num_predict = max_tokens or self.structured_max_tokens()
         try:
             # Ollama constrains the output to the schema; it is still validated here, and anything
             # that does not validate is a failure, never a partial success
-            raw_text, stats = self._call_local_api(prompt, num_predict, schema_class.model_json_schema())
+            raw_text, stats = self._call_local_api(prompt, self.structured_max_tokens(), schema_class.model_json_schema())
             latency = (time.time() - start_time) * 1000
             if stats.get("done_reason") == "length":
-                raise ValueError(f"Structured output was cut off at {num_predict} tokens.")
+                raise ValueError(f"Structured output was cut off at {self.structured_max_tokens()} tokens.")
             try:
                 parsed_data = schema_class.model_validate_json(raw_text)
             except Exception as exc:
@@ -327,23 +321,11 @@ class LocalModelAdapter(BaseAIProvider):
                 latency_ms=latency,
             )
 
-    def evaluate_interview_answer(
-        self, question: str, category: str, expected_concepts: List[str], role_title: str, answer: str, schema_class: Any
-    ) -> UnifiedAIResponse:
-        """Same prompt and schema validation as GeminiProvider.evaluate_interview_answer."""
-        from app.prompts.interview_prompts import build_interview_evaluation_prompt
-        prompt = build_interview_evaluation_prompt(question, category, expected_concepts, role_title, answer)
-        return self._execute_prompt(prompt, schema_class, "interview_evaluation")
-
-    def generate_interview_questions(self, context: Dict[str, Any], schema_class: Any) -> UnifiedAIResponse:
-        """Same prompt and schema validation as GeminiProvider.generate_interview_questions."""
-        from app.prompts.interview_prompts import build_interview_questions_prompt
-        prompt = build_interview_questions_prompt(**context)
-        return self._execute_prompt(prompt, schema_class, "interview_question_generation",
-                                    max_tokens=self.interview_questions_max_tokens())
-
     def parse_resume_text(self, text: str, schema_class: Any) -> UnifiedAIResponse:
         return self._execute_prompt(PromptManager.get_resume_extraction_prompt(text), schema_class, "resume_extraction")
+
+    def normalize_skills(self, raw_skills: List[str], schema_class: Any) -> UnifiedAIResponse:
+        return self._execute_prompt(PromptManager.get_skill_normalization_prompt(raw_skills), schema_class, "skill_normalization")
 
     def match_career(self, user_skills: List[str], target_role: str, experience_years: float, schema_class: Any) -> UnifiedAIResponse:
         return self._execute_prompt(PromptManager.get_career_matching_prompt(user_skills, target_role, experience_years), schema_class, "career_matching")
@@ -353,6 +335,12 @@ class LocalModelAdapter(BaseAIProvider):
 
     def generate_recommendations(self, user_skills: List[str], career_goal: str, learning_style: str, schema_class: Any) -> UnifiedAIResponse:
         return self._execute_prompt(PromptManager.get_recommendation_prompt(user_skills, career_goal, learning_style), schema_class, "recommendation_generation")
+
+    def generate_roadmap(self, current_level: str, target_role: str, target_months: int, schema_class: Any) -> UnifiedAIResponse:
+        return self._execute_prompt(PromptManager.get_roadmap_prompt(current_level, target_role, target_months), schema_class, "roadmap_generation")
+
+    def generate_analytics(self, user_id: str, skills_trend: List[Dict[str, Any]], schema_class: Any) -> UnifiedAIResponse:
+        return self._execute_prompt(PromptManager.get_analytics_prompt(user_id, skills_trend), schema_class, "analytics_insights")
 
     def analyze_resume_intelligence(self, resume_text: str, target_role: Optional[str], schema_class: Any) -> UnifiedAIResponse:
         return self._execute_prompt(PromptManager.get_resume_intelligence_prompt(resume_text, target_role), schema_class, "resume_intelligence")

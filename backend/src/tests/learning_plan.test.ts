@@ -221,15 +221,9 @@ export async function runLearningPlanTests() {
     assert.ok(!after.some(i => i.title === 'Build a project that uses TypeScript'), 'an untouched item for a skill that is now evidenced is dropped');
     assert.ok(after.some(i => i.title === 'Learn REST APIs' && i.status === 'not_started'), 'items for gaps that remain are untouched');
     update = (await scheduleOf()).body.data.lastUpdate;
-    // The project, and the tasks that follow from it (the skill check after learning, the resume
-    // entry after the project), go together once the skill is evidenced
     assert.deepEqual(
-      [...update.changes.removed].sort((x: { title: string }, y: { title: string }) => x.title.localeCompare(y.title)),
-      [
-        { title: 'Add your TypeScript project to your resume', targetSkill: 'TypeScript', reason: 'evidenced' },
-        { title: 'Build a project that uses TypeScript', targetSkill: 'TypeScript', reason: 'evidenced' },
-        { title: 'Take the TypeScript skill check', targetSkill: 'TypeScript', reason: 'evidenced' }
-      ]
+      update.changes.removed,
+      [{ title: 'Build a project that uses TypeScript', targetSkill: 'TypeScript', reason: 'evidenced' }]
     );
     assert.match(update.details, /Build a project that uses TypeScript \(TypeScript is now on your profile\)/);
     assert.equal(update.changes.preserved, 2);

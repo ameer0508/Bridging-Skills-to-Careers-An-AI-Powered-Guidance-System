@@ -44,3 +44,10 @@ export interface RoadmapData {
   progressPercentage: number;
   phases?: RoadmapPhase[];
 }
+
+export interface SessionTelemetry {
+  lastReadinessScore: number;
+  completedTaskCount: number;
+  targetRoleTitle?: string;
+  lastSessionTimestamp: number;
+}

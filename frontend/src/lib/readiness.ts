@@ -41,3 +41,13 @@ export const primaryReadiness = (payload: unknown, careerId?: string | null): Re
   }
   return list[0] ?? null;
 };
+
+/** Score (0-100) of a named dimension of the primary record, or null when not evaluated. */
+export const dimensionScore = (payload: unknown, name: string): number | null =>
+  primaryReadiness(payload)?.dimensions.find((d) => d.name === name)?.score ?? null;
+
+export const readinessStrengths = (payload: unknown): ReadinessGapItem[] =>
+  primaryReadiness(payload)?.gaps?.strengthAreas ?? [];
+
+export const readinessGaps = (payload: unknown): ReadinessGapItem[] =>
+  primaryReadiness(payload)?.gaps?.criticalGaps ?? [];

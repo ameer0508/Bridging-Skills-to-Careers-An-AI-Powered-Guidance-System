@@ -1,6 +1,5 @@
 import mongoose from 'mongoose';
 import { CareerMatch } from '../models/CareerMatch.js';
-import { Career } from '../models/Career.js';
 import { User } from '../models/User.js';
 import { UserSkill } from '../models/UserSkill.js';
 import LearningProject from '../models/LearningProject.js';
@@ -25,9 +24,7 @@ class NextBestActionService {
     };
 
     let careerId = requestedCareerId;
-    const user = await User.findById(uid).select('targetRole targetCareerId learningPreferences').lean();
-    // The target career the student chose comes first, matched or not
-    if (!careerId && user?.targetCareerId && (await Career.exists({ _id: user.targetCareerId }))) careerId = String(user.targetCareerId);
+    const user = await User.findById(uid).select('targetRole learningPreferences').lean();
     if (!careerId) {
       const matches = await CareerMatch.find({ userId: uid })
         .sort({ matchScore: -1, confidence: -1, _id: 1 })

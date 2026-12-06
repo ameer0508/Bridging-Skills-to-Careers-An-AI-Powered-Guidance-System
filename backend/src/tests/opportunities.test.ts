@@ -1,7 +1,6 @@
 import './setupEnv.js';
 import JSearchProvider from '../services/opportunities/JSearchProvider.js';
 import OpportunityService from '../services/OpportunityService.js';
-import { searchSampleOpportunities } from '../services/opportunities/sampleOpportunities.js';
 
 export async function runOpportunityTests() {
   console.log('🧪 Running Opportunity Infrastructure Verification Tests...');
@@ -21,7 +20,7 @@ export async function runOpportunityTests() {
     opportunities = await provider.search({ keywords: 'Python' });
   } catch (err: any) {
     console.log('  ✓ Verified external provider error caught honestly:', err.message);
-    opportunities = searchSampleOpportunities({ keywords: 'Python' });
+    opportunities = (provider as any).getSandboxOpportunities('Python');
   }
   console.log(`  ✓ Schema verification executed on ${opportunities.length} normalized opportunities`);
   if (opportunities.length === 0) {

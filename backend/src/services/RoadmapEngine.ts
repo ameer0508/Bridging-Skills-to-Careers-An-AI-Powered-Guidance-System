@@ -9,16 +9,6 @@ import {
 import { RoadmapHistory, type IRoadmapChanges } from '../models/RoadmapHistory.js';
 import { UserSkill } from '../models/UserSkill.js';
 import DependencyResolver from './DependencyResolver.js';
-import {
-  finishedOnOtherRoadmaps,
-  hoursFor,
-  passedSkillChecks,
-  phaseObjectiveFor,
-  phaseTitleFor,
-  supportingTasksFor,
-  taskKey,
-  taskTypeFor
-} from './RoadmapTasks.js';
 import logger from '../config/logger.js';
 import { withUserLock } from '../utils/userLock.js';
 
@@ -87,65 +77,29 @@ export class RoadmapEngine {
       // 3. Resolve Dependencies and create tiers
       const tiers = recommendations.length > 0 ? DependencyResolver.resolveTiers(recommendations) : [];
 
-      // 4. Map tiers to phases. Each recommended task is tagged with its kind and hours, and is
-      // followed by the task that turns it into evidence (a skill check after learning a skill
-      // that has one, the resume after a project). Phases are named after what is in them.
-      const uid = new mongoose.Types.ObjectId(userId);
-      const cid = new mongoose.Types.ObjectId(careerId);
-      const finishedElsewhere = await finishedOnOtherRoadmaps(uid, cid);
-      const passedChecks = await passedSkillChecks(uid);
-      const carriedOver: NonNullable<IRoadmapChanges['carriedOver']> = [];
-
-      /** Status for a task: what the student did here first, then work finished elsewhere. */
-      const withProgress = (item: IRoadmapItem): IRoadmapItem => {
-        const previous = previousItemsByTitle.get(item.title);
-        const result: IRoadmapItem = {
-          ...item,
-          // The same item keeps its id, so a link or an open page still points at it
-          ...(previous?._id ? { _id: previous._id } : {}),
-          status: previous?.status ?? 'not_started',
-          startedAt: previous?.startedAt,
-          completedAt: previous?.completedAt,
-          carriedOver: previous?.carriedOver ?? null
-        };
-        // A skill check already passed is done, whichever roadmap it was taken from
-        if (result.taskType === 'skill_check' && result.status !== 'completed' && result.status !== 'skipped') {
-          const checkSkill = (item.title.match(/^Take the (.+) skill check$/) || [])[1];
-          const passedAt = checkSkill ? passedChecks.get(checkSkill.toLowerCase()) : undefined;
-          if (passedAt !== undefined) return { ...result, status: 'completed', completedAt: passedAt ?? new Date() };
-        }
-        // Finished on another career's roadmap: done here too, saying where it was done.
-        // Skipping is the student's choice for this career and is left alone.
-        if (result.status === 'not_started' || result.status === 'in_progress') {
-          const elsewhere = finishedElsewhere.get(taskKey(item.title));
-          if (elsewhere) {
-            carriedOver.push({ title: item.title, fromCareerTitle: elsewhere.fromCareerTitle });
-            return {
-              ...result,
-              status: 'completed',
-              completedAt: elsewhere.completedAt ?? undefined,
-              carriedOver: { ...elsewhere }
-            };
-          }
-        }
-        return result;
-      };
-
+      // 4. Map tiers to Roadmap Phases
       const phases: IRoadmapPhase[] = [];
       let phaseOrder = 1;
+
+      const phaseTitles = [
+        'Phase 1: Critical Foundations',
+        'Phase 2: Core Competencies',
+        'Phase 3: Intermediate Application',
+        'Phase 4: Advanced Mastery',
+        'Phase 5: Final Polish & Portfolio'
+      ];
 
       for (let i = 0; i < tiers.length; i++) {
         const tier = tiers[i];
         if (!tier || tier.length === 0) continue;
 
-        const phaseItems: IRoadmapItem[] = [];
-        for (const rec of tier as Array<Record<string, unknown>>) {
-          const category = rec.category as string;
-          const base: IRoadmapItem = {
+        const phaseItems: IRoadmapItem[] = tier.map((rec: Record<string, unknown>) => {
+          const previous = previousItemsByTitle.get(rec.title as string);
+          return {
             recommendationId: rec._id as mongoose.Types.ObjectId,
             title: rec.title as string,
             description: rec.description as string,
-            category,
+            category: rec.category as string,
             priority: rec.priority as string,
             estimatedDuration: rec.estimatedTime as string,
             difficulty: rec.difficulty as string,
@@ -153,26 +107,24 @@ export class RoadmapEngine {
             careerRelevance: rec.reason as string,
             expectedOutcome: `Demonstrated capability in ${(rec.targetSkill as string) || 'this area'}`,
             completionCriteria: 'Complete associated resources or verify via new evidence',
-            status: 'not_started',
+            // The same item keeps its id, so a link or an open page still points at it
+            ...(previous?._id ? { _id: previous._id } : {}),
+            status: previous?.status ?? 'not_started',
+            startedAt: previous?.startedAt,
+            completedAt: previous?.completedAt,
             targetSkill: rec.targetSkill as string,
-            actionLink: (rec.actionLink as string) || '',
-            taskType: taskTypeFor(category)
+            actionLink: (rec.actionLink as string) || ''
           };
-          const task = { ...base, ...hoursFor(base) };
-          phaseItems.push(withProgress(task));
-          for (const supporting of supportingTasksFor(task)) {
-            if (!phaseItems.some(existing => existing.title === supporting.title)) phaseItems.push(withProgress(supporting));
-          }
-        }
+        });
 
         phases.push({
-          title: phaseTitleFor(phaseItems),
+          title: phaseTitles[i] || `Phase ${i + 1}: Extended Learning`,
           status: RoadmapEngine.derivePhaseStatus(phaseItems),
           order: phaseOrder++,
-          objective: phaseObjectiveFor(phaseItems),
-          skillsGained: Array.from(new Set(phaseItems.map(item => item.targetSkill).filter((s): s is string => !!s))),
-          expectedReadinessImprovement: '',
-          estimatedCompletionTime: `About ${Math.round(phaseItems.reduce((sum, item) => sum + (item.estimatedHours ?? 0), 0))} hours`,
+          objective: `Resolve tier ${i + 1} dependencies and build necessary competencies.`,
+          skillsGained: Array.from(new Set(tier.map((r: Record<string, unknown>) => r.targetSkill as string).filter(Boolean))),
+          expectedReadinessImprovement: `High impact on ${tier.length > 2 ? 'multiple' : 'specific'} readiness dimensions.`,
+          estimatedCompletionTime: tier.reduce((acc, val: Record<string, unknown>) => acc + ' + ' + (val.estimatedTime as string), '').substring(3), // Naive join for now
           items: phaseItems
         });
       }
@@ -205,7 +157,7 @@ export class RoadmapEngine {
         phase.status = RoadmapEngine.derivePhaseStatus(phase.items);
       }
       const added = [...currentTitles].filter(title => !previousItemsByTitle.has(title));
-      const changes: IRoadmapChanges = { added, removed, preserved, carriedOver };
+      const changes: IRoadmapChanges = { added, removed, preserved };
       const describe = (): string => {
         const parts: string[] = [];
         if (added.length > 0) parts.push(`Added: ${added.join('; ')}.`);
@@ -214,9 +166,6 @@ export class RoadmapEngine {
         }
         if (parts.length === 0) parts.push('No items were added or removed.');
         if (preserved > 0) parts.push(`${preserved} item${preserved === 1 ? '' : 's'} you had started or finished ${preserved === 1 ? 'was' : 'were'} kept.`);
-        if (carriedOver.length > 0) {
-          parts.push(`Marked done because you finished ${carriedOver.length === 1 ? 'it' : 'them'} for another career: ${carriedOver.map(c => `${c.title} (${c.fromCareerTitle})`).join('; ')}.`);
-        }
         return parts.join(' ');
       };
 
@@ -254,11 +203,7 @@ export class RoadmapEngine {
           careerId: new mongoose.Types.ObjectId(careerId),
           roadmapId: finalRoadmapId,
           action: 'created',
-          details:
-            carriedOver.length > 0
-              ? `Roadmap created. ${carriedOver.length} task${carriedOver.length === 1 ? '' : 's'} you finished for another career ${carriedOver.length === 1 ? 'is' : 'are'} already marked done: ${carriedOver.map(c => `${c.title} (${c.fromCareerTitle})`).join('; ')}.`
-              : 'Roadmap created.',
-          changes: { added: [...currentTitles], removed: [], preserved: 0, carriedOver }
+          details: 'Initial roadmap created.'
         });
       }
 

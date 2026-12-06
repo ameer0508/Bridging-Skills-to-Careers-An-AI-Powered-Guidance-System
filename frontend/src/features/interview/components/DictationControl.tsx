@@ -115,7 +115,7 @@ export const DictationControl: React.FC<{ onTranscript: (text: string) => void; 
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              className={`${button} border-violet-200 text-sb-accent`}
+              className={`${button} border-emerald-400/40 text-emerald-700`}
               disabled={onDevice !== 'available' || setConsent.isPending}
               onClick={() => setConsent.mutate('on_device_only')}
             >

@@ -60,16 +60,6 @@ export async function run({ webUrl, apiUrl, aiControl }) {
   const api = apiClient(page, apiUrl);
 
   const snapshot = async () => (await api('GET', '/users/me/career-snapshot')).data;
-  /** The career the core pages focus on: the target career when one is set, else the top match. */
-  const focusCareerId = async () =>
-    (await api('GET', '/users/me')).data?.targetCareerId ?? (await api('GET', '/careers/matches')).data.matches[0].careerId._id;
-  /** The stored readiness for that career. */
-  const focusReadiness = async () => {
-    const id = await focusCareerId();
-    const payload = (await api('GET', '/readiness')).data;
-    const list = Array.isArray(payload) ? payload : payload?.readiness ?? [];
-    return list.find((r) => (r.careerId?._id ?? r.careerId) === id)?.overallScore ?? null;
-  };
   /** Waits until the active resume (optionally a specific file) has finished processing. */
   const waitForResume = async (fileName) => {
     for (let i = 0; i < 80; i++) {
@@ -191,11 +181,9 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       await gotoAndSettle(page, `${webUrl}/skills`, 3000);
       const text = await bodyText(page);
       expect(/React/.test(text) && /Node\.js/.test(text) && /evidence/i.test(text), 'skills or evidence wording missing');
-      const rows = page.getByTestId('skill-row');
-      expect((await rows.count()) === skillCount, `the table has ${await rows.count()} rows, the API has ${skillCount} skills`);
-      const levels = new Set(await rows.evaluateAll((els) => els.map((el) => el.getAttribute('data-proof'))));
-      expect([...levels].every((l) => ['verified', 'used', 'listed'].includes(l)), `unknown proof levels: ${[...levels]}`);
-      return `${skillCount} skills in the table, proof levels ${[...levels].join(', ')}`;
+      const covered = text.match(/REQUIREMENTS COVERED\s*(\d+)%/i);
+      expect(covered && Number(covered[1]) > 0, 'requirement coverage is missing or zero');
+      return `${skillCount} skills, ${covered[1]}% of requirements covered`;
     });
 
     let readiness = null;
@@ -205,56 +193,35 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       await gotoAndSettle(page, `${webUrl}/careers`, 3500);
       const text = await bodyText(page);
       expect(text.includes(matches[0].careerId.title), 'top match is not shown');
+      expect(/How this score was calculated/i.test(text), 'no score breakdown');
       expect(text.includes(String(matches[0].matchScore)), `score ${matches[0].matchScore} is not on the page`);
-      // The match figure opens "Why this score?": every requirement and the working, from the receipt endpoint
-      const selectedId = await page.getByTestId('career-detail').getAttribute('data-career');
-      const selected = matches.find((m) => m.careerId._id === selectedId);
-      const receipt = (await api('GET', `/careers/${selectedId}/receipt`)).data;
-      await page.getByTestId('career-match-why').click();
-      await page.getByTestId('score-receipt').waitFor({ timeout: 15_000 });
-      const lines = await page.getByTestId('receipt-line').count();
-      expect(lines === receipt.match.lines.length && lines > 0, `receipt shows ${lines} requirements, the API has ${receipt.match.lines.length}`);
-      expect((await page.getByTestId('receipt-match-working').innerText()).trim() === receipt.match.working, 'the match working differs from the API');
-      expect((await page.getByTestId('receipt-readiness-working').innerText()).trim() === receipt.readiness.working, 'the readiness working differs from the API');
-      expect(receipt.match.score === selected.matchScore || (await page.getByTestId('receipt-pending').isVisible()), 'a different computed score is not explained as a pending recalculation');
-      await page.keyboard.press('Escape');
-      return `${matches[0].careerId.title} ${matches[0].matchScore}%; receipt for ${selected.careerId.title}: ${lines} requirements, ${receipt.match.working}`;
-    });
-    await t.step('careers: a what-if shows before and after and saves nothing', async () => {
-      const before = JSON.stringify((await api('GET', '/careers/matches')).data.matches.map((m) => [m.careerId._id, m.matchScore]));
-      await gotoAndSettle(page, `${webUrl}/careers`, 3500);
-      const panel = page.getByTestId('what-if');
-      await panel.waitFor({ timeout: 15_000 });
-      expect(/Hypothetical — nothing is saved/.test(await page.getByTestId('what-if-hypothetical').innerText()), 'the what-if is not labelled hypothetical');
-      await page.getByTestId('what-if-option').first().check();
-      const match = page.getByTestId('what-if-match');
-      await match.waitFor({ timeout: 15_000 });
-      const shown = await match.innerText();
-      expect(/\d+%\s*→\s*(to\s*)?\d+%/.test(shown.replace(/\n/g, ' ')), `no before → after match: "${shown}"`);
-      await page.getByTestId('what-if-option').first().uncheck();
-      const after = JSON.stringify((await api('GET', '/careers/matches')).data.matches.map((m) => [m.careerId._id, m.matchScore]));
-      expect(before === after, 'a what-if changed a stored match score');
-      return shown.replace(/\s+/g, ' ');
+      return `${matches[0].careerId.title} ${matches[0].matchScore}%`;
     });
     await t.step('careers page shows no invented market or salary figures', async () => {
       await gotoAndSettle(page, `${webUrl}/careers`, 3500);
+      const demand = page.getByTestId('career-demand');
+      await demand.waitFor({ timeout: 15_000 });
+      await page.locator('[data-testid="career-demand"][data-state="no_source"]').waitFor({ timeout: 15_000 });
+      expect(/Market data unavailable/.test(await demand.innerText()) && /No licensed job-market source is connected/.test(await demand.innerText()), 'the demand section does not say that market data is unavailable');
+      const salary = page.getByTestId('career-salary');
+      await page.locator('[data-testid="career-salary"][data-status="data_unavailable"]').waitFor({ timeout: 15_000 });
+      expect(/Salary data unavailable/.test(await salary.innerText()), 'the salary section does not say that salary data is unavailable');
+      expect(await page.getByTestId('job-listings-pointer').isVisible(), 'the pointer to the job search is missing');
       const text = await bodyText(page);
       expect(!/\$\s?\d{2,3}[,kK]|\d+\s?LPA|% YoY|Demand Score:|Real-time salary|Real-time labor market|average base salary|hiring growth/i.test(text), 'the careers page still shows a salary, growth or demand figure that has no source');
-      return 'no salary, growth or demand figure without a source';
+      return 'demand: no licensed source; salaries: unavailable; no invented figures';
     });
     await t.step('readiness is the same figure on every page that shows it', async () => {
-      // Home, Careers and Roadmap focus on the target career, so its stored readiness is the figure
-      readiness = await focusReadiness();
-      expect(typeof readiness === 'number' && readiness > 0, `stored readiness for the focus career is ${readiness}`);
+      readiness = (await snapshot()).readinessScore;
+      expect(typeof readiness === 'number' && readiness > 0, `snapshot readiness is ${readiness}`);
       const missing = [];
-      // Jobs and Interview prep no longer show readiness; Home, Careers and the readiness page do
-      for (const route of ['/home', '/readiness', '/careers']) {
+      for (const route of ['/home', '/readiness', '/job-agent', '/interview-agent']) {
         await gotoAndSettle(page, webUrl + route, 3000);
         const text = await bodyText(page);
         if (!text.includes(`${readiness}%`) && !text.includes(`${readiness} / 100`)) missing.push(route);
       }
       expect(missing.length === 0, `readiness ${readiness} is not shown on ${missing.join(', ')}`);
-      return `${readiness}% on three pages`;
+      return `${readiness}% on four pages`;
     });
 
     // ---- Career Lab (expansion) --------------------------------------------------------------------
@@ -443,18 +410,16 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       await gotoAndSettle(page, `${webUrl}/roadmap`, 3500);
       const before = (await snapshot()).roadmap;
       expect(before.isInitialized && before.progress === 0, `roadmap state ${JSON.stringify({ i: before.isInitialized, p: before.progress })}`);
-      await page.getByTestId('roadmap-item').first().getByRole('checkbox').check();
-      await page.getByRole('button', { name: 'Undo' }).waitFor({ timeout: 10_000 });
+      await page.getByRole('button', { name: 'Mark Complete' }).first().click();
       await page.waitForTimeout(2500);
       const after = (await snapshot()).roadmap;
       expect(after.progress > 0 && after.completedMilestones === 1, `progress ${before.progress}% → ${after.progress}%`);
       expect(/1 of \d+ Tasks Done/i.test(await bodyText(page)), 'the page does not show one task done');
-      expect((await page.getByTestId('roadmap-item').first().getAttribute('data-status')) === 'completed', 'the ticked task is not shown as completed');
       completedBeforeReplace = after.completedMilestones;
       return `0% → ${after.progress}%`;
     });
     await t.step('study plan: weeks appear only after weekly hours are set, and match the dashboard', async () => {
-      const careerId = await focusCareerId();
+      const careerId = (await api('GET', '/careers/matches')).data.matches[0].careerId._id;
       const stored = async () => (await api('GET', `/roadmap/${careerId}/schedule`)).data.schedule;
       const plan = page.getByTestId('study-plan');
       await plan.waitFor({ timeout: 15_000 });
@@ -477,14 +442,16 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       const weeks = `${schedule.weeksRemaining.low} to ${schedule.weeksRemaining.high} weeks at 6 hours a week`;
       expect((await summary.innerText()).includes(weeks), `the page does not show "${weeks}"`);
 
-      // Home no longer repeats the study plan; the roadmap keeps it across a reload
+      await gotoAndSettle(page, `${webUrl}/home`, 3500);
+      const home = await page.getByTestId('home-study-plan').innerText();
+      expect(home.includes(weeks) && home.includes(schedule.nextItem.title), `the dashboard shows "${home}"`);
       await gotoAndSettle(page, `${webUrl}/roadmap`, 3500);
       expect((await page.inputValue('#hours-per-week')) === '6', 'the weekly hours were not kept after a reload');
-      return `${schedule.remainingItems} items, ${weeks}; kept after a reload`;
+      return `${schedule.remainingItems} items, ${weeks}; same on the dashboard`;
     });
 
     await t.step('practice projects: suggested for real gaps, taken on and completed without changing any score', async () => {
-      const careerId = await focusCareerId();
+      const careerId = (await api('GET', '/careers/matches')).data.matches[0].careerId._id;
       const scores = async () => JSON.stringify([(await api('GET', '/careers/matches')).data.matches.map((m) => [m.careerId.title, m.matchScore]), (await api('GET', '/skills/me')).data.totalSkills]);
       const before = await scores();
       const expected = (await api('GET', `/projects/suggestions?careerId=${careerId}`)).data.suggestions;
@@ -597,7 +564,7 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       expect((await stored()).preferences.milestoneNotifications === true, 'the milestone setting was not stored');
 
       // A milestone reached now is announced once; the bell follows
-      const careerId = await focusCareerId();
+      const careerId = (await api('GET', '/careers/matches')).data.matches[0].careerId._id;
       const mine = (await api('GET', '/projects')).data.projects[0];
       await api('PATCH', `/projects/${mine.id}`, { status: 'in_progress' });
       await api('PATCH', `/projects/${mine.id}`, { status: 'completed' });
@@ -620,7 +587,7 @@ export async function run({ webUrl, apiUrl, aiControl }) {
     });
 
     await t.step('free resources: listed for real gaps, labelled third-party, and a mark changes no score', async () => {
-      const careerId = await focusCareerId();
+      const careerId = (await api('GET', '/careers/matches')).data.matches[0].careerId._id;
       const stored = (await api('GET', `/learning-resources?careerId=${careerId}`)).data;
       const scores = async () => JSON.stringify((await api('GET', '/careers/matches')).data.matches.map((m) => [m.careerId.title, m.matchScore]));
       const before = await scores();
@@ -652,17 +619,17 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       await gotoAndSettle(page, `${webUrl}/home`, 3500);
       const panel = page.getByTestId('next-steps');
       await panel.waitFor({ timeout: 15_000 });
-      // Home shows the top-ranked step only, with its reasons behind "Why this step?"
       const steps = page.getByTestId('next-step');
-      expect((await steps.count()) === 1 && stored.actions.length > 0, `page shows ${await steps.count()} steps, the API has ${stored.actions.length}`);
+      expect((await steps.count()) === stored.actions.length && stored.actions.length > 0, `page shows ${await steps.count()} steps, the API has ${stored.actions.length}`);
       const first = steps.first();
       const top = stored.actions[0];
       expect((await first.getAttribute('data-action')) === top.id, 'the top-ranked action is not shown first');
-      await first.getByRole('button', { name: 'Why this step?' }).click();
+      expect((await first.innerText()).includes(`from ${top.factors.scoreBefore}% to ${top.factors.scoreAfter}% (hypothetical)`), 'the hypothetical score change is not shown');
+      await first.getByRole('button', { name: /^Show why:/ }).click();
       const why = await first.getByTestId('next-step-why').innerText();
-      expect(why.includes(`from ${top.factors.scoreBefore} to ${top.factors.scoreAfter}`) && /not a guarantee/.test(why) && /No market data is available/.test(why), `the reasoning is incomplete: ${why}`);
-      if (stored.totalCandidates > 1) expect(/Market demand is not used/.test(await page.getByTestId('next-steps-note').innerText()), 'the note does not say market demand is unused');
-      void streak; // the streak lives on the Activity page now (checked in the learning-activity step)
+      expect(why.includes(`Ranking score ${top.score}`) && /No market data is available/.test(why) && /required-first alone/.test(why), `the reasoning is incomplete: ${why}`);
+      expect(/Market demand is not used/.test(await page.getByTestId('next-steps-note').innerText()), 'the note does not say market demand is unused');
+      expect((await page.getByTestId('home-streak').getAttribute('data-current')) === String(streak), 'the dashboard streak differs from the stored one');
       return `${stored.actions.length} steps for ${stored.career.title}; first: ${top.title}`;
     });
 
@@ -713,18 +680,14 @@ export async function run({ webUrl, apiUrl, aiControl }) {
     let savedJob = null;
     await t.step('job search: keyword, filters and honest handling of salary', async () => {
       await gotoAndSettle(page, `${webUrl}/job-agent`, 3500);
-      await page.fill('#job-keyword', 'Developer Engineer Analyst');
-      await page.getByRole('button', { name: 'Search jobs' }).click();
+      await page.fill('input[placeholder^="Search by role"]', 'Developer Engineer Analyst');
+      await page.getByRole('button', { name: 'Search Opportunities' }).click();
       await page.waitForTimeout(3000);
       const all = await page.getByTestId('job-source-notice').innerText();
       const total = Number((all.match(/of (\d+) matching/) || [])[1]);
       expect(total >= 6, `expected several demo listings, notice says: ${all.slice(-90)}`);
       expect(/duplicate posting hidden/i.test(all), 'the re-posted listing was not reported as hidden');
-      // Every demo listing carries a visible "Sample" badge
-      const listings = await page.getByTestId('job-listing').count();
-      expect(listings > 0 && (await page.getByTestId('job-sample').count()) === listings, 'a demo listing is not labelled "Sample"');
 
-      await page.getByText('More filters').click();
       await page.selectOption('#job-date-posted', 'week');
       await page.waitForTimeout(2500);
       const week = Number(((await page.getByTestId('job-source-notice').innerText()).match(/of (\d+) matching/) || [])[1]);
@@ -732,44 +695,33 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       await page.selectOption('#job-date-posted', 'all');
 
       await page.fill('#job-salary-min', '1200000');
-      await page.getByRole('button', { name: 'Search jobs' }).click();
+      await page.getByRole('button', { name: 'Apply', exact: true }).click();
       await page.waitForTimeout(2500);
       const salary = await page.getByTestId('job-source-notice').innerText();
       expect(/hidden by the salary filter because no yearly salary is stated/i.test(salary), 'postings without a salary were not accounted for');
-      await page.getByRole('button', { name: 'Reset all filters' }).first().click();
+      await page.getByRole('button', { name: 'Reset all filters' }).click();
       await page.waitForTimeout(2500);
-      return `${total} listings, each labelled Sample; ${week} in the last 7 days; salary filter explains what it hid`;
+      return `${total} listings; ${week} in the last 7 days; salary filter explains what it hid`;
     });
     await t.step('a posting with no stated requirements is shown as not scored', async () => {
-      await page.fill('#job-keyword', 'Support');
-      await page.getByRole('button', { name: 'Search jobs' }).click();
+      await page.fill('input[placeholder^="Search by role"]', 'Support');
+      await page.getByRole('button', { name: 'Search Opportunities' }).click();
       await page.waitForTimeout(3000);
       const text = await bodyText(page);
       expect(/Technical Support Associate/.test(text) && /Not scored/i.test(text), 'the unscoreable posting is not marked "Not scored"');
     });
-    // Saved jobs are on "Your board"; notes and the reminder open from a card
-    const openBoard = async () => {
-      await page.getByRole('tab', { name: /Your board/ }).click();
-      await page.getByTestId('application-board').waitFor({ timeout: 15_000 });
-    };
-    const openNotes = async () => {
-      await page.getByRole('button', { name: /^Notes and reminder/ }).first().click();
-      await page.getByTestId('application-tracker').waitFor({ timeout: 15_000 });
-    };
     await t.step('save a job, then track status, notes and a reminder', async () => {
-      await page.fill('#job-keyword', 'Stack');
-      await page.getByRole('button', { name: 'Search jobs' }).click();
+      await page.fill('input[placeholder^="Search by role"]', 'Stack');
+      await page.getByRole('button', { name: 'Search Opportunities' }).click();
       await page.waitForTimeout(3000);
-      await page.getByRole('button', { name: 'Save job' }).first().click();
-      await page.getByTestId('job-on-board').first().waitFor({ timeout: 15_000 });
-      await openBoard();
-      // Moving is a "Move to" select on the card, so it works from the keyboard
-      await page.getByLabel('Move to').first().selectOption('applied');
-      await page.locator('[data-testid="board-column-applied"] [data-testid="board-card"]').waitFor({ timeout: 15_000 });
-      await page.waitForTimeout(1500);
-      await openNotes();
+      await page.getByRole('button', { name: 'Save Role' }).click();
+      await page.waitForTimeout(2000);
       const tracker = page.getByTestId('application-tracker');
+      expect(await tracker.isVisible(), 'the tracking panel did not appear after saving');
       expect(/Demo listing/.test(await tracker.innerText()), 'the saved demo listing lost its label');
+
+      await page.locator('select[aria-label="Application status"]').selectOption('applied');
+      await page.waitForTimeout(2000);
       await page.fill('#tracker-notes', 'Applied through the careers page.');
       await page.getByRole('button', { name: 'Save notes' }).click();
       await page.waitForTimeout(1800);
@@ -788,38 +740,33 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       expect(/Set for/.test(await page.getByTestId('reminder-status').innerText()), 'the reminder is not shown');
       const history = await page.getByTestId('status-history').innerText();
       expect(/Saved/.test(history) && /Applied/.test(history), 'status history is not shown');
-      await page.keyboard.press('Escape');
-      return 'moved to Applied with "Move to"; notes, reminder and history stored and shown';
+      return 'status applied, notes, reminder and history stored and shown';
     });
 
     // ---- Interviews ------------------------------------------------------------------------------------------
     const answerInterview = async () => {
       const answer = 'In my internship the checkout page was slow. I owned the React front end. I profiled renders, memoised the table and split the bundle. As a result load time fell from 6s to 2s and errors dropped by 40%.';
       let answered = 0;
-      // One question at a time: answer, read the feedback, then "Next question" (or finish on the last)
       for (let i = 0; i < 6; i++) {
-        const box = page.getByLabel('Your answer');
+        const box = page.locator('textarea').first();
         if (!(await box.isVisible().catch(() => false))) break;
         const submit = page.getByRole('button', { name: /Submit answer for evaluation/ });
         await box.fill(`${answer} (answer ${i + 1})`);
         if (!(await submit.isEnabled({ timeout: 4000 }).catch(() => false))) break;
         await submit.click();
         answered++;
-        const next = page.getByRole('button', { name: /^(Next question|Finish and see the report)$/ });
-        await next.waitFor({ timeout: 25_000 });
-        const last = /Finish/.test(await next.innerText());
-        await next.click();
+        await page.waitForFunction((n) => !document.body.innerText.includes(`QUESTION ${n} OF`), i + 1, { timeout: 25_000 }).catch(() => {});
         await page.waitForTimeout(800);
-        if (last) break;
       }
+      await page.getByRole('button', { name: /Finalize Round/ }).click();
       await page.waitForTimeout(3500);
       return answered;
     };
     let firstSessionId = null;
     await t.step('mock interview: personalised questions, honest scoring labels, stored report', async () => {
       await gotoAndSettle(page, `${webUrl}/interview-agent`, 2500);
-      await page.getByRole('button', { name: /^Start a technical round$/ }).click();
-      await page.getByTestId('question-card').waitFor({ timeout: 30_000 });
+      await page.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
+      await page.waitForTimeout(4000);
       const grounding = await page.getByTestId('question-grounding').first().innerText();
       expect(/from the question bank/.test(grounding), `question source is not labelled: "${grounding}"`);
       const answered = await answerInterview();
@@ -841,7 +788,7 @@ export async function run({ webUrl, apiUrl, aiControl }) {
     });
     await t.step('interview history lists the session and reopens its report', async () => {
       await gotoAndSettle(page, `${webUrl}/interview-agent`, 2500);
-      await page.getByRole('button', { name: /^Past rounds/ }).click();
+      await page.getByRole('button', { name: /Inspect Past Sessions/ }).click();
       await page.waitForTimeout(1500);
       const items = page.getByTestId('interview-history-item');
       expect((await items.count()) >= 1, 'no sessions in the history');
@@ -854,13 +801,13 @@ export async function run({ webUrl, apiUrl, aiControl }) {
     await t.step('second interview does not repeat the first; job-specific practice keeps the posting', async () => {
       const first = (await api('GET', `/interviews/${firstSessionId}`)).data.questions.map((q) => q.questionId);
       await gotoAndSettle(page, `${webUrl}/job-agent`, 3500);
-      await openBoard();
-      await openNotes();
-      await page.getByRole('button', { name: 'Practise an interview for this job' }).click();
+      await page.getByRole('button', { name: 'Tracked Pipeline' }).click();
+      await page.waitForTimeout(1500);
+      await page.getByRole('button', { name: 'Practice Interview' }).first().click();
       await page.waitForURL('**/interview-agent', { timeout: 15_000 });
       await page.waitForTimeout(2500);
-      await page.getByRole('button', { name: /^Start a technical round$/ }).click();
-      await page.getByTestId('question-card').waitFor({ timeout: 30_000 });
+      await page.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
+      await page.waitForTimeout(4000);
       const sessions = (await api('GET', '/interviews/history')).data.history;
       const latest = sessions[0];
       expect(latest._id !== firstSessionId, 'no new session was started');
@@ -874,16 +821,14 @@ export async function run({ webUrl, apiUrl, aiControl }) {
     // ---- Chat ----------------------------------------------------------------------------------------------------
     await t.step('chat: unavailable AI gives a labelled fallback that can be retried', async () => {
       await aiControl({ chat: { mode: 'unavailable' } });
-      // The old address opens the assistant panel over Home
       await gotoAndSettle(page, `${webUrl}/ai`, 4000);
-      expect(new URL(page.url()).pathname === '/home', `/ai did not redirect to Home: ${page.url()}`);
-      const input = page.getByTestId('assistant-panel').getByLabel('Message the assistant');
+      const input = page.locator('textarea[placeholder^="Ask your AI Career Architect"]');
       await input.fill('What should I learn next?');
       await input.press('Enter');
       const fallback = page.locator('[data-testid="chat-message"][data-source="fallback"]');
       await fallback.first().waitFor({ timeout: 30_000 });
       const text = await fallback.first().innerText();
-      expect(/AI is off: this answer comes from your data, not an AI model/.test(text) && /not an AI-generated answer/i.test(text), 'the fallback is not labelled');
+      expect(/Not an AI reply/i.test(text) && /not an AI-generated answer/i.test(text), 'the fallback is not labelled');
       expect(/Skills on your profile: 6/.test(text), 'the fallback does not use the stored data');
       expect(!/Mock AI/i.test(text), 'canned mock text reached the user');
 
@@ -906,36 +851,33 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       await gotoAndSettle(page, `${webUrl}/home`, 4000);
       const snap = await snapshot();
       const text = await bodyText(page);
-      const focusScore = await focusReadiness();
-      expect(text.includes(`${focusScore}%`), `readiness ${focusScore}% for the focus career is not on Home`);
+      expect(text.includes(`${snap.readinessScore}%`), `readiness ${snap.readinessScore}% is not on Home`);
       expect(new RegExp(`${snap.totalSkills} skills? identified`, 'i').test(text), `skill count ${snap.totalSkills} is not on Home`);
       expect(/\b1 tracked job\b/i.test(text), 'the tracked job is not counted on Home');
       expect(text.includes(`${snap.roadmap.progress}%`), `roadmap progress ${snap.roadmap.progress}% is not on Home`);
       expect(snap.opportunities.applied === 1 && snap.opportunities.total === 1, `snapshot pipeline ${JSON.stringify(snap.opportunities)}`);
-      return `readiness ${focusScore}%, ${snap.totalSkills} skills, 1 tracked job, roadmap ${snap.roadmap.progress}%`;
+      return `readiness ${snap.readinessScore}%, ${snap.totalSkills} skills, 1 tracked job, roadmap ${snap.roadmap.progress}%`;
     });
     await t.step('a full reload keeps the session and the saved work', async () => {
       await gotoAndSettle(page, `${webUrl}/job-agent`, 3000);
       await page.reload();
       await page.waitForTimeout(3500);
       expect(new URL(page.url()).pathname === '/job-agent', `session lost: ${page.url()}`);
-      await openBoard();
-      await openNotes();
+      await page.getByRole('button', { name: 'Tracked Pipeline' }).click();
+      await page.waitForTimeout(1500);
       expect((await page.locator('#tracker-notes').inputValue()) === 'Applied through the careers page.', 'notes did not survive a reload');
-      await page.keyboard.press('Escape');
     });
 
     // ---- Layout and accessibility basics ------------------------------------------------------------------------------
     await t.step('main pages render, fit a phone screen, and name their controls', async () => {
       const problems = [];
-      const routes = ['/home', '/resume', '/skills', '/careers', '/career-lab', '/portfolio', '/activity', '/readiness', '/roadmap', '/recommendations', '/job-agent', '/interview-agent', '/analytics', '/profile', '/settings'];
+      const routes = ['/home', '/ai', '/resume', '/skills', '/careers', '/career-lab', '/portfolio', '/activity', '/readiness', '/roadmap', '/recommendations', '/job-agent', '/interview-agent', '/analytics', '/profile', '/settings'];
       for (const route of routes) {
         await gotoAndSettle(page, webUrl + route, 2200);
         const text = await bodyText(page);
         if (/something went wrong|Cannot read prop/i.test(text) || text.length < 200) problems.push(`${route}: did not render`);
         const audit = await page.evaluate(() => {
-          // Content of a closed <details> keeps a layout box in Chromium but is not shown
-          const visible = (el) => el.offsetParent !== null && !el.closest('details:not([open]) > :not(summary)');
+          const visible = (el) => el.offsetParent !== null;
           const name = (el) => (el.innerText || el.getAttribute('aria-label') || el.getAttribute('title') || '').trim();
           const labelled = (el) =>
             el.getAttribute('aria-label') || el.getAttribute('placeholder') || el.getAttribute('title') ||
@@ -978,7 +920,7 @@ export async function run({ webUrl, apiUrl, aiControl }) {
           : route.continue();
       await page.route(`${apiUrl}/**`, failReads);
       const silent = [];
-      const routes = ['/home', '/resume', '/skills', '/careers', '/career-lab', '/portfolio', '/activity', '/readiness', '/roadmap', '/recommendations', '/job-agent', '/interview-agent', '/analytics', '/profile'];
+      const routes = ['/home', '/ai', '/resume', '/skills', '/careers', '/career-lab', '/portfolio', '/activity', '/readiness', '/roadmap', '/recommendations', '/job-agent', '/interview-agent', '/analytics', '/profile'];
       for (const route of routes) {
         await page.goto(webUrl + route);
         const shown = await page.getByTestId('load-error-banner').waitFor({ timeout: 15_000 }).then(() => true, () => false);

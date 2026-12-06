@@ -1,0 +1,179 @@
+/* ============================================================
+   SkillBridge — AI Career Architect (Aurora Elite, light)
+   Light canvas, white glass panels, violet and sky accents.
+   ============================================================ */
+
+.neural-command-center {
+  --neural-void: #f5f7ff;
+  --neural-canvas: #f5f7ff;
+
+  /* Panels */
+  --neural-glass-subtle: rgba(255, 255, 255, 0.6);
+  --neural-glass-surface: rgba(255, 255, 255, 0.8);
+  --neural-glass-floating: rgba(255, 255, 255, 0.95);
+
+  /* Borders */
+  --neural-border-hairline: #e6eaf6;
+  --neural-border-active: rgba(85, 64, 245, 0.45);
+  --neural-border-reasoning: rgba(93, 150, 255, 0.45);
+  --neural-specular-rim: rgba(255, 255, 255, 0.9);
+
+  /* Accents (text-safe on white) */
+  --neural-cyan: #0e7490;
+  --neural-cyan-bright: #5d96ff;
+  --neural-indigo: #3929c9;
+  --neural-purple: #5540f5;
+  --neural-amber: #92400e;
+  --neural-emerald: #047857;
+  --neural-crimson: #be123c;
+
+  position: relative;
+  background-color: transparent;
+  color: #10153b;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Soft lavender and sky haze */
+.neural-command-center::before {
+  content: '';
+  position: absolute;
+  top: -120px;
+  left: 15%;
+  width: 70vw;
+  height: 650px;
+  background: radial-gradient(
+    ellipse 60% 50% at 50% 40%,
+    rgba(167, 139, 250, 0.14) 0%,
+    rgba(93, 150, 255, 0.1) 35%,
+    transparent 80%
+  );
+  filter: blur(90px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.neural-command-center::after {
+  content: '';
+  position: absolute;
+  top: 45%;
+  right: 5%;
+  width: 60vw;
+  height: 750px;
+  background: radial-gradient(
+    ellipse 50% 60% at 60% 50%,
+    rgba(93, 150, 255, 0.1) 0%,
+    rgba(18, 201, 167, 0.06) 40%,
+    transparent 75%
+  );
+  filter: blur(100px);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Neural Synapse Grid Matrix */
+.neural-grid-matrix {
+  position: absolute;
+  inset: 0;
+  background-image: 
+    linear-gradient(to right, rgba(85, 64, 245, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(93, 150, 255, 0.04) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(ellipse 75% 65% at 50% 40%, black 30%, transparent 85%);
+  -webkit-mask-image: radial-gradient(ellipse 75% 65% at 50% 40%, black 30%, transparent 85%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* White glass panel */
+.neural-glass-blade {
+  position: relative;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.88) 100%);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid #e6eaf6;
+  border-radius: 1.75rem;
+  box-shadow: 0 18px 48px -24px rgba(16, 21, 59, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.neural-glass-blade:hover {
+  border-color: rgba(85, 64, 245, 0.25);
+  box-shadow: 0 24px 56px -24px rgba(57, 41, 201, 0.25), inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+/* Neural Reticle & Synaptic Pulsing Keyframes */
+@keyframes neural-pulse-slow {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.85;
+    filter: drop-shadow(0 0 15px rgba(85, 64, 245, 0.25));
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 1;
+    filter: drop-shadow(0 0 30px rgba(85, 64, 245, 0.4));
+  }
+}
+
+@keyframes neural-ring-spin-cw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes neural-ring-spin-ccw {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(-360deg); }
+}
+
+@keyframes axon-photon-travel {
+  0% {
+    stroke-dashoffset: 200;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-neural-core {
+  animation: neural-pulse-slow 4s ease-in-out infinite;
+}
+
+.animate-ring-cw {
+  animation: neural-ring-spin-cw 36s linear infinite;
+}
+
+.animate-ring-ccw {
+  animation: neural-ring-spin-ccw 24s linear infinite;
+}
+
+.animate-ring-cw-fast {
+  animation: neural-ring-spin-cw 12s linear infinite;
+}
+
+/* Photon flow line */
+.neural-axon-path {
+  stroke-dasharray: 8 16;
+  animation: axon-photon-travel 2.4s linear infinite;
+}
+
+/* Focus and active highlight styles */
+.neural-node-active {
+  border-color: rgba(85, 64, 245, 0.6) !important;
+  box-shadow: 0 0 25px rgba(85, 64, 245, 0.2) !important;
+}
+
+.neural-node-reasoning {
+  border-color: rgba(93, 150, 255, 0.6) !important;
+  box-shadow: 0 0 25px rgba(93, 150, 255, 0.2) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-neural-core,
+  .animate-ring-cw,
+  .animate-ring-ccw,
+  .animate-ring-cw-fast,
+  .neural-axon-path {
+    animation: none;
+  }
+}

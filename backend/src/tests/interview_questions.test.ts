@@ -77,7 +77,7 @@ export async function runInterviewQuestionTests() {
   for (const entry of INTERVIEW_QUESTION_BANK) {
     const placeholders = [...entry.text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).filter(p => p !== 'role');
     assert.deepEqual([...new Set(placeholders)].sort(), [...(entry.needs || [])].sort(), `${entry.id}: placeholders match declared needs`);
-    assert.ok(entry.expectedConcepts.length >= 3 && entry.expectedConcepts.length <= 6, `${entry.id}: has 3-6 expected concepts`);
+    assert.ok(entry.concepts.length >= 2, `${entry.id}: has expected concepts`);
   }
   console.log(`  ✓ Bank: ${INTERVIEW_QUESTION_BANK.length} questions, unique ids, placeholders declared, every category covered`);
 

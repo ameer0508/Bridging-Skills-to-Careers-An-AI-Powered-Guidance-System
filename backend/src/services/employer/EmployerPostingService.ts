@@ -18,7 +18,6 @@ import { EMPLOYER_SUBMISSIONS_SOURCE, activateEmployerSource } from '../../confi
 import { lookupSkill } from '../../utils/skillLexicon.js';
 import { AppError } from '../../middlewares/errorHandler.js';
 import logger from '../../config/logger.js';
-import { parse } from '../../utils/requestHelpers.js';
 
 /**
  * First-party job postings (docs/EMPLOYER_POSTINGS.md). An organization's representative creates
@@ -133,6 +132,14 @@ const consentSchema = z
   .strict();
 
 const reportSchema = z.object({ reason: z.enum(REPORT_REASONS), note: text(0, 500).optional() }).strict();
+
+export function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, input: unknown): T {
+  const parsed = schema.safeParse(input ?? {});
+  if (!parsed.success) {
+    throw new AppError(`Invalid request: ${parsed.error.issues.map(i => `${i.path.join('.') || 'body'} ${i.message}`).join('; ')}`, 400, 'VALIDATION_ERROR');
+  }
+  return parsed.data;
+}
 
 const oid = (id: string, what = 'posting') => {
   if (!Types.ObjectId.isValid(id)) throw new AppError(`Invalid ${what} id`, 400, 'INVALID_ID');
@@ -252,7 +259,7 @@ class EmployerPostingService {
   }
 
   async saveProfile(userId: string, body: unknown) {
-    const input = parse(profileSchema, body, 'body');
+    const input = parse(profileSchema, body);
     const user = await User.findById(userId).select('email');
     if (!user) throw new AppError('Account not found.', 404, 'NOT_FOUND');
     const emailDomain = user.email.split('@')[1]?.toLowerCase() ?? '';
@@ -305,7 +312,7 @@ class EmployerPostingService {
   async create(userId: string, body: unknown) {
     const profile = await EmployerProfile.findOne({ userId: oid(userId, 'user') });
     if (!profile) throw new AppError('Add your organization before creating a posting.', 409, 'NO_ORGANIZATION');
-    const input = parse(createSchema, body, 'body');
+    const input = parse(createSchema, body);
     const since = new Date(Date.now() - DAY_MS);
     if ((await EmployerPosting.countDocuments({ userId: profile.userId, createdAt: { $gte: since } })) >= LIMITS.newPostingsPerDay) {
       throw new AppError(`At most ${LIMITS.newPostingsPerDay} new postings a day.`, 429, 'POSTING_LIMIT');
@@ -327,7 +334,7 @@ class EmployerPostingService {
   async update(userId: string, id: string, body: unknown) {
     const posting = await this.ownPosting(userId, id);
     if (!['draft', 'open'].includes(posting.status)) throw new AppError(`A ${posting.status} posting cannot be changed.`, 409, 'NOT_EDITABLE');
-    const input = posting.status === 'draft' ? parse(draftEditSchema, body, 'body') : parse(openEditSchema, body, 'body');
+    const input = posting.status === 'draft' ? parse(draftEditSchema, body) : parse(openEditSchema, body);
     if ('skills' in input && input.skills) {
       const { skills, unrecognised } = normaliseSkills(input.skills);
       if (skills.length === 0) throw new AppError('None of the skills is recognised.', 400, 'VALIDATION_ERROR');
@@ -358,7 +365,7 @@ class EmployerPostingService {
   }
 
   async publish(userId: string, id: string, body: unknown) {
-    parse(consentSchema, body, 'body');
+    parse(consentSchema, body);
     const posting = await this.ownPosting(userId, id);
     if (posting.status !== 'draft') throw new AppError('Only a draft can be published.', 409, 'NOT_A_DRAFT');
     if ((await EmployerPosting.countDocuments({ userId: posting.userId, status: 'open' })) >= LIMITS.openPostingsPerUser) {
@@ -438,7 +445,7 @@ class EmployerPostingService {
   }
 
   async report(userId: string, id: string, body: unknown) {
-    const input = parse(reportSchema, body, 'body');
+    const input = parse(reportSchema, body);
     const posting = await EmployerPosting.findOne({ _id: oid(id), status: 'open' });
     if (!posting) throw new AppError('Posting not found.', 404, 'NOT_FOUND');
     if (posting.userId.toString() === userId) throw new AppError('You cannot report your own posting.', 409, 'OWN_POSTING');
@@ -508,7 +515,7 @@ class EmployerPostingService {
 
   /** Approving adds the organization's published postings to the market records; rejecting removes them. */
   async reviewOrganization(adminId: string, organizationId: string, body: unknown) {
-    const input = parse(z.object({ decision: z.enum(['approve', 'reject']), note: text(0, 500).optional() }).strict(), body, 'body');
+    const input = parse(z.object({ decision: z.enum(['approve', 'reject']), note: text(0, 500).optional() }).strict(), body);
     const profile = await EmployerProfile.findOne({ userId: oid(organizationId, 'organization') });
     if (!profile) throw new AppError('Organization not found.', 404, 'NOT_FOUND');
     profile.marketReview = {
