@@ -11,7 +11,8 @@ from app.resume_intelligence.semantic_entities import EducationGrade, SemanticEd
 
 _EXTRACTOR = "rule-based:education-parser-v1"
 
-_BULLET = re.compile(r"^\s*[•\-*‣▪●◦·–]\s+")
+# \uf0b7 and \uf0a7 are the Symbol and Wingdings bullets as PDF text extraction returns them
+_BULLET = re.compile(r"^\s*[•\-*‣▪●◦·–\uf0b7\uf0a7](?:\s+|$)")
 _MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?"
 _YEAR = r"(?:19|20)\d{2}"
 _ONGOING = r"(?:Present|Current|Currently|Now|Ongoing|Till\s+Date|Till\s+Now|Pursuing)"
@@ -50,14 +51,15 @@ _PERCENTAGE = re.compile(
 )
 
 # Degrees. Short forms that are also ordinary words or initials (BE, MS, BA, MA) must be written
-# in capitals; distinctive ones (B.Tech, B.Sc, MBA) are matched in any case.
+# in capitals; distinctive ones (B.Tech, B.Sc, MBA) are matched in any case. B.E. and M.E. may be
+# written with or without dots and spaces: "B.E.", "B.E", "B. E.", "B E", "BE".
 _DEGREE_PATTERNS: List[Tuple[str, int]] = [
     (r"Bachelor\s+of\s+(?:Technology|Engineering|Science|Computer\s+Applications?|Arts|Commerce|Business\s+Administration|Architecture|Design|Pharmacy)", re.IGNORECASE),
     (r"Master\s+of\s+(?:Technology|Engineering|Science|Computer\s+Applications?|Arts|Commerce|Business\s+Administration|Design)", re.IGNORECASE),
     (r"Doctor\s+of\s+Philosophy", re.IGNORECASE),
     (r"Post\s*Graduate\s+Diploma|Associate\s+Degree|Diploma", re.IGNORECASE),
     (r"B\.?\s?Tech|M\.?\s?Tech|B\.?\s?Sc|M\.?\s?Sc|B\.?\s?Com|M\.?\s?Com|B\.?\s?Arch|B\.?\s?Pharm|Ph\.?\s?D\.?|BCA|MCA|MBA|BBA|PGDM", re.IGNORECASE),
-    (r"B\.E\.?|M\.E\.?|B\.S\.?|M\.S\.?|B\.A\.?|M\.A\.?|BE|ME|BS|MS|BA|MA", 0),
+    (r"[BM]\s?\.?\s?E\.?|B\.S\.?|M\.S\.?|B\.A\.?|M\.A\.?|BS|MS|BA|MA", 0),
     # School leaving qualifications commonly listed by Indian students
     (r"Class\s+(?:XII|X|12(?:th)?|10(?:th)?)|(?:XII|X)(?:th)?\s+(?:Standard|Grade)|12th|10th|"
      r"Higher\s+Secondary(?:\s+(?:Certificate|Education|School\s+Certificate))?|Senior\s+Secondary(?:\s+(?:Certificate|Education))?|"
@@ -233,6 +235,9 @@ class EducationParser:
 
     @classmethod
     def _extract_institution(cls, text: str, degree: str = "") -> str:
+        # A grade written on the same line ("... (Affiliated to VTU)    CGPA: 9.79") is its own field
+        for grade in (_GRADE_LABEL_FIRST, _GRADE_VALUE_FIRST, _PERCENTAGE):
+            text = grade.sub(" | ", text)
         for segment in re.split(r"\s*[|,•;]\s*|\s+[–—]\s+|\s+-\s+", text):
             if not (_INSTITUTION_KEYWORD.search(segment) or _INSTITUTION_ACRONYM.search(segment)):
                 continue
@@ -241,7 +246,10 @@ class EducationParser:
             candidate = parts[-1]
             candidate = _YEAR_RANGE.sub(" ", candidate)
             candidate = _SINGLE_YEAR.sub(" ", candidate)
-            candidate = re.sub(r"\s+", " ", candidate).strip(" ()-–—:")
+            candidate = re.sub(r"\(\s*\)", " ", candidate)  # brackets that only held the years
+            candidate = re.sub(r"\s+", " ", candidate).strip(" -–—:")
+            if candidate.count("(") != candidate.count(")"):
+                candidate = candidate.strip("()").strip()
             if candidate and (_INSTITUTION_KEYWORD.search(candidate) or _INSTITUTION_ACRONYM.search(candidate)):
                 if degree and candidate.startswith(degree):
                     continue
