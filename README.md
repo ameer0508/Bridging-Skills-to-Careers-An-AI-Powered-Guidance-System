@@ -99,8 +99,10 @@ Start the three parts in separate terminals:
 ```bash
 pnpm dev:backend                                             # http://localhost:5000
 pnpm dev:frontend                                            # http://localhost:3000
-cd ai && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+pnpm dev:ai                                                  # http://127.0.0.1:8000 (Windows: pnpm dev:ai:windows)
 ```
+
+`pnpm dev:ai` expects the Python virtual environment at `ai/.venv`.
 
 Open http://localhost:3000 and register. No `.env` files are needed for this; every setting has a
 development default.
