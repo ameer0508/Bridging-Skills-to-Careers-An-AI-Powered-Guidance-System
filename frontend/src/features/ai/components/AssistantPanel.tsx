@@ -86,6 +86,8 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
   };
   const last = list[list.length - 1];
   const busy = send.isPending || retry.isPending;
+  // The question being sent, until the server's stored copy of it has loaded
+  const unsent = sending && !(last?.role === 'user' && last.content === sending) ? sending : null;
 
   return (
     <Sheet
@@ -157,7 +159,7 @@ export const AssistantPanel: React.FC<{ onClose: () => void }> = ({ onClose }) =
                 onRetry={m === last && activeId ? () => retry.mutate(activeId) : undefined}
               />
             ))}
-          {sending && <Message message={{ _id: 'sending', role: 'user', content: sending }} isRetrying={false} />}
+          {unsent && <Message message={{ _id: 'sending', role: 'user', content: unsent }} isRetrying={false} />}
         </ol>
         {busy && <AIPendingIndicator />}
         {(send.isError || retry.isError) && (
