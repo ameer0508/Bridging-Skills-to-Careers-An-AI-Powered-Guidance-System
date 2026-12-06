@@ -5,8 +5,7 @@ import {
   Activity,
   Sparkles,
 } from 'lucide-react';
-
-export type PeriodType = 'weekly' | 'monthly' | 'quarterly' | 'yearly';
+import { PeriodType } from './AnalyticsWorkspaceHeader';
 
 export interface ProgressObservatoryHeroProps {
   userName?: string;

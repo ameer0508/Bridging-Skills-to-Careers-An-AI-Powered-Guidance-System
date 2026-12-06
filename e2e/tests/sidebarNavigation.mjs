@@ -62,26 +62,25 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       await page.waitForTimeout(1000);
       await markNoReload();
       links = await page.$$eval('nav a[href^="/"]', (as) => [...new Set(as.map((a) => a.getAttribute('href')))]);
-      // Seven core pages and four tools (an administrator also sees AI Observability)
-      expect(links.length >= 11, `only ${links.length} sidebar links`);
+      expect(links.length >= 20, `only ${links.length} sidebar links`);
       return `${links.length} destinations`;
     });
 
     await t.step('a page whose code fails to download recovers with "Try again", without a reload', async () => {
       let blocking = true;
-      const isPortfolio = (url) => /PortfolioWorkspace/.test(url);
-      await page.route('**/*', (route) => (blocking && isPortfolio(route.request().url())
+      const isAnalytics = (url) => /AnalyticsWorkspace/.test(url);
+      await page.route('**/*', (route) => (blocking && isAnalytics(route.request().url())
         ? route.fulfill({ status: 404, body: 'gone' })
         : route.continue()));
-      await page.locator('nav a[href="/portfolio"]').first().click();
+      await page.locator('nav a[href="/analytics"]').first().click();
       await page.getByTestId('error-boundary').waitFor({ timeout: 20_000 });
       expect((await page.getByTestId('error-boundary-reason').getAttribute('data-reason')) === 'chunk', 'the card does not say the page could not be loaded');
       blocking = false;
       await page.getByRole('button', { name: 'Try again' }).click();
-      await page.getByText('Work you can point to').first().waitFor({ timeout: 15_000 });
+      await page.getByText('See Your Career Development Unfold Over Time').first().waitFor({ timeout: 15_000 });
       expect(!(await view()).errorCard, 'the error card is still shown');
       await go('/home');
-      await go('/portfolio');
+      await go('/analytics');
       await stillNoReload();
       await page.unroute('**/*');
       return 'error card → Try again → page shown; leaving and coming back works';
@@ -104,10 +103,10 @@ export async function run({ webUrl, apiUrl, aiControl }) {
 
     await t.step('a page whose code cannot be loaded at all stays contained; other pages keep working', async () => {
       // Every request for this page's chunk fails, including the cache-busting retries
-      await page.route('**/*', (route) => (/CareerLabWorkspace/.test(route.request().url())
+      await page.route('**/*', (route) => (/CareerDomains/.test(route.request().url())
         ? route.fulfill({ status: 404, body: 'gone' })
         : route.continue()));
-      await page.locator('nav a[href="/career-lab"]').first().click();
+      await page.locator('nav a[href="/career-domains"]').first().click();
       await page.getByTestId('error-boundary').waitFor({ timeout: 20_000 });
       const reason = await page.getByTestId('error-boundary-reason').getAttribute('data-reason');
       await go('/home');
@@ -115,7 +114,7 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       expect(!(await view()).errorCard, 'the error card followed the user to other pages');
       await page.unroute('**/*');
       // With the network back, the page loads on the next visit
-      const v = await go('/career-lab');
+      const v = await go('/career-domains');
       await stillNoReload();
       return `card (${reason}) on the broken page only; /home and /careers fine; next visit shows "${v.sig.slice(0, 30)}"`;
     });
@@ -128,12 +127,12 @@ export async function run({ webUrl, apiUrl, aiControl }) {
     });
 
     await t.step('switching back and forth between pages keeps working', async () => {
-      for (let i = 0; i < 3; i++) for (const href of ['/careers', '/skills', '/roadmap', '/home']) await go(href);
+      for (let i = 0; i < 3; i++) for (const href of ['/careers', '/readiness', '/roadmap', '/home']) await go(href);
       await stillNoReload();
     });
 
     await t.step('rapid clicks end on the page that was clicked last', async () => {
-      for (const href of ['/skills', '/careers', '/job-agent', '/roadmap', '/portfolio']) {
+      for (const href of ['/skills', '/careers', '/readiness', '/roadmap', '/portfolio']) {
         await page.locator(`nav a[href="${href}"]`).first().click();
         await page.waitForTimeout(100);
       }
@@ -144,7 +143,7 @@ export async function run({ webUrl, apiUrl, aiControl }) {
 
     await t.step('browser back and forward show the matching pages', async () => {
       const trail = [];
-      for (const href of ['/skills', '/careers', '/roadmap']) trail.push(await go(href));
+      for (const href of ['/skills', '/careers', '/readiness']) trail.push(await go(href));
       await page.goBack(); await page.waitForTimeout(2000);
       expect((await view()).heading === trail[1].heading, 'back did not show the previous page');
       await page.goBack(); await page.waitForTimeout(2000);
@@ -178,25 +177,24 @@ export async function run({ webUrl, apiUrl, aiControl }) {
     });
 
     await t.step('a slow API shows a loading state, then the page', async () => {
-      await page.route('**/api/v1/skills/me*', async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.continue(); });
-      await go('/home');
-      await page.locator('nav a[href="/skills"]').first().click();
+      await page.route('**/api/v1/readiness*', async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.continue(); });
+      await page.locator('nav a[href="/readiness"]').first().click();
       let sawLoading = false;
       for (let i = 0; i < 15 && !sawLoading; i++) {
         await page.waitForTimeout(100);
         const v = await view();
-        sawLoading = v.path === '/skills' && (v.busy || /loading|checking|fetching/i.test(await page.locator('main').innerText()));
+        sawLoading = v.path === '/readiness' && (v.busy || /loading|checking|fetching/i.test(await page.locator('main').innerText()));
       }
       await page.waitForTimeout(3500);
       const v = await view();
-      await page.unroute('**/api/v1/skills/me*');
-      expect(v.path === '/skills' && v.heading && !v.errorCard && !v.busy, `after the slow response: ${JSON.stringify(v)}`);
+      await page.unroute('**/api/v1/readiness*');
+      expect(v.path === '/readiness' && v.heading && !v.errorCard && !v.busy, `after the slow response: ${JSON.stringify(v)}`);
       return sawLoading ? 'loading state seen, then the page' : 'page shown after the slow response (no separate loading state caught)';
     });
 
     await t.step('pages without data show their empty states, not errors', async () => {
       const empty = [];
-      for (const href of ['/roadmap', '/portfolio', '/exams']) {
+      for (const href of ['/roadmap', '/portfolio', '/applications']) {
         const v = await go(href);
         expect(!v.errorCard, `${href} fell into the error boundary`);
         empty.push(`${href}: ${v.heading.slice(0, 40)}`);
@@ -208,8 +206,7 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.waitForTimeout(800);
       const drawer = page.getByTestId('mobile-navigation');
-      // Pages that are not on the bottom tab bar are reached through the drawer
-      for (const href of ['/resume', '/interview-agent', '/portfolio']) {
+      for (const href of ['/careers', '/skills', '/readiness']) {
         await page.getByRole('button', { name: 'Open navigation' }).click();
         await page.getByRole('dialog', { name: 'Navigation' }).waitFor({ timeout: 5000 });
         const before = await view();
@@ -225,29 +222,15 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       await page.getByRole('button', { name: 'Open navigation' }).click({ timeout: 3000 });
       await page.keyboard.press('Escape');
       await page.waitForTimeout(600);
-      // The bottom tab bar reaches the five most used pages; "More" opens the drawer
-      const bar = page.getByTestId('bottom-tab-bar');
-      await bar.waitFor({ timeout: 5000 });
-      for (const href of ['/roadmap', '/careers']) {
-        await bar.locator(`a[href="${href}"]`).click();
-        await page.waitForTimeout(1500);
-        const v = await view();
-        expect(v.path === href && !v.errorCard, `bottom bar → ${href}: ${JSON.stringify(v)}`);
-        expect((await bar.locator(`a[href="${href}"]`).getAttribute('aria-current')) === 'page', `${href} is not marked as the current page`);
-      }
-      await bar.getByRole('button', { name: 'More pages' }).click();
-      await page.getByRole('dialog', { name: 'Navigation' }).waitFor({ timeout: 5000 });
-      await page.keyboard.press('Escape');
-      await page.waitForTimeout(600);
       await page.setViewportSize({ width: 1366, height: 900 });
       await page.waitForTimeout(800);
-      return '3 taps through the drawer, 2 through the bottom bar; More opens the drawer';
+      return '3 taps through the drawer; closed and out of the way after each';
     });
 
     await t.step('AI chat: an honest waiting indicator with elapsed time, gone when the reply arrives', async () => {
       await aiControl({ chat: { mode: 'slow', delayMs: 3500, reply: 'A reply after a wait.' } });
-      await page.getByRole('button', { name: 'Ask the assistant' }).click();
-      const input = page.getByLabel('Message the assistant');
+      await go('/ai');
+      const input = page.locator('textarea[placeholder^="Ask your AI Career Architect"]');
       await input.fill('What should I learn next?');
       await input.press('Enter');
       const pending = page.getByTestId('chat-pending');
@@ -284,14 +267,14 @@ export async function run({ webUrl, apiUrl, aiControl }) {
         const isLazyChunk = /\/assets\/(?!index-)[^/]+\.js|\/src\/(workspaces|features|components)\//.test(url);
         return blocking && isLazyChunk ? route.fulfill({ status: 404, body: 'gone' }) : route.continue();
       });
-      await tab.locator('nav a[href="/portfolio"]').first().click();
+      await tab.locator('nav a[href="/analytics"]').first().click();
       await tab.getByTestId('error-boundary').waitFor({ timeout: 20_000 });
       const loadsBefore = loads;
       blocking = false;
       await tab.locator('nav a[href="/home"]').first().click();
       await tab.waitForTimeout(2000);
-      await tab.locator('nav a[href="/portfolio"]').first().click();
-      await tab.getByText('Work you can point to').first().waitFor({ timeout: 25_000 });
+      await tab.locator('nav a[href="/analytics"]').first().click();
+      await tab.getByText('See Your Career Development Unfold Over Time').first().waitFor({ timeout: 25_000 });
       const reloads = loads - loadsBefore;
       await tab.close();
       expect(reloads <= 1, `${reloads} reloads`);

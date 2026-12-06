@@ -10,10 +10,12 @@ import { setRole } from '../lib/admin.mjs';
 
 const AXE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'node_modules', 'axe-core', 'axe.min.js');
 const PASSWORD = 'Password123!';
-const GROUP5 = ['/resume-language', '/employer-postings', '/settings', '/profile'];
+const GROUP5 = ['/ai', '/agent', '/resume-language', '/employer-postings', '/settings', '/profile'];
 // Every signed-in route not covered by the group 1 to 4 tests
 const REMAINING = [
-  '/activity', '/analytics', '/career-domains', '/orchestrator', '/recommendations', '/skills',
+  '/activity', '/analytics', '/brand', '/career-domains', '/career-os', '/coding', '/diagnostics', '/digital-twin', '/events',
+  '/features', '/github', '/graph', '/learning-agent', '/linkedin', '/memory', '/networking-agent', '/opensource', '/ops',
+  '/orchestrator', '/recommendations', '/resume-agent', '/skills', '/portfolio-demo',
 ];
 
 async function serious(page) {

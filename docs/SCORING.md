@@ -34,15 +34,13 @@ not supported and not tested.
 | Mentioned anywhere in the resume | 10 |
 | Passed a SkillBridge skill check (not from the resume; see section 12) | 15 (once) |
 | Portfolio project with a link (not from the resume; see section 15) | Counted as a further project: 25, 10, 5 after the resume's own projects |
-| Main language of a public GitHub repository linked from a portfolio entry (see section 15) | Counted as a further project (25, 10, 5) only when that project is not already credited for the skill; otherwise 0 |
 
 Capped at 100. Repeating a skill inside one role or project adds nothing.
 Proficiency estimate: 85+ expert, 60+ advanced, 35+ intermediate, otherwise beginner. A skill that
 is only listed (10) is always "beginner".
 
 A skill can also be **inferred** from a related one (PostgreSQL implies SQL, React implies
-JavaScript). An inferred skill earns 70% of the credit the source skill would earn (section 3).
-The evidence score shown for it is 70% of the source skill's.
+JavaScript). An inferred skill is credited at 70% of the source skill's evidence score.
 
 ## 3. Career match (0-100)
 
@@ -50,19 +48,13 @@ How much of a career's skill profile the resume covers.
 
 ```
 points possible = requirement weight (1-5) x importance (required 3, preferred 2, supporting 1)
-credit          = 0.25 + 0.75 x evidence/100                     (x 0.7 when the skill is inferred)
-points earned   = points possible x credit                       if the skill is evidenced, else 0
-penalty         = 0.3 x required missing / required total
-score           = 100 x sum(earned) / sum(possible) x (1 - penalty)
+points earned   = points possible x (0.5 + 0.5 x evidence/100)   if the skill is evidenced, else 0
+score           = 100 x sum(earned) / sum(possible) x (1 - 0.3 x required missing / required total)
 ```
 
 - **0** means none of the career's skills appear in the resume evidence.
 - **100** means every skill is present with the strongest evidence.
-- Having a skill at all earns a quarter of its points (the presence credit); the other three
-  quarters follow the evidence. A skill that is only listed (evidence 10) earns 32.5%; one used
-  across roles and projects earns up to 100%.
-- The same penalty, with the same 0.3, is used by career match, readiness (section 4) and job
-  match (section 5). It is defined once, in `missingRequiredPenalty` in `CareerScoringEngine.ts`.
+- A skill that is only listed earns 55% of its points; one used across roles and projects earns up to 100%.
 - Each requirement is reported as `applied`, `listed`, `inferred` or `missing`, with the points it earned.
 - `confidence` is the share of matched requirements backed by directly applied evidence.
 
@@ -71,11 +63,6 @@ requirements, plus six careers added in E1 (65 requirements) whose requirements 
 O*NET 31.0 occupational data from the United States (`docs/E1_CAREER_DOMAINS.md`). None are
 derived from Indian labour-market data.
 
-The seed file (`backend/src/seed/careerTaxonomy.ts`) is the source of truth. At start-up, stored
-requirements of the curated careers are brought into line with it: new requirements are added,
-changed importance or weight is updated, and requirements removed from the seed are deleted.
-Stored scores are refreshed by the next recalculation (`taxonomyVersion` changes with the seed).
-
 ### Worked example
 
 The synthetic resume used in testing lists 11 skills, with one internship and one project.
@@ -83,19 +70,18 @@ For *Full Stack Developer* (87 points possible):
 
 | Requirement | Status | Evidence | Earned / possible |
 |---|---|---|---|
-| JavaScript (required) | inferred from React (75) | 53 | 8.53 / 15 = 15 x 0.7 x (0.25 + 0.75 x 0.75) |
-| React (required) | applied | 75 | 9.75 / 12 |
-| Node.js (required) | applied | 75 | 9.75 / 12 |
-| REST APIs (required) | applied | 50 | 7.5 / 12 |
-| Git (required) | listed | 10 | 2.93 / 9 |
-| MongoDB (preferred) | applied | 50 | 3.75 / 6 |
-| SQL (preferred) | inferred from PostgreSQL (35) | 25 | 2.15 / 6 |
-| TypeScript (supporting) | applied | 50 | 1.88 / 3 |
+| JavaScript (required) | inferred from React | 53 | 11.48 / 15 |
+| React (required) | applied | 75 | 10.5 / 12 |
+| Node.js (required) | applied | 75 | 10.5 / 12 |
+| REST APIs (required) | applied | 50 | 9 / 12 |
+| Git (required) | listed | 10 | 4.95 / 9 |
+| MongoDB (preferred) | applied | 50 | 4.5 / 6 |
+| SQL (preferred) | inferred from PostgreSQL | 25 | 3.75 / 6 |
+| TypeScript (supporting) | applied | 50 | 2.25 / 3 |
 | HTML (preferred) | missing | 0 | 0 / 6 |
 | CSS (preferred) | missing | 0 | 0 / 6 |
 
-46.23 / 87 = **53%**, no required skill missing so no penalty. (Under the earlier credit of
-0.5 + 0.5 x evidence the same resume scored 65%: listed and inferred skills now count for less.)
+56.93 / 87 = **65%**, no required skill missing so no penalty.
 
 Before this was corrected the same resume scored **26%**. The causes were defects, not a lack of
 skills: "REST APIs" could not be extracted at all, PostgreSQL did not count towards SQL, React and
@@ -104,38 +90,16 @@ resume still scores **0%** for *UI/UX Designer*, because it shows no design skil
 
 ## 4. Career readiness (0-100)
 
-How deeply the evidence backs the same requirements. It is deliberately stricter than the match
-score: for the example above it is **44% ("Developing")** with no education recorded, and **51%
-("Solid foundation")** once a B.Tech in Computer Science with CGPA 8.62/10 is recorded.
+How deeply the resume evidences the same requirements. It is deliberately stricter than the match
+score: for the example above it is **48% ("Developing")**.
 
 ```
-technical skills             50%   requirement points earned, with the match credit of section 3
-experience                   25%   share of requirement points used in a work role
-projects                     15%   share of requirement points used in a project
-education and certifications 10%   0.7 x education record + 0.3 x share of requirement points certified
-readiness = weighted sum x (1 - 0.3 x required missing / required total)     same penalty as section 3
+technical skills            50%   evidence-weighted coverage of the requirements
+work experience             25%   share of requirement weight used in a work role
+projects                    15%   share of requirement weight used in a project
+education and certifications 10%
+penalty: up to 40%, scaled by the share of requirements that are required and missing
 ```
-
-- **Experience for freshers.** For a student at entry level (the default), a skill used in a
-  project but not in a work role counts towards experience at half the credit of work use
-  (`FRESHER_PROJECT_EXPERIENCE_CREDIT = 0.5`). A project is real use of a skill, but it is not a
-  job. Above entry level, only work roles count. The dimension says when this applied.
-- **Education record** (0-1): degree recorded 0.4 + branch relevant to the career's domain 0.3 +
-  0.3 x grade credit. Grade credit is 0 at or below half the scale and 1 from 80% of it, linear in
-  between: CGPA 5.0/10 earns 0, 6.5/10 earns 0.5, 8.0/10 or more earns 1. Relevant branches per
-  domain are listed in `backend/src/services/EducationScorer.ts` (for example Computer Science, IT
-  and Electronics for software careers). The record comes from the education the student entered
-  on the resume page; when they entered none, from the first resume education entry that names a
-  degree or branch. Nothing is assumed: with neither, the education record scores 0. A grade's
-  scale is never guessed: "8.62/10", "87%" and "CGPA 8.62" (a 10-point CGPA, CPI or SGPA) are
-  read; "GPA 3.6" with no scale earns no grade credit.
-- Experience, projects and certifications count only the skill itself, not a skill inferred from it.
-
-Worked example (Full Stack Developer, the resume above, entry level, no education recorded):
-technical 53; experience 52 (React 12 + Node.js 12 + REST APIs 12 + MongoDB 6 + TypeScript 3 = 45 of
-87 points used at work); projects 28 (React and Node.js, 24 of 87); education 0.
-53 x 0.5 + 52 x 0.25 + 28 x 0.15 + 0 x 0.1 = 43.7, so **44**. With B.Tech, Computer Science and
-CGPA 8.62/10 the education dimension is 0.7 x (0.4 + 0.3 + 0.3) = 70, adding 7: **51**.
 
 Tiers describe the amount of evidence only: Strong evidence (75+), Solid foundation (50+),
 Developing (25+), Early stage. They make no claim about seniority or employability.
@@ -148,7 +112,7 @@ its sentence says so ("nice to have", "preferred", "a plus").
 
 ```
 points possible: required skill 2, preferred skill 1
-points earned:   possible x credit (section 3: 0.25 + 0.75 x evidence/100; x 0.7 if inferred)
+points earned:   possible x (0.5 + 0.5 x evidence/100)   if evidenced, else 0
 score = 100 x earned / possible x (1 - 0.3 x required missing / required total)
 ```
 
@@ -177,24 +141,6 @@ and never above 80, because it cannot check technical correctness. That dimensio
 not assessed.
 
 An unanswered question counts as zero in the session score.
-
-**Concept coverage (feedback, not scored).** Every evaluated answer, on either path, also reports
-`conceptCoverage: { covered, missing, total }`: which of the question's expected concepts it
-mentions (`backend/src/services/interview/conceptCoverage.ts`). Answer and concepts are
-lower-cased, punctuation is removed and words are reduced to simple stems (plural, -ing, -ed,
--ment, -ation endings; "ise"/"ize" and "colour"/"color" alike). A concept is covered when the answer
-contains all of its key words if it has one or two, at least half (rounded up) if it has more, or
-all words of one synonym listed for it in `CONCEPT_SYNONYMS` (a synonym word of five or more
-letters also matches longer words that start with it; `#number` matches any number). Filler words
-and a leading label such as "STAR:" are ignored. It shows what was mentioned, not whether it was
-right, and an accurate answer in other words can be marked as missing a concept. It does **not**
-change any score: the relevance dimension still counts concept words with its own older rule
-(question terms and concept words, full at three hits), and `missingConcepts` (which drives
-follow-up questions) is unchanged, so the two lists can differ. On the AI path `missingConcepts`
-is the model's judgement, while `conceptCoverage` is always the keyword rule. Answers that are not
-scored (not in English) get no coverage. Adding expected concepts to bank questions (the 70 new
-questions, and a third concept on two older ones) gives relevance more words to match for those
-questions; no weight, cap or threshold changed.
 
 The old scorer gave every answer, including an empty one, at least 30 points, then added points
 for single keywords, any action verb and any number. The one-sentence answer below scored 90
@@ -244,10 +190,11 @@ under it (measured in the milestone-1 test run).
     estimate and is passed through as such. No AI path has been run against a live provider.
   - The career match's "confidence" (section 3) is different: it is a defined, calculated share
     of matched requirements backed by applied evidence, not a probability.
-  - The development mock provider still contains fixed sample numbers. It never answers chat,
-    interview questions or interview scoring, and resume extraction does not use it.
-- The AI service's demo modules with no live data source (market, salary, GitHub, LinkedIn and
-  the agent demos) have been removed; no user workflow used them.
+  - The development mock provider and the simulated modules below still contain fixed sample
+    numbers. The mock never answers chat, interview questions or interview scoring, and resume
+    extraction does not use it.
+- AI service modules with no live data source (market, salary, GitHub, LinkedIn and the agent
+  demos) label every response `data_origin: illustrative_sample`. No user workflow uses them.
 
 ## 8. Interview questions
 
@@ -260,7 +207,7 @@ last ten sessions as ones to avoid. Its output is accepted only if it contains a
 requested number of usable questions (known category, not a repeat). Otherwise it is discarded
 whole: questions are never padded. The session is marked `questionSource: ai`.
 
-**Otherwise** questions come from a built-in bank of 178 (`backend/src/seed/interviewQuestionBank.ts`),
+**Otherwise** questions come from a built-in bank of 108 (`backend/src/seed/interviewQuestionBank.ts`),
 and the session is marked `questionSource: question_bank`. Selection is deterministic for a given
 user and session number:
 
@@ -271,10 +218,6 @@ user and session number:
    project is invented, and a test checks that no question names a skill that is not on record.
 3. Role-family questions (frontend, backend, data, machine learning, DevOps, security, design,
    mobile, product) are chosen from the role title. An unrecognised title gets the general set.
-   Every family has at least 10 technical questions at easy, medium and hard difficulty.
-7. Every bank question lists 3-6 `expectedConcepts`: short phrases a strong answer covers. They
-   are shown with the question and used by concept coverage (section 6). Writing them was an
-   editorial choice; they have not been validated against interview outcomes.
 4. Technical slots rotate between a question about a specific skill, a gap, the role family and a
    general skill question, and questions are spread across different skills.
 5. Questions asked in the last ten sessions are avoided while unused ones remain. Six consecutive
@@ -421,9 +364,8 @@ hypothetical. Effort ranges are assumptions set per brief, not measurements.
 ## 15. Portfolio evidence
 
 A portfolio entry is finished work the user records: title, skills used, the day it was finished
-and, optionally, a link. It is the user's own statement. SkillBridge does not check who made the
-work or judge its quality; the only thing it reads from a link is the language breakdown of a
-public GitHub repository (below).
+and, optionally, a link. It is the user's own statement. SkillBridge does not open the link,
+check who made the work or judge its quality.
 
 | Entry | Effect on each skill it names |
 |---|---|
@@ -462,48 +404,6 @@ public GitHub repository (below).
   first project.
 - Limits: 30 entries, 8 skills per entry, skills must be ones SkillBridge recognises, completion
   date not in the future. Files cannot be uploaded; only a link is stored.
-
-**GitHub repository check.** When an entry links to a public GitHub repository
-(`https://github.com/<owner>/<repo>`, optionally with `.git`, `/tree/...`, `/blob/...`, a query
-or a fragment; nothing else is treated as one), SkillBridge reads two public GitHub REST
-endpoints, `/repos/<owner>/<repo>` and `/repos/<owner>/<repo>/languages`, without any token. It
-runs in the background after an entry is created or its link changes, and on request
-(`POST /portfolio/:entryId/github-check`). The call goes through the zero-cost policy (provider
-`github_rest_public`, off until `SKILLBRIDGE_ENABLE_GITHUB_REST_PUBLIC=true`), has one 5-second
-deadline for both requests, reuses answers for 15 minutes and keeps to SkillBridge's own limit of
-5 requests a minute and 1,000 a day (docs/ZERO_COST_API_POLICY.md).
-
-| Rule | Value |
-|---|---|
-| Which languages count | Share of the repository's code bytes at least 5% and at least 1,000 bytes |
-| Language to skill | Only when GitHub's language name is a lexicon skill name or alias (same casing rules as resume text: Go, R, C need exact casing). TypeScript -> TypeScript, C++ -> C++, Vue -> Vue.js, SCSS -> Sass. Jupyter Notebook, Shell, Dockerfile, HCL, CMake and similar map to nothing |
-| Evidence | `sourceType: github_repository`, `verification: source_checked`, `label` "owner/repo", `sourceId` the entry id, description such as "Public GitHub repository owner/repo: 62% of code is TypeScript", dated on the repository's last push, recorded at the check |
-| Points | The repository is the entry's project, so it follows "one project, one credit": a skill the entry itself already credits, or whose project is credited on the resume or in another entry (same title, or same repository link), gets 0 points and is marked `duplicateOf`/`duplicateReason`; any other matched skill counts as one more project on the scale of section 2 (25, 10, 5). A skill new to the profile is created with those points only |
-| Forks | Not used: most of a fork's code was written elsewhere (`no_matching_skills`, `fork: true`) |
-
-The 0 points for an already-credited project are deliberate: reading the languages confirms that
-the linked repository is public and what its code is written in, which is worth showing ("checked
-on GitHub"), but it is still one project. No bonus is given for the check; the values are chosen,
-not derived from data.
-
-Outcomes: `verified`, `no_matching_skills`, `not_github`, `not_found_or_private` (404, 410, 451,
-or a 403 that is not a rate limit), `rate_limited` (429, or 403 with `x-ratelimit-remaining: 0`,
-`retry-after` or a rate-limit message, or SkillBridge's own limit), `unavailable` (network error,
-timeout, other HTTP errors, unreadable answer) and `disabled_by_policy`. Nothing is invented on
-failure: the languages and skills are empty. The last outcome is stored on the entry
-(`githubCheck`). The evidence is built from the last successful reading, which a passing failure
-(`rate_limited`, `unavailable`, `disabled_by_policy`) leaves in force; `not_found_or_private`,
-`no_matching_skills` and `not_github` remove it. Changing the link to another repository (the same
-repository written another way does not count as a change) or removing the entry removes the
-evidence at once. Like portfolio evidence, it is rebuilt from the entries and survives replacing
-or reprocessing the resume.
-
-**Limits.** A check shows that the repository exists, is public and what languages its code is
-in. It does not show who wrote the code, how much of it the user wrote, or its quality: GitHub
-accounts are not linked to SkillBridge accounts, and anyone can link to any public repository.
-Language bytes include generated and vendored files that GitHub does not exclude. For a link to a
-folder of a monorepo, the languages are those of the whole repository. The readiness basis
-(section 19) does not yet list this evidence as its own kind.
 
 **Sharing.** Entries are private. A user can switch on a public link (a random 48-character
 token); it shows only entries marked as shared, with title, description, date, link and skills.

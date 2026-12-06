@@ -1,9 +1,8 @@
-import { Response } from 'express';
+import { Request, Response, NextFunction } from 'express';
 import EmployerPostingService, { DISCLOSURE, LIMITS, SALARY_BOUNDS } from '../services/employer/EmployerPostingService.js';
 import { CONTRIBUTION_TERMS_VERSION, CONTRIBUTION_USES, EMPLOYMENT_TYPES, INDIAN_STATES, WORK_MODES } from '../models/EmployerPosting.js';
 import { REPORT_REASONS } from '../models/EmployerPostingReport.js';
 import { AppError } from '../middlewares/errorHandler.js';
-import { handle, userIdOf } from '../utils/requestHelpers.js';
 
 /** What an organization agrees to when it publishes, shown in full before it does. */
 export const CONTRIBUTION_TERMS = {
@@ -25,6 +24,16 @@ export const CONTRIBUTION_TERMS = {
     "SkillBridge does not verify organizations. Postings are labelled as self-declared. A posting counts in market figures only after a SkillBridge administrator has reviewed your organization's claim; that review is not independent verification.",
 };
 
+const userIdOf = (req: Request): string => {
+  const userId = req.user?.userId;
+  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
+  return userId;
+};
+
+type Handler = (req: Request, res: Response) => Promise<void>;
+const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
+  fn(req, res).catch(next);
+};
 const ok = (res: Response, data: unknown, status = 200): void => {
   res.status(status).json({ success: true, data });
 };

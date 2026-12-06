@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional
+from typing import List, Optional, Dict, Any
 
 class RawSkillList(BaseModel):
     skills: List[str] = Field(..., description="A list of raw skill strings to be normalized.")
@@ -33,5 +33,10 @@ class NormalizedSkill(BaseModel):
     transferable_skills: List[str] = Field(default_factory=list)
     evidence: List[str] = Field(default_factory=list)
     confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Estimate reported by an AI model when one produced this value. None when no confidence was measured, which is always the case for the rule-based parser.")
-    source: str = Field(default="rule_based_skill_engine")
+    source: str = Field(default="semantic_skill_engine")
 
+class NormalizedSkillResponse(BaseModel):
+    normalized_skills: List[NormalizedSkill] = Field(..., description="The list of normalized skills.")
+    skill_clusters: Dict[str, List[Dict[str, Any]]] = Field(default_factory=dict)
+    total_skills_analyzed: int = 0
+    emerging_skills_detected: int = 0

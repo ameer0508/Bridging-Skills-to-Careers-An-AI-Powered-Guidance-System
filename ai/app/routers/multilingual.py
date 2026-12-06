@@ -11,7 +11,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import settings
 from app.multilingual.document import from_text, read_document
-from app.multilingual.extract import extract
+from app.multilingual.extract import METHOD_VERSION, extract, supported_languages
 from app.routers.extract import _CHUNK_SIZE, _safe_extension, _validate_content
 
 router = APIRouter(prefix="/api/v1/multilingual", tags=["Multilingual"])
@@ -21,6 +21,11 @@ MAX_TEXT_CHARS = 100_000
 
 class TextRequest(BaseModel):
     text: str = Field(..., min_length=1, max_length=MAX_TEXT_CHARS)
+
+
+@router.get("/languages")
+async def languages():
+    return {"success": True, "data": {"supported": supported_languages(), "method": METHOD_VERSION}}
 
 
 @router.post("/analyze")

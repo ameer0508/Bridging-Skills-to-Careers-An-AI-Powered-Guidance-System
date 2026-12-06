@@ -1,7 +1,7 @@
+import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import ApplicationOutcomeService, { MAX_OUTCOME_MONTHS, monthRange } from '../services/applications/ApplicationOutcomeService.js';
 import { AppError } from '../middlewares/errorHandler.js';
-import { handle } from '../utils/requestHelpers.js';
 
 const month = z.string().regex(/^(19|20)\d{2}-(0[1-9]|1[0-2])$/, 'must be YYYY-MM');
 
@@ -12,6 +12,11 @@ const outcomeQuerySchema = z
     includeDemoListings: z.enum(['true', 'false']).optional(),
   })
   .strict();
+
+type Handler = (req: Request, res: Response) => Promise<void>;
+const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
+  fn(req, res).catch(next);
+};
 
 /** C6: conversion from application to interview to offer over the caller's own applications. */
 class ApplicationOutcomeController {

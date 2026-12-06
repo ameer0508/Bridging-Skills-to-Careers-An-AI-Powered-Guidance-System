@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { Navigate, createBrowserRouter, useLocation } from 'react-router-dom';
+import { createBrowserRouter } from 'react-router-dom';
 import React, { Suspense, useEffect } from 'react';
 import { lazyWithRetry } from './lazyWithRetry';
 import { useAuthStore } from '../store/authStore';
@@ -16,14 +16,33 @@ const CareerLabWorkspace = lazyWithRetry(() => import('../workspaces/CareerLabWo
 const ActivityWorkspace = lazyWithRetry(() => import('../workspaces/ActivityWorkspace/ActivityWorkspace'));
 const PortfolioWorkspace = lazyWithRetry(() => import('../workspaces/PortfolioWorkspace/PortfolioWorkspace'));
 const PublicPortfolioPage = lazyWithRetry(() => import('../workspaces/PortfolioWorkspace/PublicPortfolioPage'));
-const CareersPage = lazyWithRetry(() => import('../features/careers/components/CareersPage'));
+const CareerIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/CareerIntelligenceWorkspace/CareerIntelligenceWorkspace'));
 const LearningJourneyWorkspace = lazyWithRetry(() => import('../workspaces/LearningJourneyWorkspace/LearningJourneyWorkspace'));
 const AnalyticsWorkspace = lazyWithRetry(() => import('../workspaces/AnalyticsWorkspace/AnalyticsWorkspace'));
+const AICareerArchitectWorkspace = lazyWithRetry(() => import('../workspaces/AICareerArchitectWorkspace/AICareerArchitectWorkspace'));
 const SettingsWorkspace = lazyWithRetry(() => import('../workspaces/SettingsWorkspace/SettingsWorkspace'));
+const PlatformDiagnosticsWorkspace = lazyWithRetry(() => import('../workspaces/PlatformDiagnosticsWorkspace/PlatformDiagnosticsWorkspace'));
+const KnowledgeGraphExplorerWorkspace = lazyWithRetry(() => import('../workspaces/KnowledgeGraphExplorerWorkspace/KnowledgeGraphExplorerWorkspace'));
+const EventMonitoringConsoleWorkspace = lazyWithRetry(() => import('../workspaces/EventMonitoringConsoleWorkspace/EventMonitoringConsoleWorkspace'));
+const AIFeatureExplorerWorkspace = lazyWithRetry(() => import('../workspaces/AIFeatureExplorerWorkspace/AIFeatureExplorerWorkspace'));
+const AIOperationsCenterWorkspace = lazyWithRetry(() => import('../workspaces/AIOperationsCenterWorkspace/AIOperationsCenterWorkspace'));
+const GitHubIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/GitHubIntelligenceWorkspace/GitHubIntelligenceWorkspace'));
+const LinkedInIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/LinkedInIntelligenceWorkspace/LinkedInIntelligenceWorkspace'));
+const PortfolioIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/PortfolioIntelligenceWorkspace/PortfolioIntelligenceWorkspace'));
+const CodingIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/CodingIntelligenceWorkspace/CodingIntelligenceWorkspace'));
+const OpenSourceIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/OpenSourceIntelligenceWorkspace/OpenSourceIntelligenceWorkspace'));
+const ProfessionalBrandWorkspace = lazyWithRetry(() => import('../workspaces/ProfessionalBrandWorkspace/ProfessionalBrandWorkspace'));
+const ProfessionalDigitalTwinWorkspace = lazyWithRetry(() => import('../workspaces/ProfessionalDigitalTwinWorkspace/ProfessionalDigitalTwinWorkspace'));
+const CareerPlanningAgentWorkspace = lazyWithRetry(() => import('../workspaces/CareerPlanningAgentWorkspace/CareerPlanningAgentWorkspace'));
 const JobSearchAgentWorkspace = lazyWithRetry(() => import('../workspaces/JobSearchAgentWorkspace/JobSearchAgentWorkspace'));
+const LearningAgentWorkspace = lazyWithRetry(() => import('../workspaces/LearningAgentWorkspace/LearningAgentWorkspace'));
+const ResumeOptimizationAgentWorkspace = lazyWithRetry(() => import('../workspaces/ResumeOptimizationAgentWorkspace/ResumeOptimizationAgentWorkspace'));
 const InterviewPrepAgentWorkspace = lazyWithRetry(() => import('../workspaces/InterviewPrepAgentWorkspace/InterviewPrepAgentWorkspace'));
+const NetworkingAgentWorkspace = lazyWithRetry(() => import('../workspaces/NetworkingAgentWorkspace/NetworkingAgentWorkspace'));
 const OpportunityDiscoveryWorkspace = lazyWithRetry(() => import('../workspaces/OpportunityDiscoveryWorkspace/OpportunityDiscoveryWorkspace'));
 const AIOrchestratorDashboard = lazyWithRetry(() => import('../workspaces/AIOrchestratorDashboard/AIOrchestratorDashboard'));
+const PersonalMemoryWorkspace = lazyWithRetry(() => import('../workspaces/PersonalMemoryWorkspace/PersonalMemoryWorkspace'));
+const CareerOSDashboard = lazyWithRetry(() => import('../workspaces/CareerOSDashboard/CareerOSDashboard'));
 const MarketEvidencePage = lazyWithRetry(() => import('../features/market/components/MarketEvidencePage'));
 const SalaryInsightsPage = lazyWithRetry(() => import('../features/market/components/SalaryInsightsPage'));
 const ApplicationHistoryPage = lazyWithRetry(() => import('../features/applications/components/ApplicationHistoryPage'));
@@ -41,23 +60,24 @@ const CareerIdentityWorkspace = lazyWithRetry(() => import('../workspaces/Career
 import LoginForm from '../features/auth/components/LoginForm';
 import RegisterForm from '../features/auth/components/RegisterForm';
 const ResumePage = lazyWithRetry(() => import('../features/resume/components/ResumePage'));
-const SkillsPage = lazyWithRetry(() => import('../features/skills/components/SkillsPage'));
+const SkillIntelligencePage = lazyWithRetry(() => import('../features/skills/components/SkillIntelligencePage'));
 const CareerReadinessPage = lazyWithRetry(() => import('../features/careers/components/CareerReadinessPage'));
 
 const RecommendationPage = lazyWithRetry(() => import('../features/recommendations/components/RecommendationPage'));
 
 // Suspense Fallback Wrapper
-const WorkspaceSuspense: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Routes share this wrapper, so React keeps one boundary across navigation; the path resets it
-  const { pathname } = useLocation();
-  return (
-    <ErrorBoundary resetKey={pathname}>
-      <Suspense fallback={<PageSkeleton label="Loading" />}>{children}</Suspense>
-    </ErrorBoundary>
-  );
-};
+const WorkspaceSuspense: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <ErrorBoundary>
+    <Suspense
+      fallback={<PageSkeleton label="Loading" />}
+    >
+      {children}
+    </Suspense>
+  </ErrorBoundary>
+);
 
 import LandingPage from '../features/landing/LandingPage';
+import { DemoWorkspace } from '../components/common/IllustrativeNotice';
 
 // Root redirect handler based on authentication status
 const RootRedirect: React.FC = () => {
@@ -126,7 +146,7 @@ export const router = createBrowserRouter([
             path: '/careers',
             element: (
               <WorkspaceSuspense>
-                <CareersPage />
+                <CareerIntelligenceWorkspace />
               </WorkspaceSuspense>
             ),
           },
@@ -179,9 +199,12 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            // The assistant is a chat panel on every page now; the old address opens it over Home
             path: '/ai',
-            element: <Navigate to="/home" replace state={{ openAssistant: true }} />,
+            element: (
+              <WorkspaceSuspense>
+                <AICareerArchitectWorkspace />
+              </WorkspaceSuspense>
+            ),
           },
           {
             path: '/profile',
@@ -211,7 +234,7 @@ export const router = createBrowserRouter([
             path: '/skills',
             element: (
               <WorkspaceSuspense>
-                <SkillsPage />
+                <SkillIntelligencePage />
               </WorkspaceSuspense>
             ),
           },
@@ -224,10 +247,157 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            path: '/diagnostics',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <PlatformDiagnosticsWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/graph',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <KnowledgeGraphExplorerWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/events',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <EventMonitoringConsoleWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/features',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <AIFeatureExplorerWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/ops',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <AIOperationsCenterWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/github',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <GitHubIntelligenceWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/linkedin',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <LinkedInIntelligenceWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            // The illustrative mock-up that used to answer /portfolio; the real portfolio has that address now
+            path: '/portfolio-demo',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <PortfolioIntelligenceWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/coding',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <CodingIntelligenceWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/opensource',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <OpenSourceIntelligenceWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/brand',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <ProfessionalBrandWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/digital-twin',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <ProfessionalDigitalTwinWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/agent',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <CareerPlanningAgentWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
             path: '/job-agent',
             element: (
               <WorkspaceSuspense>
                 <JobSearchAgentWorkspace />
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/learning-agent',
+            element: (
+              <WorkspaceSuspense>
+                <LearningAgentWorkspace />
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/resume-agent',
+            element: (
+              <WorkspaceSuspense>
+                <ResumeOptimizationAgentWorkspace />
               </WorkspaceSuspense>
             ),
           },
@@ -244,6 +414,24 @@ export const router = createBrowserRouter([
             element: (
               <WorkspaceSuspense>
                 <InterviewPrepAgentWorkspace />
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/networking-agent',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <NetworkingAgentWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/opportunity-agent',
+            element: (
+              <WorkspaceSuspense>
+                <OpportunityDiscoveryWorkspace />
               </WorkspaceSuspense>
             ),
           },
@@ -348,6 +536,26 @@ export const router = createBrowserRouter([
             element: (
               <WorkspaceSuspense>
                 <AIOrchestratorDashboard />
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/memory',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <PersonalMemoryWorkspace />
+                </DemoWorkspace>
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/career-os',
+            element: (
+              <WorkspaceSuspense>
+                <DemoWorkspace>
+                  <CareerOSDashboard />
+                </DemoWorkspace>
               </WorkspaceSuspense>
             ),
           },

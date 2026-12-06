@@ -18,8 +18,7 @@ export const EVIDENCE_POINTS = {
   assessment: 15
 } as const;
 
-/** Points for the nth piece of evidence of one kind (0-based): repeats earn less, then level off. */
-export const stepped = (steps: readonly number[], occurrence: number): number =>
+const stepped = (steps: readonly number[], occurrence: number): number =>
   steps[Math.min(occurrence, steps.length - 1)];
 
 export class EvidenceCalculator {
@@ -47,9 +46,9 @@ export class EvidenceCalculator {
     let score = 0;
     const evidences: IEvidence[] = [];
     const recordedAt = new Date();
-    const names = [canonicalName, ...aliases].map(t => t.toLowerCase().trim());
-    // A multi-word skill is often written without its spaces ("PowerBI" for "Power BI")
-    const searchTerms = [...new Set([...names, ...names.map(t => t.replace(/\s+/g, ''))])].filter(Boolean);
+    const searchTerms = [
+      ...new Set([canonicalName, ...aliases].map(t => t.toLowerCase().trim()))
+    ].filter(Boolean);
 
     // Whole-term match: "Java" must not match "JavaScript", "C" must not match "C++".
     // Lookarounds are used instead of \b so terms such as "C++" and ".NET" still match.

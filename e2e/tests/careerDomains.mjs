@@ -52,7 +52,6 @@ export async function run({ webUrl, apiUrl }) {
       const qa = matches.find((m) => m.careerId.title === 'QA Automation Engineer');
       expect(qa && qa.matchScore > 0, `QA Automation Engineer not matched: ${matches.map((m) => m.careerId.title).join(', ')}`);
       await gotoAndSettle(page, `${webUrl}/careers`, 2500);
-      await page.getByTestId('career-list').getByRole('button', { name: /QA Automation Engineer/ }).click();
       const note = page.getByTestId('career-source-note').first();
       await note.waitFor({ timeout: 15_000 });
       expect(/O\*NET-SOC 15-1253\.00/.test(await note.innerText()) && /not a measure of hiring demand in India/.test(await note.innerText()), 'the source caveat is missing on the card');
@@ -60,7 +59,7 @@ export async function run({ webUrl, apiUrl }) {
     });
 
     await t.step('the domains page shows the stored matches, not a separate preview', async () => {
-      await page.getByRole('link', { name: /More career domains/i }).first().click();
+      await page.getByRole('link', { name: /More Career Domains/ }).first().click();
       await page.waitForURL('**/career-domains', { timeout: 15_000 });
       await page.getByTestId('domain-matches').waitFor({ timeout: 15_000 });
       expect((await page.getByTestId('preview-banner').count()) === 0, 'the old preview banner is still shown');

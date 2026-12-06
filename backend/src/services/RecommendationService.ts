@@ -3,6 +3,7 @@ import { Recommendation, RecommendationStatus } from '../models/Recommendation.j
 import { RecommendationHistory } from '../models/RecommendationHistory.js';
 import { LearningResource } from '../models/LearningResource.js';
 import { ProjectTemplate } from '../models/ProjectTemplate.js';
+import { Certification } from '../models/Certification.js';
 import logger from '../config/logger.js';
 import { LEARNING_RESOURCES } from '../seed/learningResources.js';
 import { AppError } from '../middlewares/errorHandler.js';
@@ -107,6 +108,17 @@ class RecommendationService {
           difficulty: 'Intermediate',
           estimatedTime: '8 hours',
           expectedOutcome: 'Automated deployment workflow'
+        }
+      ]);
+
+      await Certification.insertMany([
+        {
+          title: 'AWS Certified Solutions Architect - Associate',
+          provider: 'Amazon Web Services',
+          targetSkills: ['AWS', 'Cloud Architecture'],
+          difficulty: 'Intermediate',
+          estimatedTime: '2 months',
+          url: 'https://aws.amazon.com/certification/'
         }
       ]);
 

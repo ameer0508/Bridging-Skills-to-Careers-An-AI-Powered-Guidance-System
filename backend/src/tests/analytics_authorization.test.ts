@@ -1,17 +1,22 @@
 import './setupEnv.js';
 import assert from 'node:assert/strict';
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { pathToFileURL } from 'node:url';
 import jwt from 'jsonwebtoken';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import AIClientService from '../services/AIClientService.js';
 import CareerService from '../services/CareerService.js';
+import { ACTING_USER_HEADER, INTERNAL_KEY_HEADER } from '../services/aiHttp.js';
 import { ensureFakeAiService } from './helpers/fakeAiService.js';
 import { startHttpHarness, resumeForm, type HttpHarness } from './helpers/httpHarness.js';
 
 /**
  * Analytics authorization. The dashboard analytics take the user only from the verified access
  * token: no token, a forged or tampered token, or a user id in the query or body never yields
- * another user's analytics.
+ * another user's analytics. Calls to the AI service's analytics route name the authenticated
+ * user as the acting user, so that service can refuse a body user id that is someone else's.
  */
 
 const RESUME = [
@@ -35,8 +40,40 @@ async function uploadAndWait(h: HttpHarness, token: string) {
   assert.fail('resume was not processed in time');
 }
 
+async function checkAiServiceCallNamesTheActingUser() {
+  const seen: Array<{ path: string; headers: http.IncomingHttpHeaders; body: any }> = [];
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', c => (raw += c));
+    req.on('end', () => {
+      seen.push({ path: req.url || '', headers: req.headers, body: raw ? JSON.parse(raw) : null });
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ success: true, provider: 'stand-in', data: {} }));
+    });
+  });
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  const original = process.env.AI_SERVICE_URL;
+  process.env.AI_SERVICE_URL = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  try {
+    const userId = '64b000000000000000000001';
+    await AIClientService.generateAnalytics(userId, []);
+    const call = seen.find(s => s.path === '/api/v1/analytics/insights');
+    assert.ok(call, 'analytics request sent');
+    assert.equal(call.body.user_id, userId);
+    assert.equal(call.headers[ACTING_USER_HEADER.toLowerCase()], userId, 'acting user equals the body user');
+    assert.ok(call.headers[INTERNAL_KEY_HEADER.toLowerCase()], 'service key still sent');
+  } finally {
+    if (original === undefined) delete process.env.AI_SERVICE_URL;
+    else process.env.AI_SERVICE_URL = original;
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+}
+
 export async function runAnalyticsAuthorizationTests() {
   console.log('🧪 Running Analytics Authorization Tests (HTTP)...');
+
+  await checkAiServiceCallNamesTheActingUser();
+  console.log('  ✓ AI-service analytics calls name the body user as the acting user and keep the service key');
 
   await ensureFakeAiService();
   await CareerService.seedInitialTaxonomy();

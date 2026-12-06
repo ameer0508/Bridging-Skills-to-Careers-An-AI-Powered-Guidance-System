@@ -36,17 +36,17 @@ export async function run({ webUrl, apiUrl, aiControl }) {
   let matches = [];
 
   const openDetails = async (title) => {
-    // The explanation now sits in the career's detail panel, under "Explain this match in plain words"
     await gotoAndSettle(page, `${webUrl}/careers`, 2000);
-    await page.getByTestId('career-list').getByRole('button', { name: new RegExp(title) }).first().click();
-    const dialog = page.getByTestId('career-detail');
-    await dialog.getByRole('heading', { name: title }).waitFor({ timeout: 10_000 });
-    await dialog.getByText('Explain this match in plain words').click();
+    await page.getByRole('button', { name: `Explain ${title}` }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor({ timeout: 10_000 });
     if (AI_ON) await dialog.getByTestId('career-explanation').waitFor({ timeout: 10_000 });
+    else await dialog.getByRole('heading').first().waitFor({ timeout: 10_000 });
     return dialog;
   };
   const closeDialog = async () => {
-    await page.getByTestId('career-detail').getByText('Explain this match in plain words').click();
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog').waitFor({ state: 'detached', timeout: 10_000 });
   };
 
   try {
@@ -72,9 +72,9 @@ export async function run({ webUrl, apiUrl, aiControl }) {
     const second = () => matches[1];
 
     if (!AI_ON) {
-      await t.step('AI wording off (default): the career detail shows the verified breakdown and no AI panel', async () => {
+      await t.step('AI wording off (default): the career dialog shows the verified breakdown and no AI panel', async () => {
         const dialog = await openDetails(first().careerId.title);
-        expect((await dialog.getByTestId('career-match').innerText()).trim() === `${first().matchScore}%`, 'the verified score is shown');
+        expect((await dialog.getByRole('heading').first().innerText()).includes(`${first().matchScore}% match`), 'the verified score is shown');
         await page.waitForTimeout(1000);
         expect((await dialog.getByTestId('career-explanation').count()) === 0, 'no explanation panel');
         expect((await dialog.getByRole('button', { name: 'Explain with local AI' }).count()) === 0, 'no AI button');
@@ -93,7 +93,7 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       const dialog = await openDetails(first().careerId.title);
       const button = dialog.getByRole('button', { name: 'Explain with local AI' });
       await button.waitFor({ timeout: 10_000 });
-      expect((await dialog.getByTestId('career-match').innerText()).trim() === `${first().matchScore}%`, 'the verified score is shown');
+      expect((await dialog.getByRole('heading').first().innerText()).includes(`${first().matchScore}% match`), 'the verified score is shown');
       expect((await modelCalls()) === 0 && posts.length === 0, 'no explanation was requested');
       await closeDialog();
     });
@@ -124,14 +124,14 @@ export async function run({ webUrl, apiUrl, aiControl }) {
       expect((await dialog.getByTestId('explanation-attribution').innerText()).includes('Written by local AI · fake-explainer'), 'provider and model label');
       expect(/can contain mistakes/.test(await dialog.getByTestId('explanation-warning').innerText()), 'the warning');
       expect(await page.evaluate(() => document.activeElement?.textContent?.trim() === 'Local AI explanation'), 'focus moved to the explanation');
-      expect((await dialog.getByTestId('career-match').innerText()).trim() === `${first().matchScore}%`, 'score unchanged');
+      expect((await dialog.getByRole('heading').first().innerText()).includes(`${first().matchScore}% match`), 'score unchanged');
       const stored = (await api('GET', '/careers/matches')).data.matches.find((m) => m.careerId._id === first().careerId._id);
       expect(stored.matchScore === first().matchScore && JSON.stringify(stored.breakdown) === JSON.stringify(first().breakdown), 'the stored match is unchanged');
       expect((await modelCalls()) === 1, 'one model call');
     });
 
     await t.step('keyboard: the facts given to the model can be inspected', async () => {
-      const dialog = page.getByTestId('career-detail');
+      const dialog = page.getByRole('dialog');
       const summary = dialog.getByRole('button', { name: 'Facts given to the model' });
       await summary.focus();
       await page.keyboard.press('Enter');

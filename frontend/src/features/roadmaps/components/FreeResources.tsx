@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BookOpen, ExternalLink } from 'lucide-react';
 import apiClient from '../../../lib/axios';
 import { EmptyState, ErrorNote, Loading, Note } from '../../../design/aurora/labUi';
-import { errorText, labelClass, panelClass, quietButton } from '../../../design/sb/labStyles';
+import { errorText, labelClass, panelClass, quietButton } from '../../../design/aurora/labStyles';
 
 /** Shapes mirror backend/src/services/LearningResourceService.ts. */
 type MyStatus = 'saved' | 'done' | null;
@@ -42,10 +42,10 @@ export const FreeResourcesPanel: React.FC<{ careerId: string }> = ({ careerId })
 
   const heading = (
     <div className="flex items-start gap-3">
-      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sb-accent-soft text-sb-accent"><BookOpen className="h-5 w-5" aria-hidden="true" /></span>
+      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-aurora-violet/[0.08] text-aurora-violet"><BookOpen className="h-5 w-5" aria-hidden="true" /></span>
       <div className="space-y-1">
-        <h2 id="free-resources-heading" className="font-sb-heading text-lg font-bold text-sb-ink">Free resources for your gaps</h2>
-        <p className="text-sm text-sb-muted">Official documentation and first-party tutorials on other sites, listed for the skills you have not yet shown in use.</p>
+        <h2 id="free-resources-heading" className="font-heading text-lg font-bold text-aurora-ink">Free resources for your gaps</h2>
+        <p className="text-sm text-aurora-muted">Official documentation and first-party tutorials on other sites, listed for the skills you have not yet shown in use.</p>
       </div>
     </div>
   );
@@ -76,16 +76,16 @@ export const FreeResourcesPanel: React.FC<{ careerId: string }> = ({ careerId })
       ) : (
         <ul className="space-y-3">
           {data.groups.map((group) => (
-            <li key={group.skill} className="p-4 rounded-2xl bg-sb-page border border-sb-line space-y-2" data-testid="resource-group" data-skill={group.skill}>
-              <h3 className="text-sm font-bold text-sb-ink">{group.skill} <span className="text-[11px] font-normal text-sb-muted">({group.importance})</span></h3>
+            <li key={group.skill} className="p-4 rounded-2xl bg-aurora-canvas/60 border border-aurora-line space-y-2" data-testid="resource-group" data-skill={group.skill}>
+              <h3 className="text-sm font-bold text-aurora-ink">{group.skill} <span className="text-[11px] font-normal text-aurora-muted">({group.importance})</span></h3>
               <ul className="grid gap-2 md:grid-cols-2">
                 {group.resources.map((resource) => (
-                  <li key={resource.id} className="space-y-2 rounded-2xl border border-sb-line bg-white p-3.5" data-testid="resource" data-status={resource.myStatus ?? 'none'}>
-                    <a href={resource.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-start gap-1.5 text-sm font-semibold text-sb-accent underline-offset-2 hover:underline">
+                  <li key={resource.id} className="space-y-2 rounded-2xl border border-aurora-line bg-white p-3.5 shadow-aurora-sm" data-testid="resource" data-status={resource.myStatus ?? 'none'}>
+                    <a href={resource.url} target="_blank" rel="noopener noreferrer nofollow" className="inline-flex items-start gap-1.5 text-sm font-semibold text-aurora-indigo underline-offset-2 hover:underline">
                       <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       {resource.title} (opens {resource.host} in a new tab)
                     </a>
-                    <p className="text-[11px] text-sb-muted">
+                    <p className="text-[11px] text-aurora-muted">
                       {resource.provider}, {resource.type.toLowerCase()}, {resource.difficulty.toLowerCase()}. Third-party site. {resource.cost}.
                     </p>
                     <div className="flex flex-wrap gap-2">
@@ -121,7 +121,7 @@ export const FreeResourcesPanel: React.FC<{ careerId: string }> = ({ careerId })
       {data.hasProfile && data.withoutResources.length > 0 && (
         <div className="space-y-1" data-testid="resources-missing">
           <h3 className={labelClass}>No resource in the catalogue</h3>
-          <p className="text-sm text-sb-muted">{data.withoutResources.join(', ')}. These are still gaps; the catalogue simply has nothing listed for them.</p>
+          <p className="text-sm text-aurora-muted">{data.withoutResources.join(', ')}. These are still gaps; the catalogue simply has nothing listed for them.</p>
         </div>
       )}
 

@@ -7,7 +7,6 @@ import MultilingualService, { SUPPORTED_RESUME_LANGUAGES } from '../services/lan
 import { UI_LANGUAGES } from '../models/LanguageSettings.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { decodeUploadName } from '../utils/uploadFileName.js';
-import { handle, parse, userIdOf } from '../utils/requestHelpers.js';
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: env.UPLOAD_MAX_SIZE, files: 1 } }).single('file');
 const ALLOWED = new Set(['.pdf', '.docx', '.txt']);
@@ -28,6 +27,25 @@ export const languageFileUpload = (req: Request, res: Response, next: NextFuncti
 const textSchema = z.object({ text: z.string().trim().min(20, 'needs at least 20 characters').max(100_000) }).strict();
 const settingsSchema = z.object({ uiLanguage: z.enum(UI_LANGUAGES) }).strict();
 
+function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, input: unknown): T {
+  const parsed = schema.safeParse(input ?? {});
+  if (!parsed.success) {
+    throw new AppError(`Invalid request: ${parsed.error.issues.map(i => `${i.path.join('.') || 'body'} ${i.message}`).join('; ')}`, 400, 'VALIDATION_ERROR');
+  }
+  return parsed.data;
+}
+
+const userIdOf = (req: Request): string => {
+  const userId = req.user?.userId;
+  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
+  return userId;
+};
+
+type Handler = (req: Request, res: Response) => Promise<void>;
+const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
+  fn(req, res).catch(next);
+};
+
 /** E5/X1: supported languages, interface language setting and multilingual resume analyses. */
 class LanguageController {
   supported = handle(async (req, res) => {
@@ -41,7 +59,7 @@ class LanguageController {
 
   setSettings = handle(async (req, res) => {
     const userId = userIdOf(req);
-    res.status(200).json({ success: true, data: await MultilingualService.setSettings(userId, parse(settingsSchema, req.body, 'body').uiLanguage) });
+    res.status(200).json({ success: true, data: await MultilingualService.setSettings(userId, parse(settingsSchema, req.body).uiLanguage) });
   });
 
   analyzeFile = handle(async (req, res) => {
@@ -54,7 +72,7 @@ class LanguageController {
 
   analyzeText = handle(async (req, res) => {
     const userId = userIdOf(req);
-    res.status(201).json({ success: true, data: await MultilingualService.analyzeText(userId, parse(textSchema, req.body, 'body').text) });
+    res.status(201).json({ success: true, data: await MultilingualService.analyzeText(userId, parse(textSchema, req.body).text) });
   });
 
   list = handle(async (req, res) => {

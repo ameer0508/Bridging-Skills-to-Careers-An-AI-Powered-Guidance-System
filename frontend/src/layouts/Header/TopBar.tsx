@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Bell, LogOut, Menu, Search, Sparkles, Target, User } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -10,35 +10,35 @@ import apiClient from '../../lib/axios';
 export interface TopBarProps {
   onOpenMobileSidebar?: () => void;
   onOpenCommandPalette?: () => void;
-  onOpenAssistant?: () => void;
 }
 
-/** Page names, grouped as in the sidebar. Pages outside it keep a plain name. */
+/** Page names, grouped as in the sidebar. */
 const ROUTE_TITLES: Record<string, { title: string; group: string }> = {
-  '/home': { title: 'Home', group: 'Your career' },
-  '/resume': { title: 'My profile & resume', group: 'Your career' },
-  '/skills': { title: 'Skills', group: 'Your career' },
-  '/careers': { title: 'Careers', group: 'Your career' },
-  '/roadmap': { title: 'Roadmap', group: 'Your career' },
-  '/interview-agent': { title: 'Interview prep', group: 'Your career' },
-  '/interviews': { title: 'Interview prep', group: 'Your career' },
-  '/job-agent': { title: 'Jobs', group: 'Your career' },
-  '/career-lab': { title: 'Career Lab', group: 'Tools' },
-  '/portfolio': { title: 'Portfolio', group: 'Tools' },
-  '/exams': { title: 'Exam practice', group: 'Tools' },
-  '/recommendations': { title: 'Recommendations', group: 'More' },
-  '/readiness': { title: 'Career readiness', group: 'More' },
-  '/career-domains': { title: 'More career domains', group: 'More' },
-  '/resume-language': { title: 'Resume language check', group: 'More' },
-  '/activity': { title: 'Learning activity', group: 'More' },
-  '/analytics': { title: 'Progress analytics', group: 'More' },
-  '/opportunities': { title: 'Job search', group: 'More' },
-  '/applications': { title: 'Applications', group: 'More' },
-  '/application-outcomes': { title: 'Application outcomes', group: 'More' },
-  '/employer-postings': { title: 'Employer postings', group: 'More' },
-  '/orchestrator': { title: 'Agent orchestrator', group: 'More' },
-  '/market': { title: 'Market evidence', group: 'More' },
-  '/market/salaries': { title: 'Salary insights', group: 'More' },
+  '/home': { title: 'Command Center', group: 'Overview' },
+  '/ai': { title: 'AI Command Center', group: 'Overview' },
+  '/recommendations': { title: 'Recommendations', group: 'Overview' },
+  '/resume': { title: 'Resume Intelligence', group: 'Discover' },
+  '/skills': { title: 'Skill Intelligence', group: 'Discover' },
+  '/careers': { title: 'Career Intelligence', group: 'Discover' },
+  '/readiness': { title: 'Career Readiness', group: 'Discover' },
+  '/career-lab': { title: 'Career Lab', group: 'Discover' },
+  '/career-domains': { title: 'More Career Domains', group: 'Discover' },
+  '/resume-language': { title: 'Resume Language Check', group: 'Discover' },
+  '/roadmap': { title: 'Learning Roadmap', group: 'Learn & build' },
+  '/activity': { title: 'Learning Activity', group: 'Learn & build' },
+  '/portfolio': { title: 'Portfolio', group: 'Learn & build' },
+  '/exams': { title: 'Exam Practice', group: 'Learn & build' },
+  '/analytics': { title: 'Progress Analytics', group: 'Learn & build' },
+  '/interview-agent': { title: 'Interview Prep', group: 'Practice & apply' },
+  '/interviews': { title: 'Interviews', group: 'Practice & apply' },
+  '/job-agent': { title: 'Job Search', group: 'Practice & apply' },
+  '/opportunities': { title: 'Job Search', group: 'Practice & apply' },
+  '/applications': { title: 'Applications', group: 'Practice & apply' },
+  '/application-outcomes': { title: 'Application Outcomes', group: 'Practice & apply' },
+  '/employer-postings': { title: 'Employer Postings', group: 'Practice & apply' },
+  '/orchestrator': { title: 'Agent Orchestrator', group: 'Practice & apply' },
+  '/market': { title: 'Market Evidence', group: 'Market' },
+  '/market/salaries': { title: 'Salary Insights', group: 'Market' },
   '/ai-observability': { title: 'AI Observability', group: 'Administration' },
   '/profile': { title: 'Profile & Settings', group: 'Account' },
   '/settings': { title: 'Settings', group: 'Account' },
@@ -48,9 +48,9 @@ const titleFor = (path: string) =>
   ROUTE_TITLES[path] ?? Object.entries(ROUTE_TITLES).find(([route]) => route !== '/' && path.startsWith(`${route}/`))?.[1] ?? { title: 'SkillBridge', group: 'Workspace' };
 
 const iconButton =
-  'relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-sb-muted transition-colors hover:bg-sb-page hover:text-sb-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-accent';
+  'relative inline-flex h-10 w-10 items-center justify-center rounded-full text-aurora-muted transition-colors hover:bg-white hover:text-aurora-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-violet';
 
-export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenCommandPalette, onOpenAssistant }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenCommandPalette }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const reduce = useReducedMotion();
@@ -81,14 +81,14 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenComma
   }, [menuOpen]);
 
   return (
-    <header className="sb-ui sticky top-0 z-30 flex h-16 shrink-0 items-center justify-between gap-3 border-b border-sb-line bg-white px-4 font-sb-body md:px-6">
+    <header className="sb-aurora sticky top-0 z-30 flex h-[72px] shrink-0 items-center justify-between gap-3 border-b border-aurora-line/70 bg-aurora-canvas/80 px-4 backdrop-blur-xl md:px-6">
       <div className="flex min-w-0 items-center gap-2">
         <button type="button" onClick={onOpenMobileSidebar} aria-label="Open navigation" className={`${iconButton} lg:hidden`}>
           <Menu className="h-5 w-5" aria-hidden />
         </button>
         <div className="min-w-0">
-          <p className="hidden text-xs font-medium text-sb-muted sm:block">{current.group}</p>
-          <p className="truncate font-sb-heading text-base font-semibold text-sb-ink sm:text-lg">{current.title}</p>
+          <p className="hidden text-[11px] font-bold uppercase tracking-[0.14em] text-aurora-muted sm:block">{current.group}</p>
+          <p className="truncate font-heading text-lg font-extrabold tracking-tight text-aurora-ink sm:text-xl">{current.title}</p>
         </div>
       </div>
 
@@ -97,22 +97,24 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenComma
           type="button"
           onClick={onOpenCommandPalette}
           aria-label="Search pages"
-          className="hidden h-10 items-center gap-2 rounded-[10px] border border-sb-line-strong bg-white px-3 text-sm text-sb-muted transition-colors hover:bg-sb-page hover:text-sb-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-accent md:inline-flex"
+          className="hidden h-10 items-center gap-2 rounded-full border border-aurora-line bg-white px-4 text-sm text-aurora-muted shadow-aurora-sm transition-colors hover:border-aurora-lavender hover:text-aurora-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-violet md:inline-flex"
         >
           <Search className="h-4 w-4" aria-hidden />
           <span>Search</span>
-          <kbd className="rounded-md border border-sb-line bg-sb-page px-1.5 py-0.5 font-sans text-[10px] font-semibold text-sb-muted">Ctrl K</kbd>
+          <kbd className="rounded-md border border-aurora-line bg-aurora-canvas px-1.5 py-0.5 font-sans text-[10px] font-semibold text-aurora-muted">Ctrl K</kbd>
         </button>
         <button type="button" onClick={onOpenCommandPalette} aria-label="Search pages" className={`${iconButton} md:hidden`}>
           <Search className="h-[18px] w-[18px]" aria-hidden />
         </button>
-        <button
-          type="button"
-          onClick={onOpenAssistant}
-          className="hidden h-10 items-center gap-2 rounded-[10px] border border-sb-line-strong bg-white px-3 text-sm font-semibold text-sb-ink transition-colors hover:bg-sb-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-accent sm:inline-flex"
+        <Link
+          to="/ai"
+          className="hidden h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white shadow-aurora-md transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-violet focus-visible:ring-offset-2 [background:var(--aurora-gradient-action)] sm:inline-flex"
         >
-          <Sparkles className="h-4 w-4 text-sb-accent" aria-hidden /> Ask the assistant
-        </button>
+          <Sparkles className="h-4 w-4" aria-hidden /> Ask the assistant
+        </Link>
+        <Link to="/ai" aria-label="Ask the assistant" className={`${iconButton} sm:hidden`}>
+          <Sparkles className="h-[18px] w-[18px] text-aurora-violet" aria-hidden />
+        </Link>
         <button
           type="button"
           aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
@@ -123,7 +125,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenComma
         >
           <Bell className="h-[18px] w-[18px]" aria-hidden />
           {/* Shown only when there really is something unread */}
-          {unreadCount > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-sb-accent ring-2 ring-white" />}
+          {unreadCount > 0 && <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-aurora-violet ring-2 ring-aurora-canvas" />}
         </button>
         <div className="relative" ref={menuRef}>
           <button
@@ -132,7 +134,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenComma
             aria-expanded={menuOpen}
             aria-haspopup="menu"
             aria-label="Account menu"
-            className="rounded-full p-0.5 transition-shadow hover:ring-2 hover:ring-sb-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-accent"
+            className="rounded-full p-0.5 transition-shadow hover:ring-2 hover:ring-aurora-lavender focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-violet"
           >
             <Avatar name={user?.fullName || user?.email} size="sm" />
           </button>
@@ -144,13 +146,13 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenComma
                 animate={reduce ? undefined : { opacity: 1, y: 0, scale: 1 }}
                 exit={reduce ? undefined : { opacity: 0, y: 6, scale: 0.98 }}
                 transition={{ duration: 0.15 }}
-                className="absolute right-0 top-12 z-50 w-64 origin-top-right rounded-sb border border-sb-line bg-white p-2 shadow-lg"
+                className="absolute right-0 top-12 z-50 w-64 origin-top-right rounded-3xl border border-aurora-line bg-white p-2 shadow-aurora-lg"
               >
-                <div className="border-b border-sb-line px-3 pb-3 pt-2">
-                  <p className="truncate text-sm font-semibold text-sb-ink">{user?.fullName || 'Your account'}</p>
-                  <p className="truncate text-xs text-sb-muted">{user?.email}</p>
+                <div className="border-b border-aurora-line px-3 pb-3 pt-2">
+                  <p className="truncate text-sm font-semibold text-aurora-ink">{user?.fullName || 'Your account'}</p>
+                  <p className="truncate text-xs text-aurora-muted">{user?.email}</p>
                   {user?.targetRole && (
-                    <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-sb-accent-soft px-2.5 py-1 text-xs font-semibold text-sb-accent">
+                    <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-aurora-violet/[0.08] px-2.5 py-1 text-xs font-semibold text-aurora-indigo">
                       <Target className="h-3.5 w-3.5" aria-hidden /> Goal: {user.targetRole}
                     </p>
                   )}
@@ -162,9 +164,9 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenComma
                     setMenuOpen(false);
                     navigate('/profile');
                   }}
-                  className="mt-1 flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-sb-ink hover:bg-sb-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-accent"
+                  className="mt-1 flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left text-sm font-medium text-aurora-ink hover:bg-aurora-canvas"
                 >
-                  <User className="h-4 w-4 text-sb-accent" aria-hidden /> Profile & Settings
+                  <User className="h-4 w-4 text-aurora-violet" aria-hidden /> Profile & Settings
                 </button>
                 <button
                   type="button"
@@ -174,7 +176,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenComma
                     clearSession();
                     navigate('/login');
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium text-sb-danger hover:bg-sb-danger-soft focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-accent"
+                  className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 hover:bg-rose-50"
                 >
                   <LogOut className="h-4 w-4" aria-hidden /> Sign Out
                 </button>

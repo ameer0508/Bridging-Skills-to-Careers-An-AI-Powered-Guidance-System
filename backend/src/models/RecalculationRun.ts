@@ -9,8 +9,6 @@ export type RecalculationTrigger =
   | 'roadmap_progress'
   | 'interview_completed'
   | 'taxonomy_changed'
-  // Education or experience level on the profile; they feed readiness
-  | 'profile_changed'
   | 'manual';
 
 /** The derived modules a recalculation can refresh, in dependency order. */

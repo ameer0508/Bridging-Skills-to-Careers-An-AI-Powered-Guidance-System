@@ -9,17 +9,6 @@ export const ROADMAP_ITEM_STATUSES: RoadmapItemStatus[] = [
   'skipped'
 ];
 
-/** What kind of work a roadmap task is. Shown as a tag on the task. */
-export type RoadmapTaskType = 'course' | 'project' | 'skill_check' | 'resume';
-export const ROADMAP_TASK_TYPES: RoadmapTaskType[] = ['course', 'project', 'skill_check', 'resume'];
-
-/** Set on a task that was marked done because the student finished it on another career's roadmap. */
-export interface IRoadmapCarryOver {
-  fromCareerId: Types.ObjectId;
-  fromCareerTitle: string;
-  completedAt?: Date | null;
-}
-
 export interface IRoadmapItem {
   _id?: Types.ObjectId;
   recommendationId?: Types.ObjectId;
@@ -38,12 +27,6 @@ export interface IRoadmapItem {
   actionLink?: string;
   startedAt?: Date;
   completedAt?: Date;
-  taskType?: RoadmapTaskType;
-  /** Middle of the effort range (docs/SCORING.md, roadmap schedule); see hoursBasis. */
-  estimatedHours?: number | null;
-  /** "catalogue": the resource states its hours. "assumption": the planning range for the kind of task. */
-  hoursBasis?: 'catalogue' | 'assumption';
-  carriedOver?: IRoadmapCarryOver | null;
 }
 
 export interface IRoadmapPhase {
@@ -86,21 +69,7 @@ const RoadmapItemSchema = new Schema<IRoadmapItem>({
   targetSkill: { type: String, default: '' },
   actionLink: { type: String, default: '' },
   startedAt: { type: Date },
-  completedAt: { type: Date },
-  taskType: { type: String, enum: ROADMAP_TASK_TYPES },
-  estimatedHours: { type: Number, default: null },
-  hoursBasis: { type: String, enum: ['catalogue', 'assumption'] },
-  carriedOver: {
-    type: new Schema<IRoadmapCarryOver>(
-      {
-        fromCareerId: { type: Schema.Types.ObjectId, ref: 'Career', required: true },
-        fromCareerTitle: { type: String, default: '' },
-        completedAt: { type: Date, default: null }
-      },
-      { _id: false }
-    ),
-    default: null
-  }
+  completedAt: { type: Date }
 });
 
 const RoadmapPhaseSchema = new Schema<IRoadmapPhase>({

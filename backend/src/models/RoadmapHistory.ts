@@ -5,8 +5,6 @@ export interface IRoadmapChanges {
   removed: Array<{ title: string; targetSkill: string; reason: 'evidenced' | 'no_longer_recommended' }>;
   /** Items the user had started or finished that were carried over. */
   preserved: number;
-  /** Tasks marked done because they were finished on another career's roadmap. */
-  carriedOver?: Array<{ title: string; fromCareerTitle: string }>;
 }
 
 export interface IRoadmapHistory extends Document<Types.ObjectId> {

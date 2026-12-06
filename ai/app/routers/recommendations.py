@@ -6,6 +6,7 @@ from app.services.recommendation_service import generate_recommendations_via_ai
 router = APIRouter(prefix="/api/v1/recommendations", tags=["Recommendations"])
 
 @router.post("/generate")
+@router.post("/explain")
 def generate_recommendations(request: RecommendationRequest):
     """
     Generates explainable, personalized recommendations across 10 categories

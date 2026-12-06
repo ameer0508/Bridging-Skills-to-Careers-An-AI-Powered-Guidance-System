@@ -44,6 +44,7 @@
     "eslint-config-prettier": "^9.1.0",
     "globals": "^15.9.0",
     "mongodb-memory-server": "^9.1.8",
+    "prettier": "^3.2.5",
     "tsx": "^4.7.1",
     "typescript": "^5.3.3"
   }

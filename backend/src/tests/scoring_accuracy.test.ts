@@ -8,13 +8,7 @@ import { CAREER_TAXONOMY } from '../seed/careerTaxonomy.js';
 import { extractSkills, lookupSkill } from '../utils/skillLexicon.js';
 import { buildUserSkillIndex } from '../utils/skillMatching.js';
 import EvidenceCalculator from '../services/EvidenceCalculator.js';
-import CareerScoringEngine, {
-  MISSING_REQUIRED_PENALTY,
-  missingRequiredPenalty,
-  requirementCredit
-} from '../services/CareerScoringEngine.js';
-import { gradeCredit, isRelevantBranch, parseGrade, scoreEducation } from '../services/EducationScorer.js';
-import { educationFromResume } from '../services/ReadinessProfileLoader.js';
+import CareerScoringEngine from '../services/CareerScoringEngine.js';
 import ReadinessCalculator from '../services/ReadinessCalculator.js';
 import ExplanationGenerator from '../services/ExplanationGenerator.js';
 import {
@@ -162,10 +156,10 @@ export async function runScoringAccuracyTests() {
   assert.match(none.explanation, /0 of 2 required skills/);
 
   // Partial: React strongly evidenced, Node.js and Docker missing
-  //   possible 2+2+1 = 5; earned 2 x (0.25 + 0.75 x 0.75) = 1.625; penalty 0.3 x 1/2 = 0.15
-  //   score = round(1.625 / 5 x 0.85 x 100) = round(27.6) = 28
+  //   possible 2+2+1 = 5; earned 2 x (0.5 + 0.5 x 0.75) = 1.75; penalty 0.3 x 1/2 = 0.15
+  //   score = round(1.75 / 5 x 0.85 x 100) = 30
   const partial = matchOpportunity(job, buildUserSkillIndex(skills(['React', 75, APPLIED])));
-  assert.equal(partial.score, 28);
+  assert.equal(partial.score, 30);
   assert.deepEqual(partial.matchedSkills, ['React']);
   assert.match(partial.explanation, /1 of 2 required skills \(React\)/);
   assert.match(partial.explanation, /Not found on your resume: Node\.js/);
@@ -178,9 +172,9 @@ export async function runScoringAccuracyTests() {
   assert.equal(full.score, 100);
   assert.deepEqual(full.missingSkills, []);
 
-  // Full coverage but only listed (evidence 10): 0.25 + 0.75 x 0.10 = 0.325 -> 33, and it says why
+  // Full coverage but only listed (evidence 10): 0.5 + 0.5 x 0.10 = 0.55 -> 55, and it says why
   const listedOnly = matchOpportunity(job, buildUserSkillIndex(skills(['React', 10], ['Node.js', 10], ['Docker', 10])));
-  assert.equal(listedOnly.score, 33);
+  assert.equal(listedOnly.score, 55);
   assert.match(listedOnly.explanation, /Listed but not shown in a role or project/);
 
   // Aliases and variants resolve to the same skill
@@ -192,9 +186,9 @@ export async function runScoringAccuracyTests() {
   );
   assert.equal(aliasMatch.score, 100);
 
-  // A related skill counts indirectly at 70% of the credit (SQL via PostgreSQL 100: 0.7 x 1.0 = 70)
+  // A related skill counts indirectly and at a discount (SQL via PostgreSQL: 100 x 0.7 = 70)
   const inferred = matchOpportunity([{ skill: 'SQL', importance: 'required' }], buildUserSkillIndex(skills(['PostgreSQL', 100, APPLIED])));
-  assert.equal(inferred.score, 70, '0.7 x (0.25 + 0.75 x 1.00)');
+  assert.equal(inferred.score, 85, '0.5 + 0.5 x 0.70');
   assert.equal(inferred.requirements[0].status, 'inferred');
   assert.match(inferred.explanation, /SQL \(from PostgreSQL\)/);
 
@@ -275,15 +269,11 @@ export async function runScoringAccuracyTests() {
     Git: 'listed',
     TypeScript: 'applied'
   });
-  // 87 points possible. Credit = 0.25 + 0.75 x evidence; inferred skills earn 0.7 x the source's credit.
-  // Earned: JavaScript 8.53 (15 x 0.7 x credit(React 75)), React 9.75 (12 x 0.8125),
-  // Node.js 9.75, REST APIs 7.5 (12 x 0.625), MongoDB 3.75 (6 x 0.625), Git 2.93 (9 x 0.325),
-  // SQL 2.15 (6 x 0.7 x credit(PostgreSQL 35)), TypeScript 1.88 (3 x 0.625), HTML 0, CSS 0 = 46.23.
-  // No required skill missing, so no penalty. 46.23 / 87 = 53%
-  assert.equal(result.totalScore, 53);
-  const earnedFor = (name: string) => result.breakdown.find(b => b.skillName === name)?.pointsEarned;
-  assert.equal(earnedFor('JavaScript'), 8.53, 'inferred: 70% of the credit React would earn');
-  assert.equal(earnedFor('Git'), 2.93, 'listed only: the 0.25 presence credit + 0.75 x 0.10');
+  // 87 points possible. Earned: JavaScript 11.48 (inferred 53), React 10.5 (75), Node.js 10.5 (75),
+  // REST APIs 9 (50), Git 4.95 (listed 10), MongoDB 4.5 (50), SQL 3.75 (inferred 25),
+  // TypeScript 2.25 (50), HTML 0, CSS 0 = 56.93. No required skill missing, so no penalty.
+  // 56.93 / 87 = 65%
+  assert.equal(result.totalScore, 65);
   assert.equal(result.missingRequiredCount, 0);
   assert.deepEqual(result.missingSkills, ['HTML', 'CSS']);
   assert.equal(result.confidence, 63, '5 of 8 matched requirements rest on applied evidence');
@@ -306,100 +296,12 @@ export async function runScoringAccuracyTests() {
   );
   assert.equal(strongButIncomplete.missingRequiredCount, strongButIncomplete.requiredCount);
   assert.ok(strongButIncomplete.totalScore < 40, `all optional, no required skills scores low (${strongButIncomplete.totalScore})`);
-  // The same penalty applies everywhere: 0.3 x missing required / required
-  assert.equal(missingRequiredPenalty(0, 5), 0);
-  assert.equal(missingRequiredPenalty(1, 2), 0.15);
-  assert.equal(missingRequiredPenalty(3, 3), 0.3);
-  assert.equal(missingRequiredPenalty(0, 0), 0, 'a career with no required skills has no penalty');
-  assert.equal(requirementCredit(0), 0.25, 'having the skill at all earns the presence credit');
-  assert.equal(requirementCredit(100), 1);
-  console.log(`  ✓ Career matching: 0 and 100 are reachable; live-check resume scores ${result.totalScore}% for Full Stack`);
+  console.log(`  ✓ Career matching: 0 and 100 are reachable; live-check resume now scores ${result.totalScore}% for Full Stack (was 26%)`);
 
   // === Readiness ============================================================
   const readiness = ReadinessCalculator.calculate(fullStack, candidate);
   assert.ok(readiness.overallScore < result.totalScore, 'readiness (evidence depth) is stricter than match (coverage)');
   assert.equal(readiness.dimensions.length, 4);
-  const dim = (r: { dimensions: Array<{ name: string; score: number }> }, name: string) =>
-    r.dimensions.find(d => d.name === name)?.score;
-  // Technical uses the match credit (53, no penalty here). Experience: React 12 + Node.js 12 +
-  // REST APIs 12 + MongoDB 6 + TypeScript 3 = 45 of 87 used at work = 52. Projects: React 12 +
-  // Node.js 12 = 24 of 87 = 28. No education recorded = 0.
-  // 53 x 0.5 + 52 x 0.25 + 28 x 0.15 + 0 x 0.1 = 43.7 -> 44
-  assert.equal(dim(readiness, 'Technical Skills'), 53);
-  assert.equal(dim(readiness, 'Professional Experience'), 52);
-  assert.equal(dim(readiness, 'Project Portfolio'), 28);
-  assert.equal(dim(readiness, 'Education & Certifications'), 0, 'nothing is assumed about education');
-  assert.equal(readiness.overallScore, 44);
-
-  // Education: B.Tech (0.4) + Computer Science, relevant to software (0.3) + CGPA 8.62/10, above
-  // the 8.0 full-credit share (0.3) = 1.0; x 0.7 (certifications are the other 0.3) = 70.
-  // 43.7 + 70 x 0.1 = 50.7 -> 51
-  const withEducation = ReadinessCalculator.calculate(fullStack, candidate, {
-    education: { degree: 'B.Tech', branch: 'Computer Science and Engineering', grade: { value: 8.62, scale: 10 } },
-    careerDomain: 'Software Engineering'
-  });
-  assert.equal(dim(withEducation, 'Education & Certifications'), 70);
-  assert.equal(withEducation.overallScore, 51);
-  const unrelatedBranch = ReadinessCalculator.calculate(fullStack, candidate, {
-    education: { degree: 'B.Tech', branch: 'Civil Engineering', grade: { value: 6.5, scale: 10 } },
-    careerDomain: 'Software Engineering'
-  });
-  // 0.4 + 0 + 0.3 x (0.65 - 0.5) / 0.3 = 0.55; x 0.7 = 38.5 -> 39
-  assert.equal(dim(unrelatedBranch, 'Education & Certifications'), 39, 'branch not relevant, grade partly credited');
-
-  // Projects count towards experience for entry-level students, at half credit
-  const backendReqs = requirementsFor('Backend Engineer');
-  const projectOnly = skills(...backendReqs.map(r => [r.skillName, 35, ['resume_projects', 'resume_skills']] as SkillSpec));
-  const fresher = ReadinessCalculator.calculate(backendReqs, projectOnly, { experienceLevel: 'entry' });
-  const experienced = ReadinessCalculator.calculate(backendReqs, projectOnly, { experienceLevel: 'mid' });
-  assert.equal(dim(fresher, 'Professional Experience'), 50, 'every skill used in a project: half the experience credit');
-  assert.equal(dim(experienced, 'Professional Experience'), 0, 'above entry level, projects are not work experience');
-  assert.equal(dim(fresher, 'Project Portfolio'), 100);
-  assert.match(fresher.dimensions[1].detail ?? '', /half credit/);
-  assert.ok(fresher.overallScore > experienced.overallScore);
-
-  // The same missing-required penalty as the match score
-  const noRequired = skills(...backendReqs.filter(r => r.importance !== 'required').map(r => [r.skillName, 100, APPLIED] as SkillSpec));
-  const matchNoRequired = CareerScoringEngine.calculateScore(backendReqs, noRequired);
-  const readyNoRequired = ReadinessCalculator.calculate(backendReqs, noRequired, { experienceLevel: 'mid' });
-  const unpenalised = readyNoRequired.dimensions.reduce((acc, d) => acc + d.score * d.weight, 0);
-  assert.equal(readyNoRequired.overallScore, Math.round(unpenalised * (1 - MISSING_REQUIRED_PENALTY)));
-  assert.equal(matchNoRequired.missingRequiredCount, matchNoRequired.requiredCount);
-
-  // Education helpers
-  assert.deepEqual(parseGrade('CGPA: 8.62/10'), { value: 8.62, scale: 10 });
-  assert.deepEqual(parseGrade('8.62 CGPA'), { value: 8.62, scale: 10 });
-  assert.deepEqual(parseGrade('GPA 3.6/4'), { value: 3.6, scale: 4 });
-  assert.deepEqual(parseGrade('Percentage: 87%'), { value: 87, scale: 100 });
-  assert.equal(parseGrade('First class'), null, 'no number, no grade');
-  assert.equal(parseGrade('GPA 3.6'), null, 'a scale is never guessed');
-  assert.equal(parseGrade('8.62'), null, 'a bare number has no scale');
-  assert.deepEqual(parseGrade('CPI: 9.1'), { value: 9.1, scale: 10 });
-  assert.deepEqual(
-    educationFromResume([{ degree: v('B.Tech'), branch: v('Computer Science'), grade: { value: 8.62, scale: 10, kind: 'CGPA' } }] as never)?.grade,
-    { value: 8.62, scale: 10 },
-    "the parser's structured grade is used"
-  );
-  assert.equal(
-    educationFromResume([{ degree: v('B.Sc'), grade: { value: 3.6, scale: null, kind: 'GPA' } }] as never)?.grade,
-    null,
-    'a grade without a scale counts for nothing'
-  );
-  assert.deepEqual(
-    educationFromResume([{ degree: v('B.E.'), gpa: v('8.1/10') }] as never)?.grade,
-    { value: 8.1, scale: 10 },
-    'older parsed resumes: the gpa text'
-  );
-  assert.equal(educationFromResume([{ institution: v('Example College') }] as never), null, 'no degree or branch: no education');
-  assert.equal(parseGrade('11/10'), null, 'a grade above its scale is refused');
-  assert.equal(gradeCredit({ value: 5, scale: 10 }), 0);
-  assert.equal(gradeCredit({ value: 8, scale: 10 }), 1);
-  assert.equal(isRelevantBranch({ degree: 'B.E.', branch: 'Electronics and Communication' }, 'Electronics & Embedded Systems'), true);
-  assert.equal(isRelevantBranch({ degree: 'B.Tech', branch: 'Information Technology' }, 'Software Engineering'), true);
-  assert.equal(isRelevantBranch({ degree: 'B.Tech', branch: 'Mechanical Engineering' }, 'Software Engineering'), false);
-  assert.equal(isRelevantBranch({ degree: 'B.Sc', branch: 'Physics, and it was fun' }, 'Software Engineering'), false, 'the word "it" is not IT');
-  assert.equal(scoreEducation(null).score, 0);
-  assert.equal(scoreEducation({ degree: '' }).hasDegree, false, 'no degree is assumed');
   assert.match(readiness.interpretation, /5 of 5 required skills/);
   assert.match(readiness.interpretation, /not a prediction of interview or hiring outcomes/);
   assert.ok(!/senior|mid level|entry level/i.test(readiness.tier), 'tiers make no seniority claim');

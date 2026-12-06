@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Any, List, Optional
+from typing import Any, List, Dict, Optional
 from app.schemas.ai_response import UnifiedAIResponse
 
 class BaseAIProvider(ABC):
@@ -34,6 +34,11 @@ class BaseAIProvider(ABC):
         pass
 
     @abstractmethod
+    def normalize_skills(self, raw_skills: List[str], schema_class: Any) -> UnifiedAIResponse:
+        """Normalizes raw skill list into canonical taxonomy matching schema_class."""
+        pass
+
+    @abstractmethod
     def match_career(self, user_skills: List[str], target_role: str, experience_years: float, schema_class: Any) -> UnifiedAIResponse:
         """Calculates career match score and skill delta."""
         pass
@@ -46,6 +51,16 @@ class BaseAIProvider(ABC):
     @abstractmethod
     def generate_recommendations(self, user_skills: List[str], career_goal: str, learning_style: str, schema_class: Any) -> UnifiedAIResponse:
         """Generates personalized action items and learning recommendations."""
+        pass
+
+    @abstractmethod
+    def generate_roadmap(self, current_level: str, target_role: str, target_months: int, schema_class: Any) -> UnifiedAIResponse:
+        """Generates structured multi-phase learning roadmap."""
+        pass
+
+    @abstractmethod
+    def generate_analytics(self, user_id: str, skills_trend: List[Dict[str, Any]], schema_class: Any) -> UnifiedAIResponse:
+        """Generates skill growth metrics and market insights."""
         pass
 
     @abstractmethod

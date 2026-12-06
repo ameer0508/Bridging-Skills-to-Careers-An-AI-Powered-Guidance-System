@@ -6,8 +6,6 @@ export interface CareerOption {
   id: string;
   title: string;
   category: string;
-  /** Broad domain the career belongs to, e.g. "Software Engineering". */
-  domain?: string;
   description?: string;
 }
 

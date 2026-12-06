@@ -56,6 +56,8 @@ A successful response now includes `metadata.observability = { provider, attempt
 
 SkillBridge does not show a model confidence score. The approved providers do not report calibrated probabilities, so any number would be invented.
 
+The older `ai/app/ai_operations` module reports fixed values: 150 tokens, 0.95 confidence, and an always-healthy status. It is not used for observability, and those numbers should not be taken as measurements.
+
 ## Zero-cost guarantee
 
 Observability reads the gateway's existing decisions and adds no infrastructure. There is no external telemetry service and no paid storage; the log lives in memory or in local files.

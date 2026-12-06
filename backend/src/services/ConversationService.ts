@@ -9,7 +9,7 @@ import type { IConversation } from '../models/Conversation.js';
 import type { IConversationMessage } from '../models/ConversationMessage.js';
 import logger from '../config/logger.js';
 import { AppError } from '../middlewares/errorHandler.js';
-import { withUserAiGeneration } from '../utils/aiGenerationLock.js';
+import { withUserAiGeneration } from './aiGenerationLock.js';
 
 /**
  * Longest prompt, in characters, sent for a chat reply. The local model has an 8192-token context

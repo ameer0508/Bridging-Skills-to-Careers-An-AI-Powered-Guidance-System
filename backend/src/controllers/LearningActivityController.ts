@@ -1,5 +1,17 @@
+import { Request, Response, NextFunction } from 'express';
 import LearningActivityService from '../services/LearningActivityService.js';
-import { handle, userIdOf } from '../utils/requestHelpers.js';
+import { AppError } from '../middlewares/errorHandler.js';
+
+const userIdOf = (req: Request): string => {
+  const userId = req.user?.userId;
+  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
+  return userId;
+};
+
+type Handler = (req: Request, res: Response) => Promise<void>;
+const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
+  fn(req, res).catch(next);
+};
 
 /** Learning streak, recent activity and in-app notifications. */
 class LearningActivityController {

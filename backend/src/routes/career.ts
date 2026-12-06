@@ -18,7 +18,6 @@ router.post('/what-if', CareerLabController.whatIf);
 router.get('/transition-plans', CareerLabController.listPlans);
 router.post('/transition-plans', CareerLabController.createPlan);
 router.delete('/transition-plans/:planId', CareerLabController.deletePlan);
-router.get('/:careerId/receipt', CareerLabController.receipt);
 router.get('/:careerId/counterfactuals', CareerLabController.counterfactuals);
 router.get('/:careerId/market-evidence', CareerLabController.marketEvidence);
 

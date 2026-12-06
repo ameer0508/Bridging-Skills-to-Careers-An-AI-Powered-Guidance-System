@@ -80,7 +80,7 @@ Verification levels used below:
 | # | Item | Pts | Status | Verification |
 |---|---|---|---|---|
 | G1 | Answers, evaluations and scores persisted | 2 | **Done** | service test |
-| G2 | AI question generation with deterministic fallback | 2 | **Done** | AI test test_interview_questions (12) and HTTP test interview_questions: AI questions when a provider answers, otherwise a 178-question bank selected by role, skills, gaps and job posting, with no repeats across sessions |
+| G2 | AI question generation with deterministic fallback | 2 | **Done** | AI test test_interview_questions (12) and HTTP test interview_questions: AI questions when a provider answers, otherwise a 108-question bank selected by role, skills, gaps and job posting, with no repeats across sessions |
 | G3 | AI evaluation with labelled heuristic fallback; honest dimension scores | 3 | **Done** | service test (empty, one-sentence, off-topic, keyword list, STAR, technical, AI output validation, unavailable, invalid, timeout) + AI test. The AI path was tested with mocked provider output only |
 | G4 | Report and history pages verified | 2 | **Done** | `pnpm test:e2e` (35/35): report shows question source, scoring source and real rubric dimensions; history lists sessions and reopens a stored report |
 | G5 | Fix wrong history path in profile workspace | 1 | **Done** | browser journey: profile page loads interview history with no failed request |

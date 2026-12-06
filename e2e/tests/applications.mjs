@@ -43,21 +43,18 @@ export async function run({ webUrl, apiUrl }) {
       await completeOnboarding(page, 'Data Analyst');
     });
 
-    await t.step('with nothing tracked, Jobs → Application history opens an honest empty state', async () => {
-      // Application history is reached from the Jobs page header (it is no longer a sidebar entry)
-      await gotoAndSettle(page, `${webUrl}/job-agent`, 2000);
-      await page.getByRole('link', { name: 'Application history' }).first().click();
+    await t.step('with nothing tracked the sidebar opens an honest empty state', async () => {
+      await page.getByRole('link', { name: /^Applications$/ }).first().click();
       await page.waitForURL('**/applications', { timeout: 15_000 });
       await page.getByTestId('applications-empty').waitFor({ timeout: 15_000 });
     });
 
     await t.step('a job saved from job search is listed as saved, not applied', async () => {
       await gotoAndSettle(page, `${webUrl}/job-agent`, 3000);
-      await page.fill('#job-keyword', 'Stack');
-      await page.getByRole('button', { name: 'Search jobs' }).click();
+      await page.fill('input[placeholder^="Search by role"]', 'Stack');
+      await page.getByRole('button', { name: 'Search Opportunities' }).click();
       await page.waitForTimeout(3000);
-      await page.getByRole('button', { name: 'Save job' }).first().click();
-      await page.getByTestId('job-on-board').first().waitFor({ timeout: 15_000 });
+      await page.getByRole('button', { name: 'Save Role' }).first().click();
       await page.waitForTimeout(2000);
       await gotoAndSettle(page, `${webUrl}/applications`, 2000);
       const item = await page.getByTestId('application-list').innerText();

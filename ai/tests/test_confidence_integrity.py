@@ -6,6 +6,7 @@ fixed numbers such as 0.95. They now report None, with the method that produced 
 """
 from app.resume_intelligence.semantic_entities import SemanticExtractedEntity, SemanticSkill
 from app.schemas.ai_response import UnifiedAIResponse
+from app.utils.confidence_calculator import ConfidenceCalculator
 from app.utils.response_normalizer import ResponseNormalizer
 
 RESUME = b"""Priya Sharma
@@ -44,7 +45,7 @@ def test_schema_defaults_do_not_invent_a_confidence():
     assert UnifiedAIResponse().confidence is None
     assert SemanticExtractedEntity(value="x").confidence is None
     assert SemanticSkill(name="React", category="Frameworks").confidence is None
-    assert SemanticExtractedEntity(value="x").extractor is None, "no model is named when none ran"
+    assert SemanticExtractedEntity(value="x").transformer_model is None, "no model is named when none ran"
 
 
 def test_response_envelope_reports_confidence_as_not_measured():
@@ -54,6 +55,7 @@ def test_response_envelope_reports_confidence_as_not_measured():
         assert ok.metadata["confidence_basis"] == "not_measured"
     failed = ResponseNormalizer.normalize_error(error_msg="boom", provider="gemini", model="m", latency_ms=1.0)
     assert failed.confidence is None
+    assert ConfidenceCalculator.calculate({"a": 1}, "gemini") is None
 
 
 def test_rule_based_resume_extraction_attaches_no_confidence(client):

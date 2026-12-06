@@ -33,7 +33,12 @@ export function formatPostedDate(raw?: string | Date | null): string {
   return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
-export { formatDateTime } from '../../../design/sb/styles';
+export function formatDateTime(raw?: string | Date | null): string {
+  if (!raw) return '';
+  const date = new Date(raw);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+}
 
 export const APPLICATION_STATUS_LABEL: Record<string, string> = {
   saved: 'Saved',
