@@ -32,7 +32,7 @@ graph TD
 
 - **Technology:** Python, FastAPI, Uvicorn, pdfplumber / PyMuPDF and python-docx for reading resumes, and the Google GenAI SDK for the optional AI provider.
 - **Architectural Pattern:** Independent Service Architecture.
-- **Core Principle:** Decoupled computing. Resume text extraction, rule-based parsing against the shared skill lexicon, and calls to the AI provider run in Python. No machine-learning model is used for parsing or skill normalisation: the resume parsers (`resume_intelligence/`) and the skill engine (`skill_intelligence/rule_based_skill_engine.py`) are regular expressions, keyword lists and fixed tables. Embeddings and vector search are not used by any endpoint; an unused optional-model loader (`resume_intelligence/experimental_embedding_loader.py`, formerly `transformer_parser.py`) is present but not called, and without the optional packages (none is installed) it only produces a character-frequency vector, not an embedding. Only the backend may call this service, with a shared internal key.
+- **Core Principle:** Decoupled computing. Resume text extraction, rule-based parsing against the shared skill lexicon, and calls to the AI provider run in Python. No machine-learning model is used for parsing or skill normalisation: the resume parsers (`resume_intelligence/`) and the skill engine (`skill_intelligence/rule_based_skill_engine.py`) are regular expressions, keyword lists and fixed tables. Embeddings and vector search are not used. Only the backend may call this service, with a shared internal key.
 
 ---
 
@@ -94,16 +94,29 @@ src/
 ### AI Service (`ai/`)
 
 FastAPI application structured for clean endpoint routing, configuration isolation, and model modularity.
+It serves only the routes the backend calls, plus `/api/v1/health` and a developer status page.
 
 ```text
 app/
-├── core/           # Configuration parsing, logging, dependencies
-├── config/         # App base settings (Pydantic Settings)
-├── routers/        # FastAPI sub-routers (health, skills, analysis)
-├── schemas/        # Request and response models (Pydantic)
-├── services/       # Document parsers and provider-backed services
-├── utils/          # General helper functions
-└── main.py         # App entry and middleware configurations
+├── core/                        # Settings (Pydantic Settings), logging, service-key security
+├── config/                      # AI provider configuration
+├── routers/                     # FastAPI routers, one per endpoint group
+├── schemas/                     # Request and response models (Pydantic)
+├── services/                    # Text extraction and the service layer behind each router
+├── gateway/                     # AI gateway: provider chain, cache, rate limits, retries
+├── providers/                   # Provider adapters (local Ollama, Gemini, development mock, blocked paid ones)
+├── prompts/                     # Prompt templates
+├── cost_policy/                 # Zero-cost provider policy, registry and audit
+├── observability/               # AI gateway audit log
+├── explanations/                # Prompts and checks for the four guidance explanations
+├── resume_intelligence/         # Rule-based resume parsers
+├── skill_intelligence/          # Rule-based skill normalisation
+├── recommendation_intelligence/ # Rule-based recommendations
+├── roadmap_intelligence/        # Rule-based roadmap planning
+├── multilingual/                # Language detection, document reading and OCR
+├── resources/                   # Shared skill lexicon (mirrored in the backend)
+├── utils/                       # Response envelope, cache, rate limiter, retries, cost tracking
+└── main.py                      # App, middleware and router registration
 ```
 
 ---
