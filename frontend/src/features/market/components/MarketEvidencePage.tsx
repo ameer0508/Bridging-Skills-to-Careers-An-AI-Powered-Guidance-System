@@ -4,6 +4,7 @@ import { AlertTriangle, Database, FlaskConical, RotateCw } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card, CardBody, CardHeader } from '../../../design/aurora/cards';
 import { messageOf } from '../../../lib/collections';
+import { formatMonth } from '../../../design/sb/styles';
 import { fetchMarketHistory, MarketDataset, MarketHistory, MarketHistoryFilters, REASON_TEXT } from '../marketApi';
 import { SkillTrendsSection } from './SkillTrendsSection';
 import { ForecastSection } from './ForecastSection';
@@ -14,9 +15,6 @@ const COUNTRIES = [
   { value: 'GB', label: 'United Kingdom' },
   { value: 'US', label: 'United States' },
 ];
-
-const formatMonth = (month: string) =>
-  new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 const formatDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : 'unknown';

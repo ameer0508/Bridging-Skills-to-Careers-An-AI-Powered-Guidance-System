@@ -3,10 +3,8 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Ban, FlaskConical } from 'lucide-react';
 import { CartesianGrid, ComposedChart, Area, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { messageOf } from '../../../lib/collections';
+import { formatMonth } from '../../../design/sb/styles';
 import { fetchMarketForecast, FORECAST_REASON_TEXT, MarketForecast, MarketHistoryFilters, METHOD_LABEL } from '../marketApi';
-
-const formatMonth = (month: string) =>
-  new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 /** C2: a forecast of monthly postings, given only when every minimum is met. */
 export const ForecastSection: React.FC<{ filters: MarketHistoryFilters }> = ({ filters }) => {

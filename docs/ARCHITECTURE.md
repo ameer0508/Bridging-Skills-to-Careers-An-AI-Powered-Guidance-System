@@ -44,32 +44,26 @@ We employ a **Feature-First** structure. While generic configurations sit in cor
 
 ```text
 src/
-├── app/          # App entry wrappers, providers, and route routing configs
-├── assets/       # Static assets (images, icons)
-├── components/   # Pure UI components (Buttons, Cards, Modals)
-├── config/       # Environment & package initialization parameters
-├── constants/    # Fixed data structures and configs
-├── contexts/     # React state contexts (e.g. Theme, Authentication)
-├── features/     # Feature-based folder architecture
-│   └── resume/   # Example Feature Folder
-│       ├── api/          # Feature API request handlers
-│       ├── components/   # Feature-specific UI components
-│       ├── hooks/        # Feature custom hooks
-│       ├── store/        # Feature state (Zustand slice)
-│       ├── types/        # Feature types
-│       └── utils/        # Feature utilities
-├── hooks/        # Global custom React hooks
-├── layouts/      # Shell templates (SidebarLayout, CleanLayout)
-├── lib/          # Custom third-party clients (axios, react-query)
-├── providers/    # App context providers
-├── routes/       # React Router path matching config
-├── services/     # Cross-feature business services
-├── shared/       # Reusable shared items
-├── store/        # Core global Zustand store
-├── styles/       # Tailwind directive and root CSS rules
-├── theme/        # Theme configuration variables
-├── types/        # Global TypeScript interfaces
-└── utils/        # Global utility functions
+├── main.tsx      # Entry point: fonts, global CSS, <App />
+├── app/          # App component
+├── providers/    # Error boundary, React Query, theme and router providers
+├── routes/       # Route table (index.tsx) and lazyWithRetry for code-split pages
+├── layouts/      # Signed-in shell: AppShell, Sidebar, TopBar (Header), BottomTabBar, AuthLayout
+├── workspaces/   # Page-level screens (Home, Roadmap, Portfolio, Jobs, Interview prep, ...)
+├── features/     # Feature folders, e.g. features/market/
+│   └── market/
+│       ├── marketApi.ts  # Feature API calls and response types
+│       └── components/   # Feature pages and components
+├── design/       # Design system: sb/ (current) and aurora/ (landing and lab screens)
+├── components/   # Shared UI: base/, composite/, common/, experience/, primitives/
+├── hooks/        # Global React hooks (breakpoint, reduced motion)
+├── lib/          # API client (axios), query client and shared helpers
+├── services/     # Cross-feature helpers (AI provider badge)
+├── store/        # Global Zustand store (auth)
+├── styles/       # Tailwind entry and root CSS rules
+├── theme/        # Theme context
+├── tokens/       # Design tokens used in code (breakpoints)
+└── types/        # Shared TypeScript types
 ```
 
 ### Backend (`backend/src/`)

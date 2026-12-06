@@ -21,10 +21,8 @@ const SIGNED_IN = [
   '/home', '/resume', '/careers', '/readiness', '/career-lab', '/roadmap', '/portfolio', '/interview-agent',
   '/interview-agent/assessments', '/interviews', '/exams', '/job-agent', '/opportunities', '/opportunity-agent',
   '/applications', '/application-outcomes', '/market', '/market/salaries', '/ai', '/agent', '/resume-language',
-  '/employer-postings', '/settings', '/profile', '/activity', '/analytics', '/brand', '/career-domains', '/career-os',
-  '/coding', '/diagnostics', '/digital-twin', '/events', '/features', '/github', '/graph', '/learning-agent',
-  '/linkedin', '/memory', '/networking-agent', '/opensource', '/ops', '/orchestrator', '/recommendations',
-  '/resume-agent', '/skills', '/portfolio-demo', '/ai-observability',
+  '/employer-postings', '/settings', '/profile', '/activity', '/analytics', '/career-domains', '/learning-agent',
+  '/networking-agent', '/orchestrator', '/recommendations', '/resume-agent', '/skills', '/ai-observability',
 ];
 
 // Layout measurements taken inside the page

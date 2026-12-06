@@ -7,7 +7,7 @@ import { StudyPlanPanel } from '../../features/roadmaps/components/StudyPlan';
 import { PracticeProjectsPanel } from '../../features/roadmaps/components/PracticeProjects';
 import { FreeResourcesPanel } from '../../features/roadmaps/components/FreeResources';
 import { phaseName } from '../../features/roadmaps/aurora/phaseName';
-import type { ItemStatus, JourneyItem, JourneyPhase, ScheduleItem } from '../../features/roadmaps/aurora/RoadmapJourney';
+import type { ItemStatus, JourneyItem, JourneyPhase, ScheduleItem } from '../../features/roadmaps/roadmapTypes';
 import { pickCareer, useCareerMatches } from '../../features/careers/careersApi';
 import {
   REMOVED_REASON_TEXT,
