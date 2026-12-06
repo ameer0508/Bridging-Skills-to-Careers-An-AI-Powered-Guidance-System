@@ -6,10 +6,10 @@ import { useAuthStore } from '../../../store/authStore';
 import { Badge, Button, ButtonLink, Card, Dialog, EmptyState, Notice, Page, PageHeader, PageLoading, SkeletonBlock, cx, focusRing, inputClass } from '../../../design/sb';
 import { RecordSummary } from '../../user/components/RecordCard';
 import { useUserRecord } from '../../user/useUserData';
-import { PROFILE_KEY, RECORD_KEY, userApi } from '../../user/userApi';
+import { userApi } from '../../user/userApi';
 import { CareerExplanationPanel } from '../aurora/CareerExplanationPanel';
 import type { CareerMatchData } from '../aurora/types';
-import { useCareerMatches, useReadinessList } from '../careersApi';
+import { refreshAfterTargetChange, useCareerMatches, useReadinessList } from '../careersApi';
 import { ScoreButton, ScoreReceiptView } from './ScoreReceipt';
 import { WhatIfPanel } from './WhatIfPanel';
 
@@ -64,9 +64,7 @@ const TargetDialog: React.FC<{ match: CareerMatchData; onClose: () => void; onDo
     mutationFn: () => userApi.setTarget(match.careerId._id, title),
     onSuccess: (user) => {
       updateUser({ targetCareerId: user?.targetCareerId ?? match.careerId._id, targetRole: user?.targetRole ?? title });
-      for (const key of [PROFILE_KEY, RECORD_KEY, ['career-snapshot'], ['careers'], ['readiness'], ['recommendations'], ['next-actions'], ['roadmap'], ['orchestrator']]) {
-        queryClient.invalidateQueries({ queryKey: key as readonly unknown[] });
-      }
+      refreshAfterTargetChange(queryClient);
       onDone(title);
     },
   });
