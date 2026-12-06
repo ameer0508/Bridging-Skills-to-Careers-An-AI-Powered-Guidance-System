@@ -257,9 +257,10 @@ export async function runExamPrepTests() {
     // Delays the answer's read of the attempt so the submission runs in between, as it could on a
     // loaded server. Without the per-attempt lock the answer would be written after scoring.
     const dave = await h.registerUser('exam-race');
-    const racedAttempt = (await h.api('POST', '/exams/gate-cs-2026/attempts', { token: dave.token, json: { count: 5, mode: 'practice' } })).body.data;
-    // The answer below is an option index, which only a multiple-choice question accepts
-    const slowQuestion = racedAttempt.questions.find((q: { type: string }) => q.type === 'mcq').questionId;
+    const racedAttempt = (await h.api('POST', '/exams/gate-cs-2026/attempts', { token: dave.token, json: { count: 2, mode: 'practice' } })).body.data;
+    const { questionId: slowQuestion, type: slowType } = racedAttempt.questions[0];
+    // A valid answer for whichever question type was drawn: a list of options for MSQ, a number otherwise
+    const slowResponse = slowType === 'msq' ? [0] : 0;
     const originalFindOne = ExamAttempt.findOne.bind(ExamAttempt);
     let delayNext = true;
     (ExamAttempt as unknown as { findOne: typeof ExamAttempt.findOne }).findOne = ((...args: Parameters<typeof ExamAttempt.findOne>) => {
@@ -269,7 +270,7 @@ export async function runExamPrepTests() {
       return query.then(doc => new Promise(resolve => setTimeout(() => resolve(doc), 150))) as unknown as ReturnType<typeof ExamAttempt.findOne>;
     }) as typeof ExamAttempt.findOne;
     try {
-      const slowAnswer = ExamPracticeService.answer(dave.userId, racedAttempt.id, slowQuestion, 0).then(() => 'stored', (e: { code?: string }) => e.code);
+      const slowAnswer = ExamPracticeService.answer(dave.userId, racedAttempt.id, slowQuestion, slowResponse).then(() => 'stored', (e: { code?: string }) => e.code);
       await new Promise(r => setTimeout(r, 20));
       await ExamPracticeService.submit(dave.userId, racedAttempt.id);
       const outcomeOfAnswer = await slowAnswer;
