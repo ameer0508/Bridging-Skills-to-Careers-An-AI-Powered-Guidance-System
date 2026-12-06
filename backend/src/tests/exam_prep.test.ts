@@ -257,8 +257,9 @@ export async function runExamPrepTests() {
     // Delays the answer's read of the attempt so the submission runs in between, as it could on a
     // loaded server. Without the per-attempt lock the answer would be written after scoring.
     const dave = await h.registerUser('exam-race');
-    const racedAttempt = (await h.api('POST', '/exams/gate-cs-2026/attempts', { token: dave.token, json: { count: 2, mode: 'practice' } })).body.data;
-    const slowQuestion = racedAttempt.questions[0].questionId;
+    const racedAttempt = (await h.api('POST', '/exams/gate-cs-2026/attempts', { token: dave.token, json: { count: 5, mode: 'practice' } })).body.data;
+    // The answer below is an option index, which only a multiple-choice question accepts
+    const slowQuestion = racedAttempt.questions.find((q: { type: string }) => q.type === 'mcq').questionId;
     const originalFindOne = ExamAttempt.findOne.bind(ExamAttempt);
     let delayNext = true;
     (ExamAttempt as unknown as { findOne: typeof ExamAttempt.findOne }).findOne = ((...args: Parameters<typeof ExamAttempt.findOne>) => {
