@@ -25,9 +25,9 @@
   --color-sb-line-strong: #d0d5dd;
   --color-sb-ink: #101828;
   --color-sb-muted: #475467;
-  --color-sb-accent: #0f766e;
-  --color-sb-accent-hover: #115e59;
-  --color-sb-accent-soft: #f0fdfa;
+  --color-sb-accent: #5540f5;
+  --color-sb-accent-hover: #3929c9;
+  --color-sb-accent-soft: #f4f2ff;
   --color-sb-warning: #b54708;
   --color-sb-warning-soft: #fffaeb;
   --color-sb-success: #067647;
@@ -893,7 +893,7 @@ button:active {
 
 /* ──────────────────────────────────────────────────────────
    SKILLBRIDGE CORE LOOK (design/sb)
-   The app shell and the core pages: teal keyboard focus for anything without its own ring,
+   The app shell and the core pages: purple keyboard focus for anything without its own ring,
    and no press-shrink on buttons.
    ────────────────────────────────────────────────────────── */
 .sb-ui :focus-visible {

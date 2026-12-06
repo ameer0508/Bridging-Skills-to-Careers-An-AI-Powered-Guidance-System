@@ -330,7 +330,7 @@ export const InterviewPrepAgentWorkspace: React.FC = () => {
               </div>
               <RubricPicker roleTitle={roleTitle ?? 'your target role'} value={rubricChoice} onChange={setRubricChoice} />
               <label className="flex items-start gap-2 text-sm text-sb-muted">
-                <input type="checkbox" className="mt-1 accent-[#0f766e]" checked={adaptiveFollowUps} onChange={(e) => setAdaptiveFollowUps(e.target.checked)} />
+                <input type="checkbox" className="mt-1 accent-sb-accent" checked={adaptiveFollowUps} onChange={(e) => setAdaptiveFollowUps(e.target.checked)} />
                 <span>
                   <span className="font-semibold text-sb-ink">Ask follow-up questions</span> when an answer misses an expected point (at most one per question, three per round).
                   Follow-ups are reported separately and do not change your overall score.

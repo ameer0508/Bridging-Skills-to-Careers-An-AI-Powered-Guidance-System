@@ -249,7 +249,7 @@ export const ProcessingNotices: React.FC<{
         </Notice>
       )}
       {inFlight && !isStuck && (
-        <div className="flex items-center gap-3 rounded-2xl border border-teal-200 bg-sb-accent-soft px-4 py-3 text-sm text-sb-ink" role="status">
+        <div className="flex items-center gap-3 rounded-2xl border border-violet-200 bg-sb-accent-soft px-4 py-3 text-sm text-sb-ink" role="status">
           <Loader2 className="h-4 w-4 shrink-0 animate-spin text-sb-accent motion-reduce:animate-none" aria-hidden="true" />
           Reading your resume. Skills, career matches and readiness update when this finishes.
         </div>
@@ -369,7 +369,7 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
                     initial={reduce ? false : { opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.35, ease: auroraEase, delay: reduce ? 0 : Math.min(i, 10) * 0.03 }}
-                    className={`rounded-2xl border transition-shadow ${open ? 'border-teal-200 sm:col-span-2' : 'border-sb-line'}`}
+                    className={`rounded-2xl border transition-shadow ${open ? 'border-violet-200 sm:col-span-2' : 'border-sb-line'}`}
                     data-testid="resume-skill"
                     data-kind={kind.id}
                   >

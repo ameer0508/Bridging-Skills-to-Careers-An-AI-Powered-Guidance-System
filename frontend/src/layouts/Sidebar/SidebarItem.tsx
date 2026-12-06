@@ -11,7 +11,7 @@ export interface SidebarItemProps {
   onClick?: () => void;
 }
 
-/** One navigation link: a soft teal background and a teal bar when it is the current page. */
+/** One navigation link: a soft purple background and a purple bar when it is the current page. */
 export const SidebarItem: React.FC<SidebarItemProps> = ({ to, icon, label, isCollapsed = false, badge, onClick }) => {
   const content = (
     <NavLink

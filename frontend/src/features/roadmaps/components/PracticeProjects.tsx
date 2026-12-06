@@ -51,7 +51,7 @@ interface Project {
 
 const STATUS_TONE: Record<Project['status'], string> = {
   planned: 'border-sb-line bg-white text-sb-muted',
-  in_progress: 'border-teal-200 bg-sb-accent-soft text-sb-accent',
+  in_progress: 'border-violet-200 bg-sb-accent-soft text-sb-accent',
   completed: 'border-emerald-200 bg-emerald-50 text-emerald-800',
 };
 
@@ -179,7 +179,7 @@ export const PracticeProjectsPanel: React.FC<{ careerId: string }> = ({ careerId
                       <label key={task.text} className="flex min-h-[32px] cursor-pointer items-start gap-2.5 rounded-xl px-2 py-1 text-sm text-sb-ink hover:bg-sb-page">
                         <input
                           type="checkbox"
-                          className="mt-1 h-4 w-4 shrink-0 accent-[#0f766e]"
+                          className="mt-1 h-4 w-4 shrink-0 accent-sb-accent"
                           checked={task.done}
                           disabled={update.isPending}
                           onChange={(e) => update.mutate({ id: project.id, body: { task: { index, done: e.target.checked } } })}
@@ -217,14 +217,14 @@ export const PracticeProjectsPanel: React.FC<{ careerId: string }> = ({ careerId
                   initial={reduce ? false : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: reduce ? 0 : Math.min(i, 6) * 0.05 }}
-                  className={`flex flex-col gap-3 rounded-sb-lg border bg-white p-4 transition-shadow ${expanded ? 'border-teal-200 lg:col-span-2' : 'border-sb-line'}`}
+                  className={`flex flex-col gap-3 rounded-sb-lg border bg-white p-4 transition-shadow ${expanded ? 'border-violet-200 lg:col-span-2' : 'border-sb-line'}`}
                   data-testid="project-suggestion"
                   data-brief={s.briefId}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap gap-1.5">
-                        {i === 0 && <span className="rounded-full border border-teal-200 bg-sb-accent-soft px-2.5 py-0.5 text-xs font-semibold text-sb-accent">Most useful for your gaps</span>}
+                        {i === 0 && <span className="rounded-full border border-violet-200 bg-sb-accent-soft px-2.5 py-0.5 text-xs font-semibold text-sb-accent">Most useful for your gaps</span>}
                         {s.requiredGapsClosed > 0 && (
                           <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                             {s.requiredGapsClosed} required skill{s.requiredGapsClosed === 1 ? '' : 's'}

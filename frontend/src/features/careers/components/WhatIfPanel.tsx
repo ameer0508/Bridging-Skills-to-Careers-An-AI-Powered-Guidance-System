@@ -143,7 +143,7 @@ export const WhatIfPanel: React.FC<{ careerId: string; missing: Array<{ skillNam
                       !on && atLimit && 'cursor-not-allowed opacity-50'
                     )}
                   >
-                    <input type="checkbox" className="h-4 w-4 accent-[#0f766e]" checked={on} disabled={!on && atLimit} onChange={() => toggle(o.key)} data-testid="what-if-option" />
+                    <input type="checkbox" className="h-4 w-4 accent-sb-accent" checked={on} disabled={!on && atLimit} onChange={() => toggle(o.key)} data-testid="what-if-option" />
                     {o.label}
                   </label>
                 );

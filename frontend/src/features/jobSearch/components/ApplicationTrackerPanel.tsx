@@ -43,7 +43,7 @@ export const ApplicationTrackerPanel: React.FC<ApplicationTrackerPanelProps> = (
   const history = opportunity.statusHistory || [];
   const notesChanged = notes !== (opportunity.notes || '');
   const fieldClass =
-    'w-full rounded-xl bg-sb-page border border-sb-line px-3 py-2 text-xs text-sb-ink placeholder:text-sb-muted focus:outline-none focus:border-teal-200';
+    'w-full rounded-xl bg-sb-page border border-sb-line px-3 py-2 text-xs text-sb-ink placeholder:text-sb-muted focus:outline-none focus:border-violet-200';
   const labelClass = 'text-[10px] font-bold uppercase tracking-wider text-sb-muted flex items-center gap-1.5';
 
   return (

@@ -317,7 +317,7 @@ export const LearningJourneyWorkspace: React.FC = () => {
                           <input
                             id={inputId}
                             type="checkbox"
-                            className="mt-1 h-4 w-4 shrink-0 accent-[#0f766e]"
+                            className="mt-1 h-4 w-4 shrink-0 accent-sb-accent"
                             checked={shown === 'completed' || shown === 'skipped'}
                             disabled={item.status === 'skipped'}
                             onChange={(e) => {

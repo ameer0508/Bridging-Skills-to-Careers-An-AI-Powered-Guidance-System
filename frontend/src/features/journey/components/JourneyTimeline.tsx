@@ -5,7 +5,7 @@ import { messageOf } from '../../../lib/collections';
 import { Badge, Button, ButtonLink, Card, EmptyState, Notice, SkeletonBlock, formatDate } from '../../../design/sb';
 import { EVENT_KIND_TEXT, useJourney, type Journey, type JourneyEvent } from '../journeyApi';
 
-const ACCENT = '#0f766e';
+const ACCENT = '#5540f5';
 const MUTED = '#475467';
 const LINE = '#e4e7ec';
 
@@ -68,7 +68,7 @@ const JourneyChart: React.FC<{ journey: Journey; height: number }> = ({ journey,
         </ResponsiveContainer>
       </div>
       <figcaption className="mt-1 text-xs text-sb-muted">
-        Teal line: each recorded readiness score. Grey diamonds on the baseline: things you did, listed below.
+        Purple line: each recorded readiness score. Grey diamonds on the baseline: things you did, listed below.
       </figcaption>
     </figure>
   );

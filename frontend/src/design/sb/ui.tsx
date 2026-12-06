@@ -1,7 +1,7 @@
 /**
  * Shared building blocks for the core pages (Home, Resume, Skills, Careers, Roadmap, Interview
  * prep, Jobs) and the app shell. One flat look: white cards with a thin border on a light grey
- * page, a single teal accent, Inter for text and Space Grotesk for headings. No gradients, glow,
+ * page, a single purple accent, Inter for text and Space Grotesk for headings. No gradients, glow,
  * blur or decorative motion. Colours come from the `sb-*` tokens in styles/main.css.
  */
 import React, { useId, useRef } from 'react';
@@ -42,7 +42,7 @@ export const TextLink: React.FC<{ to: string; children: React.ReactNode; classNa
 
 // ─── Page layout ────────────────────────────────────────────────────────────
 
-/** The page container. `sb-ui` scopes the teal focus outline and the body font. */
+/** The page container. `sb-ui` scopes the purple focus outline and the body font. */
 export const Page: React.FC<{ children: React.ReactNode; className?: string; testId?: string }> = ({ children, className, testId }) => (
   <div className={cx('sb-ui sb-enter mx-auto w-full max-w-6xl space-y-6 px-4 pb-16 pt-6 font-sb-body text-sb-ink sm:px-6', className)} data-testid={testId}>
     {children}
@@ -150,7 +150,7 @@ export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger';
 
 const BADGE_TONE: Record<Tone, string> = {
   neutral: 'border-sb-line bg-sb-page text-sb-muted',
-  accent: 'border-teal-200 bg-sb-accent-soft text-sb-accent',
+  accent: 'border-violet-200 bg-sb-accent-soft text-sb-accent',
   success: 'border-green-200 bg-sb-success-soft text-sb-success',
   warning: 'border-amber-200 bg-sb-warning-soft text-sb-warning',
   danger: 'border-red-200 bg-sb-danger-soft text-sb-danger',

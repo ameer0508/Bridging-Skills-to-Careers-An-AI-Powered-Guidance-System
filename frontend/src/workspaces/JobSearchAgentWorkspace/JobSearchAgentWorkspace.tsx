@@ -280,7 +280,7 @@ export const JobSearchAgentWorkspace: React.FC = () => {
                   <summary className="cursor-pointer font-semibold text-sb-accent">More filters</summary>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                     <label className="flex items-center gap-2 self-end pb-2 text-sm text-sb-ink">
-                      <input type="checkbox" className="h-4 w-4 accent-[#0f766e]" checked={remoteOnly} onChange={(e) => setRemoteOnly(e.target.checked)} />
+                      <input type="checkbox" className="h-4 w-4 accent-sb-accent" checked={remoteOnly} onChange={(e) => setRemoteOnly(e.target.checked)} />
                       Remote only
                     </label>
                     <div>

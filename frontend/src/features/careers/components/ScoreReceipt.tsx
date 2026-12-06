@@ -153,7 +153,7 @@ export const ScoreReceiptBody: React.FC<{ receipt: ScoreReceipt }> = ({ receipt 
                   </span>
                 </div>
                 <div className="mt-1.5 h-2 w-full rounded-full bg-sb-page" aria-hidden="true">
-                  <div className="h-2 rounded-full bg-sb-accent-soft ring-1 ring-inset ring-teal-200" style={{ width: `${Math.min(100, d.weight * 100)}%` }}>
+                  <div className="h-2 rounded-full bg-sb-accent-soft ring-1 ring-inset ring-violet-200" style={{ width: `${Math.min(100, d.weight * 100)}%` }}>
                     <div className="h-2 rounded-full bg-sb-accent" style={{ width: `${d.weight > 0 ? Math.min(100, (d.contribution / (d.weight * 100)) * 100) : 0}%` }} />
                   </div>
                 </div>
