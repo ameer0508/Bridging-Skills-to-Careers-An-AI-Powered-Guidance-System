@@ -25,8 +25,8 @@ graph TD
 ### 2. Business Logic Layer (Backend API)
 
 - **Technology:** Node.js, Express.js, TypeScript.
-- **Architectural Pattern:** Layered (Controller-Service-Repository) Architecture.
-- **Core Principle:** Separation of concerns. Controllers handle request/response formatting, Services handle business operations, Repositories handle database interactions, and Winston handles unified logging.
+- **Architectural Pattern:** Layered architecture: routes → controllers → services → models.
+- **Core Principle:** Separation of concerns. Routes declare paths and middleware, controllers handle request/response formatting, services hold the business rules and scoring, and Mongoose models define the stored data. A few services (authentication, users, resumes) read and write through small repositories. Winston handles unified logging.
 
 ### 3. Intelligence Layer (AI Service)
 
@@ -78,16 +78,20 @@ We employ a **Layered Architecture** to segregate REST handling, business rules,
 
 ```text
 src/
-├── config/         # System environmental validations, loggers, db connection
-├── controllers/    # Route controllers mapped to HTTP verbs
-├── middlewares/    # Error middleware, request logger, cors, validation middlewares
+├── app.ts          # Express app: security middleware, rate limits and router mounts
+├── server.ts       # Entry point: database connection, startup jobs, graceful shutdown
+├── config/         # Environment validation (Zod), logger, zero-cost policy, market sources, feature flags
+├── controllers/    # Request/response handling for each route group
+├── middlewares/    # Authentication, diagnostics access, error handler, request logger, uploads, validation, rate limits
 ├── models/         # Mongoose schema definitions (DB entities)
-├── modules/        # Domain business packages
-├── repositories/   # Data Access Layer (handles database queries)
-├── routes/         # Router declarations with version nesting (/api/v1)
-├── services/       # Core business logic processing
-├── types/          # Express extensions, global type declarations
-├── utils/          # Formatting tools and global scripts
+├── repositories/   # Data access for users, refresh tokens and resumes
+├── routes/         # Router declarations under /api/v1 (system.ts: /, /health, /api/v1/realtime, /api/v1)
+├── scripts/        # Command-line jobs (legacy migration, user restore, market import, recording purge, match refresh)
+├── seed/           # Fixed catalogues: career taxonomy, skill lexicon, question banks, exams, learning resources
+├── services/       # Business logic and scoring, grouped in sub-folders by domain (market, interview, exams, ...)
+├── tests/          # Backend test suite (runAllTests.ts) and its helpers
+├── types/          # Express request extensions
+├── utils/          # Small shared helpers (skill matching, JWT, per-user locks, versions)
 └── validators/     # Request payload validation rules (Zod)
 ```
 
@@ -110,7 +114,7 @@ app/
 
 ## 🔒 Security & Data Flow Principles
 
-1. **Authentication:** JWT tokens (implemented in later milestones).
+1. **Authentication:** Short-lived JWT access tokens and rotating refresh tokens stored in the database.
 2. **Environment Isolation:** Secrets and configurations are loaded strictly from `.env` files and validated at startup using **Zod** (Backend/Frontend) and **Pydantic** (AI Service).
 3. **Data Integrity:** Strict input data validation on both frontend and backend using **Zod** and **Pydantic**.
 4. **Resilience:** Express backend handles unhandled rejections, exceptions, and executes a **graceful shutdown** on receipt of SIGTERM/SIGINT, closing MongoDB client connection pools and HTTP listeners.
