@@ -244,11 +244,10 @@ under it (measured in the milestone-1 test run).
     estimate and is passed through as such. No AI path has been run against a live provider.
   - The career match's "confidence" (section 3) is different: it is a defined, calculated share
     of matched requirements backed by applied evidence, not a probability.
-  - The development mock provider and the simulated modules below still contain fixed sample
-    numbers. The mock never answers chat, interview questions or interview scoring, and resume
-    extraction does not use it.
-- AI service modules with no live data source (market, salary, GitHub, LinkedIn and the agent
-  demos) label every response `data_origin: illustrative_sample`. No user workflow uses them.
+  - The development mock provider still contains fixed sample numbers. It never answers chat,
+    interview questions or interview scoring, and resume extraction does not use it.
+- The AI service's demo modules with no live data source (market, salary, GitHub, LinkedIn and
+  the agent demos) have been removed; no user workflow used them.
 
 ## 8. Interview questions
 

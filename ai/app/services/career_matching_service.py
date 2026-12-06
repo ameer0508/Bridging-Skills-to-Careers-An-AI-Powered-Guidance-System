@@ -1,4 +1,3 @@
-from typing import List
 from app.gateway.ai_gateway import ai_gateway
 from app.schemas.modules import CareerMatchRequest, CareerMatchResponse
 from app.schemas.ai_response import UnifiedAIResponse

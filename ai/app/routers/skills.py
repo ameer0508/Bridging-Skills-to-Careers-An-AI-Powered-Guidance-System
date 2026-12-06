@@ -13,7 +13,6 @@ router = APIRouter(
 logger = logging.getLogger("skillbridge-ai")
 
 @router.post("/normalize")
-@router.post("/analyze")
 async def normalize_skills(request: RawSkillList):
     """
     Analyzes raw skills with the rule-based RuleBasedSkillEngine (no AI model) into canonical taxonomy, proficiency, relationships,

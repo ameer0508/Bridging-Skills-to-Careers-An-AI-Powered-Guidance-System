@@ -1,4 +1,4 @@
-from typing import Dict, List, Any, Optional
+from typing import Dict, Any
 
 class OntologyManager:
     """
@@ -95,6 +95,3 @@ class OntologyManager:
             return "Databases"
         return "Tools"
 
-    @classmethod
-    def get_all_categories(cls) -> List[str]:
-        return list(cls.TAXONOMY.keys())

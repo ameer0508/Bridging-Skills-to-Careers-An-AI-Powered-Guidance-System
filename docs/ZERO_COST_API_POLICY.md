@@ -40,8 +40,8 @@ All entries were verified on **2026-10-12** from the sources listed. "Code" show
 |---|---|---|---|
 | Development mock provider | `ai/app/providers/mock_adapter.py` | — | Dev/test only. Never answers chat, interview questions or interview scoring. |
 | **Ollama** (local models) | `ai/app/providers/local_adapter.py` (`ENABLE_LOCAL_MODEL`) | MIT ([github.com/ollama/ollama](https://github.com/ollama/ollama)) | The endpoint must be loopback, or exactly `http://ollama:11434/api/generate`: the Compose `ollama` service on the internal-only `skillbridge-ai-local` network (no published port, no internet route, `OLLAMA_NO_CLOUD=1`), accepted only while every address it resolves to is private. The adapter connects to the validated address, follows no redirects and ignores proxy variables. It reports itself available only once the configured model is downloaded (`/api/tags`). Section 9 has the setup. **Ollama cloud models** (`gemma4:cloud`, `*-cloud`, or the ollama.com API) need an account and are not free ([docs.ollama.com/cloud](https://docs.ollama.com/cloud)), so they are rejected. |
-| **Sentence Transformers** | `ai/app/resume_intelligence/experimental_embedding_loader.py` (unused; package not installed) | Apache-2.0 | Weights download once from the public Hugging Face Hub. After that, run with `HF_HUB_OFFLINE=1`. |
-| **spaCy** | same, `TRANSFORMER_PROVIDER=spacy` (not installed) | MIT | — |
+| **Sentence Transformers** | not used | Apache-2.0 | Weights download once from the public Hugging Face Hub. After that, run with `HF_HUB_OFFLINE=1`. |
+| **spaCy** | not used | MIT | — |
 | **Tesseract OCR** | not used yet | Apache-2.0 | Candidate for scanned resumes. |
 | **Whisper** (open-source, local) | not used yet | MIT ([github.com/openai/whisper](https://github.com/openai/whisper)) | Code and weights are MIT. The hosted OpenAI transcription API is a different service and is **blocked**. |
 | **PyMuPDF** | `ai/requirements.txt` | **AGPL** or commercial ([about](https://pymupdf.readthedocs.io/en/latest/about.html)) | Costs ₹0. A *hosted* deployment must meet AGPL source obligations, or switch to `pdfplumber` (MIT), which is already installed. |
@@ -67,10 +67,10 @@ All entries were verified on **2026-10-12** from the sources listed. "Code" show
 
 | Provider | Code today | Why it is unverified |
 |---|---|---|
-| **JSearch** (RapidAPI / OpenWeb Ninja) | `backend/src/services/opportunities/JSearchProvider.ts` (`RAPIDAPI_KEY`, `JSEARCH_API_KEY`), `ai/app/job_intelligence/providers.py` | The official pricing page did not render, so I could not confirm whether the free plan is hard-limited without a card on file. Paid marketplace plans charge per request over quota. |
-| **USAJOBS** | `ai/app/job_intelligence/providers.py` (`USAJOBS_API_KEY`) | The rate-limit and terms pages returned errors. It is also US federal jobs only. |
+| **JSearch** (RapidAPI / OpenWeb Ninja) | `backend/src/services/opportunities/JSearchProvider.ts` (`RAPIDAPI_KEY`, `JSEARCH_API_KEY`) | The official pricing page did not render, so I could not confirm whether the free plan is hard-limited without a card on file. Paid marketplace plans charge per request over quota. |
+| **USAJOBS** | not used | The rate-limit and terms pages returned errors. It is also US federal jobs only. |
 | **YouTube Data API v3** | not used | Quota is verified (10,000 units/day; `search.list` 100/day), but the official pages read do not say whether usage is free. |
-| **Coursera API** | `ai/app/external_gateway/auth_manager.py` (`COURSERA_API_KEY`) | No public developer terms found. |
+| **Coursera API** | not used | No public developer terms found. |
 | Other learning-provider APIs (Udemy, edX, …) | not used | Each needs its own entry. Use the curated links in `backend/src/seed/learningResources.ts` instead. |
 | Public job-market, salary and exam-syllabus datasets | not used | Each dataset needs its own entry with licence, source URL, publication date and retrieval date. |
 
@@ -80,7 +80,7 @@ All entries were verified on **2026-10-12** from the sources listed. "Code" show
 |---|---|---|
 | **OpenAI API** | `ai/app/providers/openai_adapter.py`, gateway fallback chain | Billed per token from prepaid credits. |
 | **Hugging Face Inference Providers / hf-inference** | `ai/app/providers/huggingface_adapter.py` | Free users get **no** monthly credits. Use needs a "credits purchase", and past included credits *"you get charged for every inference request"* ([pricing](https://huggingface.co/docs/inference-providers/pricing)). The adapter targets the legacy `api-inference.huggingface.co` "Inference API (serverless)", which Hugging Face says is now the billed `hf-inference` provider. |
-| **Adzuna** | `ai/app/job_intelligence/providers.py`, `auth_manager.py` | Terms limit commercial use to a "14 day trial period", after which "a licence agreement may be required". Aggregate statistics (counts, average salaries) need written consent. Limits: 25/min, 250/day, 1,000/week, 2,500/month ([terms](https://developer.adzuna.com/docs/terms_of_service)). The owner could reclassify it as CONDITIONAL for personal or academic research with attribution. |
+| **Adzuna** | not used | Terms limit commercial use to a "14 day trial period", after which "a licence agreement may be required". Aggregate statistics (counts, average salaries) need written consent. Limits: 25/min, 250/day, 1,000/week, 2,500/month ([terms](https://developer.adzuna.com/docs/terms_of_service)). The owner could reclassify it as CONDITIONAL for personal or academic research with attribution. |
 | **Ollama cloud models** | — | Need an ollama.com account and key. Plan prices are not published on the docs page. |
 | **Google Vertex AI** | reachable through `ai/app/services/gemini.py` | Billed to a Google Cloud account. `genai.Client()` with no key can select Vertex from `GOOGLE_GENAI_USE_VERTEXAI` / `GOOGLE_CLOUD_PROJECT`. |
 
@@ -154,9 +154,8 @@ Every known outbound entry point is guarded by the policy itself, not only by th
 | Gemini adapter | Checked on every call (`_get_client`), even when a client object already exists. `is_available()` needs the enable flag, the attestation and a key. |
 | Local adapter | Loopback or the exact Docker `ollama` endpoint (private addresses only, pinned per request, no redirects, no proxies), no `:cloud` / `-cloud` models, no `OLLAMA_API_KEY`, model downloaded. Checked in `is_available()` and again before each request. Structured output that does not validate against its schema, or is cut off, is a failure. |
 | Response cache | A cached answer is served only while the provider that produced it is still cleared for the request's data class. Chat replies are never cached. |
-| Career agent (`google.antigravity`) | Previously called `gemini-2.5-pro` directly whenever a key was set. Now it runs the deterministic pipeline unless the policy clears Gemini for personal data, which it never does on the free tier. |
+| Career agent (`google.antigravity`) | Removed with the other demo modules the backend never called. |
 | `ai/app/services/gemini.py` | Removed. It was unused and created `genai.Client()` with no key, which can select billed Vertex AI. |
-| `auth_manager.py` | Placeholder credentials removed; unset keys are `None`. |
 | Health report | Shows each provider's `cost_policy` status (`allowed`, `blocked`, `not_enabled`, …). Never shows key values. |
 | Logs | A process-wide log-record factory removes configured key values from every log record. |
 | JSearch (`backend/.../JSearchProvider.ts`) | A key only changes the health status to `BLOCKED_BY_POLICY`, never `UP`. Search returns the labelled demo listings. The live branch is reachable only through `guardedFetch`. |
@@ -165,13 +164,11 @@ Every known outbound entry point is guarded by the policy itself, not only by th
 **Consequence:** with only a free Gemini key, chat and the personal structured services (career matching, readiness, recommendations, roadmap, resume intelligence, interview questions and interview scoring) use the local model if one is enabled, and otherwise report themselves unavailable with their existing labelled fallbacks. The local adapter uses the same interview prompts and schema validation as the Gemini adapter; output that does not validate (for example a score outside 0-5) is a failure and the endpoint answers 503. The deterministic features are unchanged.
 
 **Remaining known gaps:**
-- Model weight downloads by `sentence-transformers` / `transformers` if those optional packages are installed. They are not installed today. Set `HF_HUB_OFFLINE=1` before installing them.
 - The browser's Web Speech API, once voice features exist (D1/D2).
 - The quota ledger is in memory only, so it resets on restart.
 
 ### Still for coordination
 
-- `github_intelligence/github_client.py` and `job_intelligence/providers.py` `MockJobProvider` return invented data. They make no network calls, but must be labelled or removed before features rely on them.
 - Add a CI step that runs `python -m app.cost_policy.audit`.
 
 ## 8. Before any provider goes live

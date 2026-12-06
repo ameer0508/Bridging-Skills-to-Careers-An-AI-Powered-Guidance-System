@@ -190,34 +190,7 @@ def test_local_adapter_is_local_only(monkeypatch, env, available):
         assert net.attempts == [], "refused before any connection"
 
 
-# --- Career agent, credentials and configuration modes -------------------------------------
-
-def test_career_agent_never_sends_the_profile_to_gemini(paid_keys, monkeypatch):
-    import asyncio
-    from app.career_agent import antigravity_agent as agent_module
-
-    for name, value in GEMINI_CLEARED.items():
-        monkeypatch.setenv(name, value)
-
-    def refuse(*args, **kwargs):
-        raise AssertionError("the hosted agent must not be constructed")
-
-    monkeypatch.setattr(agent_module, "Agent", refuse)
-    agent = agent_module.AutonomousCareerIntelligenceAgent()
-    with block_external_network() as net:
-        report = asyncio.run(agent.run_analysis("Data Analyst", ["Python", "SQL"], 6))
-    assert report is not None
-    assert net.attempts == []
-
-
-def test_auth_manager_has_no_placeholder_credentials(monkeypatch):
-    from app.external_gateway.auth_manager import AuthManager
-
-    for name in ("COURSERA_API_KEY", "ADZUNA_API_KEY", "JSEARCH_API_KEY"):
-        monkeypatch.delenv(name, raising=False)
-    manager = AuthManager()
-    assert [manager.get_credential(p) for p in ("coursera", "adzuna", "jsearch")] == [None, None, None]
-
+# --- Configuration modes ------------------------------------------------------------------
 
 @pytest.mark.parametrize("mock_enabled", [True, False], ids=["development-or-test", "production"])
 def test_every_mode_refuses_paid_providers(paid_keys, monkeypatch, mock_enabled):

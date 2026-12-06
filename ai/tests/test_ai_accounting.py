@@ -7,7 +7,6 @@ import io
 
 import pytest
 
-from app.ai_operations.metrics_engine import MetricsEngine
 from app.schemas.ai_response import TokenUsage, UnifiedAIResponse
 from app.utils.cost_tracker import CostTracker
 from app.utils.response_normalizer import ResponseNormalizer
@@ -107,12 +106,3 @@ def test_defaults_claim_no_provider_and_no_measurement():
     resp = UnifiedAIResponse()
     assert (resp.provider, resp.model) == ("unknown", "unknown"), "no response is attributed to Gemini by default"
     assert TokenUsage().source == "unavailable"
-
-
-def test_operations_metrics_sum_reported_costs_only():
-    metrics = MetricsEngine()
-    assert metrics.get_summary()["estimated_cost_usd"] == 0.0
-    metrics.record_inference(latency_ms=10.0, tokens=1_000_000)
-    summary = metrics.get_summary()
-    assert summary["total_tokens_consumed"] == 1_000_000
-    assert summary["estimated_cost_usd"] == 0.0, "no per-token rate is applied"

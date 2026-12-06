@@ -24,49 +24,24 @@ Each rule was added for a mistake seen in testing, several of them made by the r
 (ai/tests/test_career_explanation.py keeps those texts as regression cases).
 """
 import re
-from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
-from app.resume_intelligence.skill_lexicon import get_lexicon
 from app.schemas.explanation import IMPORTANCES, CareerMatchFacts, StatusCounts
-from app.explanations.common import (  # noqa: F401  (re-exported for callers and tests)
+from app.explanations.common import (
     ValidationResult,
-    NUMBER_WORDS,
-    _NUMBER_WORD_RE,
-    _NUMBER_TOKEN,
-    FORBIDDEN_TOPICS,
-    FORM_PROBLEMS,
-    HELD_CUES,
-    DEMONSTRATED_CUES,
-    HARD_MISSING_CUES,
-    LACK_CUES,
-    HEDGE_CUES,
-    NOT_MISSING,
-    INVERTED_EFFECT,
-    CLAUSE_SPLIT,
     SENTENCE_SPLIT,
     _skill_pattern,
     _clean,
     _clauses,
-    _numbers_in,
     _to_int,
     _NUM,
-    PAIR,
-    PERCENT,
     PREDICATES,
-    NOT_APPLIED,
     _predicate,
-    MIN_WORDS,
-    MAX_WORDS,
-    ADDING,
-    EVIDENCE_WORDS,
     EFFECT_SIZE,
     base_checks,
     dedupe,
-    retry_prompt,
     status_checks,
     importance_checks,
-    _mentions_other_missing,
 )
 
 PROMPT_VERSION = "career-match-explanation-v1"

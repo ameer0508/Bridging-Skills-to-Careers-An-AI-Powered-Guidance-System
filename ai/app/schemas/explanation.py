@@ -122,7 +122,6 @@ class CareerMatchExplanationRequest(BaseModel):
 # --- Readiness --------------------------------------------------------------------------------
 
 READINESS_DIMENSIONS = ["Technical Skills", "Professional Experience", "Project Portfolio", "Education & Certifications"]
-READINESS_TIERS = ["Early stage", "Developing", "Solid foundation", "Strong evidence"]
 
 
 def readiness_tier(score: int) -> str:
