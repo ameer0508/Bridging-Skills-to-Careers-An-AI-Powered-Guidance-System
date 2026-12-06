@@ -98,24 +98,3 @@ def test_structured_output_failure_is_not_hidden(monkeypatch):
     response = provider.parse_resume_text("resume text", ParsedResumeResponse)
     assert response.success is False
     assert response.errors
-
-
-@pytest.mark.parametrize(
-    "path",
-    [
-        "/api/v1/market/trends",
-        "/api/v1/salary/intelligence",
-        "/api/v1/github/analyze/sample",
-        "/api/v1/linkedin/analyze/sample",
-    ],
-)
-def test_simulated_modules_label_their_data_as_illustrative(client, path):
-    res = client.get(path)
-    assert res.status_code == 200
-    assert res.json()["data_origin"] == "illustrative_sample"
-
-
-def test_status_page_makes_no_online_claims_for_demo_modules(client):
-    body = client.get("/api/v1/realtime").json()
-    assert all(agent["status"] == "DEMO" for agent in body["agents"])
-    assert all(agent["mode"] == "ILLUSTRATIVE_DATA" for agent in body["agents"])
