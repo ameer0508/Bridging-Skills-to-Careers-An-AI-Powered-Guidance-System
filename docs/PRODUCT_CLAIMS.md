@@ -215,7 +215,7 @@ Every signed-in route, the sign-in and registration pages and the onboarding dia
 
 **Removed:** `components/experience/initialization/AIInitializationOverlay.tsx`, a timed "Verifying Security Tokens / Initializing AI Models" screen that was not rendered anywhere, so it cannot return.
 
-`e2e/tests/polish.mjs` (11 browser steps) checks the sign-in and registration copy and the absence of browser pop-ups; 30 forbidden claim patterns on all 46 signed-in routes; the assistant's stated source; the Settings figures and the command palette; dialog keyboard behaviour; plain error states; the tablet drawer; and that no looping animation runs under reduced motion.
+`e2e/tests/polish.mjs` (11 browser steps) checks the sign-in and registration copy and the absence of browser pop-ups; 30 forbidden claim patterns on all 46 signed-in routes (32 since the frontend clean-up removed 14 unlinked demo pages); the assistant's stated source; the Settings figures and the command palette; dialog keyboard behaviour; plain error states; the tablet drawer; and that no looping animation runs under reduced motion.
 
 ## Stage F: release audit corrections (2026-10-14)
 

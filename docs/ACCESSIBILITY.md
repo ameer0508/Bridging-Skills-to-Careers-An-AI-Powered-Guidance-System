@@ -4,7 +4,9 @@
 
 The browser suite `e2e/tests/accessibility.mjs` runs axe-core 4.10.2 (MPL-2.0; a development dependency of the e2e package only) in Chromium on every screen of the app:
 - 3 public pages, signed out;
-- 47 signed-in pages, after a real resume has been processed, so pages show data rather than empty states.
+- 47 signed-in pages, after a real resume has been processed, so pages show data rather than empty states. The frontend clean-up later
+  removed 14 unlinked demo pages, so the suite now scans 34 signed-in pages; the results below are from the
+  2026-10-13 run.
 
 It applies the WCAG 2.0 and 2.1 level A and AA rules, with reduced motion requested by the browser. A page fails on any **serious** or **critical** violation, or when it falls back to the error screen. Two further steps check the keyboard:
 - sign-in with the keyboard alone;
