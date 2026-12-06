@@ -39,7 +39,7 @@ export interface CareerFocus {
 }
 
 /** The chosen target career if there is one, otherwise the closest stored match. */
-export const pickCareer = (matches: CareerMatchData[] | undefined, targetCareerId?: string | null, targetRole?: string | null): CareerFocus | null => {
+const pickCareer = (matches: CareerMatchData[] | undefined, targetCareerId?: string | null, targetRole?: string | null): CareerFocus | null => {
   const list = matches ?? [];
   if (targetCareerId) {
     const match = list.find((m) => m.careerId._id === targetCareerId) ?? null;

@@ -8,7 +8,8 @@ import { PracticeProjectsPanel } from '../../features/roadmaps/components/Practi
 import { FreeResourcesPanel } from '../../features/roadmaps/components/FreeResources';
 import { phaseName } from '../../features/roadmaps/aurora/phaseName';
 import type { ItemStatus, JourneyItem, JourneyPhase, ScheduleItem } from '../../features/roadmaps/roadmapTypes';
-import { pickCareer, useCareerMatches } from '../../features/careers/careersApi';
+import { useCareerFocus } from '../../features/careers/careersApi';
+import { CareerFocusLine } from '../../features/careers/components/CareerFocusLine';
 import {
   REMOVED_REASON_TEXT,
   TASK_TYPE_TEXT,
@@ -112,8 +113,7 @@ export const LearningJourneyWorkspace: React.FC = () => {
       return next;
     });
 
-  const matches = useCareerMatches();
-  const focus = pickCareer(matches.data?.matches, user?.targetCareerId, user?.targetRole);
+  const { matches, focus } = useCareerFocus();
   const careerId = selectedCareerId || focus?.careerId || null;
   const careerTitle = matches.data?.matches.find((m) => m.careerId._id === careerId)?.careerId.title ?? (careerId === focus?.careerId ? focus?.title : null);
 
@@ -199,7 +199,7 @@ export const LearningJourneyWorkspace: React.FC = () => {
   const header = (
     <PageHeader
       title="Roadmap"
-      lead={careerTitle ? `Your plan for ${careerTitle}, in phases of tasks built from your gaps. Tick a task when you have done it.` : 'A plan of tasks built from the gaps between your evidence and a career.'}
+      lead="A plan in phases of tasks built from the gaps between your evidence and the career. Tick a task when you have done it."
       actions={
         careerId ? (
           <>
@@ -223,7 +223,9 @@ export const LearningJourneyWorkspace: React.FC = () => {
           </>
         ) : undefined
       }
-    />
+    >
+      <CareerFocusLine focus={focus} viewingTitle={careerId && careerId !== focus?.careerId ? careerTitle ?? undefined : undefined} />
+    </PageHeader>
   );
 
   if (!careerId) {
