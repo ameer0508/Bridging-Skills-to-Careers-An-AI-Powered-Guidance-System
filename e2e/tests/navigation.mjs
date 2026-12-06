@@ -4,31 +4,34 @@
 import { Reporter, completeOnboarding, expect, launchBrowser, register, watch } from '../lib/harness.mjs';
 
 const PASSWORD = 'Password123!';
+// The sidebar holds the seven core pages and four tools. The other pages are no longer in it but
+// keep their addresses; DIRECT lists them and checks that each still opens.
 const ENTRIES = [
-  ['/home', 'Home Command Center'],
-  ['/ai', 'AI Command Center'],
-  ['/recommendations', 'Recommendations'],
-  ['/careers', 'Career Intelligence'],
+  ['/home', 'Home'],
+  ['/resume', 'My profile & resume'],
+  ['/skills', 'Skills'],
+  ['/careers', 'Careers'],
+  ['/roadmap', 'Roadmap'],
+  ['/interview-agent', 'Interview prep'],
+  ['/job-agent', 'Jobs'],
   ['/career-lab', 'Career Lab'],
   ['/portfolio', 'Portfolio'],
-  ['/readiness', 'Career Readiness'],
-  ['/roadmap', 'Learning Roadmap'],
-  ['/activity', 'Learning Activity'],
-  ['/skills', 'Skill Intelligence'],
-  ['/analytics', 'Progress Analytics'],
-  ['/market', 'Market Evidence'],
-  ['/market/salaries', 'Salary Insights'],
-  ['/resume-language', 'Resume Language Check'],
-  ['/career-domains', 'More Career Domains'],
-  ['/exams', 'Exam Practice'],
-  ['/applications', 'Applications'],
-  ['/application-outcomes', 'Application Outcomes'],
-  ['/employer-postings', 'Employer Postings'],
-  ['/job-agent', 'Job Search Agent'],
-  ['/interview-agent', 'Interview Prep Agent'],
-  ['/orchestrator', 'Agent Orchestrator'],
-  ['/resume', 'Resume Intelligence'],
-  ['/profile', 'Profile & Settings'],
+  ['/exams', 'Exam practice'],
+];
+const DIRECT = [
+  '/recommendations',
+  '/readiness',
+  '/activity',
+  '/analytics',
+  '/market',
+  '/market/salaries',
+  '/resume-language',
+  '/career-domains',
+  '/applications',
+  '/application-outcomes',
+  '/employer-postings',
+  '/orchestrator',
+  '/profile',
 ];
 
 export async function run({ webUrl, apiUrl }) {
@@ -45,16 +48,7 @@ export async function run({ webUrl, apiUrl }) {
 
     for (const [path, label] of ENTRIES) {
       await t.step(`sidebar → ${label}`, async () => {
-        const nav = page.getByRole('navigation').first();
-        let link = page.locator(`a[href="${path}"]`).filter({ hasText: label }).first();
-        if (!(await link.isVisible())) {
-          // Collapsed sections open on click
-          for (const header of await nav.getByRole('button').all()) {
-            if (await link.isVisible()) break;
-            const text = (await header.innerText().catch(() => '')).trim();
-            if (/^[A-Z &]{4,}$/.test(text)) await header.click().catch(() => {});
-          }
-        }
+        const link = page.locator(`aside a[href="${path}"], nav a[href="${path}"]`).filter({ hasText: new RegExp(`^\\s*${label.replace(/[.*+?^${}()|[\]\\&]/g, '\\$&')}\\s*$`) }).first();
         expect(await link.isVisible(), `no visible sidebar link "${label}"`);
         await link.click();
         await page.waitForURL((u) => new URL(u).pathname === path, { timeout: 15_000 });
@@ -63,6 +57,18 @@ export async function run({ webUrl, apiUrl }) {
         expect(!/Something went wrong/.test(await page.locator('body').innerText()), `${path} shows "Something went wrong"`);
       });
     }
+
+    await t.step('pages outside the sidebar still open by their address', async () => {
+      const broken = [];
+      for (const path of DIRECT) {
+        await page.goto(webUrl + path);
+        await page.waitForTimeout(1500);
+        if ((await page.getByTestId('error-boundary').count()) > 0 || /Something went wrong/.test(await page.locator('body').innerText())) broken.push(path);
+        if (new URL(page.url()).pathname !== path) broken.push(`${path} → ${new URL(page.url()).pathname}`);
+      }
+      expect(broken.length === 0, `did not open: ${broken.join(', ')}`);
+      return `${DIRECT.length} addresses open`;
+    });
 
     await t.step('administrator-only entries are hidden from a student', async () => {
       expect((await page.locator('a[href="/ai-observability"]').count()) === 0, 'AI Observability is shown to a student');

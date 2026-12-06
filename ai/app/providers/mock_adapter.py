@@ -1,7 +1,7 @@
 import os
 import time
 import logging
-from typing import Any, List, Dict, Optional
+from typing import Any, List, Optional
 from app.providers.base_provider import BaseAIProvider
 from app.schemas.ai_response import UnifiedAIResponse
 from app.utils.response_normalizer import ResponseNormalizer
@@ -97,30 +97,6 @@ class MockProvider(BaseAIProvider):
             metadata={"mock_mode": True}
         )
 
-    def normalize_skills(self, raw_skills: List[str], schema_class: Any) -> UnifiedAIResponse:
-        start_time = time.time()
-        normalized_skills = []
-        for raw in raw_skills:
-            normalized_skills.append({
-                "raw_name": raw,
-                "canonical_name": raw.capitalize(),
-                "category": "Tools" if "git" in raw.lower() else "Programming Languages",
-                "aliases": [raw.lower(), raw.upper()],
-                "relationships": []
-            })
-        mock_data = {"normalized_skills": normalized_skills}
-        latency = (time.time() - start_time) * 1000
-        return ResponseNormalizer.normalize_success(
-            raw_data=mock_data,
-            provider=self.provider_name,
-            model=self._model_name,
-            latency_ms=latency,
-            model_invoked=False,
-            prompt_text=str(raw_skills),
-            completion_text=str(mock_data),
-            metadata={"mock_mode": True}
-        )
-
     def match_career(self, user_skills: List[str], target_role: str, experience_years: float, schema_class: Any) -> UnifiedAIResponse:
         start_time = time.time()
         mock_data = {
@@ -192,66 +168,6 @@ class MockProvider(BaseAIProvider):
             latency_ms=latency,
             model_invoked=False,
             prompt_text=f"{user_skills} -> {career_goal}",
-            completion_text=str(mock_data),
-            metadata={"mock_mode": True}
-        )
-
-    def generate_roadmap(self, current_level: str, target_role: str, target_months: int, schema_class: Any) -> UnifiedAIResponse:
-        start_time = time.time()
-        mock_data = {
-            "title": f"Mastery Path to {target_role}",
-            "estimated_months": target_months,
-            "phases": [
-                {
-                    "phase": 1,
-                    "title": "Foundational Core & API Architecture",
-                    "duration_weeks": 4,
-                    "focus_skills": ["TypeScript", "FastAPI", "MongoDB"],
-                    "milestones": ["Build RESTful services", "Implement Auth & Database indexing"]
-                },
-                {
-                    "phase": 2,
-                    "title": "AI Integration & System Scaling",
-                    "duration_weeks": 8,
-                    "focus_skills": ["LLM Gateways", "Docker", "Caching"],
-                    "milestones": ["Deploy multi-provider AI gateway", "Implement Redis caching & rate limiting"]
-                }
-            ]
-        }
-        latency = (time.time() - start_time) * 1000
-        return ResponseNormalizer.normalize_success(
-            raw_data=mock_data,
-            provider=self.provider_name,
-            model=self._model_name,
-            latency_ms=latency,
-            model_invoked=False,
-            prompt_text=f"{current_level} -> {target_role}",
-            completion_text=str(mock_data),
-            metadata={"mock_mode": True}
-        )
-
-    def generate_analytics(self, user_id: str, skills_trend: List[Dict[str, Any]], schema_class: Any) -> UnifiedAIResponse:
-        start_time = time.time()
-        mock_data = {
-            "overall_skill_growth_rate": 18.4,
-            "market_relevance_index": 92.0,
-            "insights": [
-                {
-                    "metric": "AI Backend Architecture",
-                    "finding": "High market demand growth (+42% YoY)",
-                    "impact": "positive",
-                    "actionable_tip": "Highlight gateway routing and multi-provider experience on your resume."
-                }
-            ]
-        }
-        latency = (time.time() - start_time) * 1000
-        return ResponseNormalizer.normalize_success(
-            raw_data=mock_data,
-            provider=self.provider_name,
-            model=self._model_name,
-            latency_ms=latency,
-            model_invoked=False,
-            prompt_text=user_id,
             completion_text=str(mock_data),
             metadata={"mock_mode": True}
         )

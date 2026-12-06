@@ -4,6 +4,8 @@ export interface IDimensionScore {
   name: string;
   score: number;
   weight: number;
+  /** One sentence on what the dimension counted, when it is not obvious from the name. */
+  detail?: string;
 }
 
 /**
@@ -13,6 +15,8 @@ export interface IDimensionScore {
 export interface IEvidenceBasis {
   /** Shown in a SkillBridge skill check. */
   assessed: number | null;
+  /** Read from a public source: the languages of a linked GitHub repository. Authorship not checked. */
+  sourceChecked?: number | null;
   /** Portfolio work recorded by the user; not checked. */
   selfReported: number | null;
   /** Written in the resume; not checked. */
@@ -42,7 +46,8 @@ const DimensionScoreSchema = new Schema<IDimensionScore>(
   {
     name: { type: String, required: true },
     score: { type: Number, required: true },
-    weight: { type: Number, required: true }
+    weight: { type: Number, required: true },
+    detail: { type: String }
   },
   { _id: false }
 );

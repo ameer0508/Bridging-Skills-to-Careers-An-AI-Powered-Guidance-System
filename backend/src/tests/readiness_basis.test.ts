@@ -52,7 +52,7 @@ export async function runReadinessBasisTests() {
 
   // === Arithmetic =================================================================================
   const none = ReadinessCalculator.evidenceBasis([requirement('Docker'), requirement('Git', 'preferred')], []);
-  assert.deepEqual(none, { assessed: null, selfReported: null, stated: null, inferred: null, requirementsTotal: 2, requirementsCovered: 0, requirementsAssessed: 0, requiredMissing: 1 }, 'nothing credited: no percentages are invented');
+  assert.deepEqual(none, { assessed: null, sourceChecked: null, selfReported: null, stated: null, inferred: null, requirementsTotal: 2, requirementsCovered: 0, requirementsAssessed: 0, requiredMissing: 1 }, 'nothing credited: no percentages are invented');
 
   const resumeOnly = ReadinessCalculator.evidenceBasis([requirement('Docker')], [skill('Docker', 35, [{ sourceType: 'resume_skills', points: 10 }, { sourceType: 'resume_projects', points: 25 }])]);
   assert.deepEqual([resumeOnly.assessed, resumeOnly.selfReported, resumeOnly.stated, resumeOnly.inferred], [0, 0, 100, 0]);

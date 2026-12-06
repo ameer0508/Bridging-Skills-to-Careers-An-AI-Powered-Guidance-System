@@ -51,7 +51,7 @@ The system is usable with no external keys. It says so on screen rather than inv
 | Feature | With a provider | Without one |
 |---|---|---|
 | Resume parsing | Rule-based parser. If it fails on a document, the AI provider is asked instead | Rule-based parser. If it fails, the resume is marked failed and can be reprocessed; no content is invented |
-| Interview questions | Written by AI, labelled "written by AI" | Built-in bank of 108 questions selected for the user, labelled "from the question bank" |
+| Interview questions | Written by AI, labelled "written by AI" | Built-in bank of 178 questions selected for the user, labelled "from the question bank" |
 | Interview scoring | AI rubric, including technical accuracy | Rule-based rubric, capped at 80, technical accuracy shown as "Not assessed" |
 | Chat | AI reply, labelled with provider and model | A labelled summary of the user's stored data with a Retry button; never a made-up answer |
 | Job search | Live JSearch results | Built-in demo listings, each labelled as a demo; a failing provider shows "unavailable" |
@@ -99,8 +99,10 @@ Start the three parts in separate terminals:
 ```bash
 pnpm dev:backend                                             # http://localhost:5000
 pnpm dev:frontend                                            # http://localhost:3000
-cd ai && python -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+pnpm dev:ai                                                  # http://127.0.0.1:8000 (Windows: pnpm dev:ai:windows)
 ```
+
+`pnpm dev:ai` expects the Python virtual environment at `ai/.venv`.
 
 Open http://localhost:3000 and register. No `.env` files are needed for this; every setting has a
 development default.
@@ -182,8 +184,6 @@ Not verified:
   then marked failed and can be reprocessed from the resume page.
 - Reminders are shown in the application; no email or push notification is sent.
 - Demo job listings are a fixed set of ten built-in examples.
-- About 140 frontend files are not used by the application. They are listed, grouped and left in
-  place in [`docs/FRONTEND_UNREACHABLE_FILES.md`](docs/FRONTEND_UNREACHABLE_FILES.md).
 - Databases created by early versions may hold records in older shapes. A non-destructive, opt-in
   migration is described in [`docs/DATA_COMPATIBILITY.md`](docs/DATA_COMPATIBILITY.md); it has not
   been run against real data.

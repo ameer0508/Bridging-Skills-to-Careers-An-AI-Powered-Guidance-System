@@ -7,6 +7,7 @@ import { escapeRegExp } from '../utils/skillMatching.js';
 import { InterviewRubric, RUBRICS } from './interview/InterviewRubrics.js';
 import { answerLanguage, EVALUATION_METHODS, LIMITATIONS, limitationsFor, uncertaintyFor } from './interview/evaluationQuality.js';
 import { CONTRADICTION_CAP, findContradictions, type Contradiction } from './interview/contradictions.js';
+import { conceptCoverage } from './interview/conceptCoverage.js';
 
 /**
  * Interview answer evaluation.
@@ -119,6 +120,20 @@ const notScoredEvaluation = (reason: string, rubric: InterviewRubric = RUBRICS.g
  * never above HEURISTIC_MAX_SCORE.
  */
 export function evaluateHeuristically(answer: string, question: IQuestionItem, rubric: InterviewRubric = RUBRICS.general): IQuestionEvaluation {
+  return withConceptCoverage(heuristicEvaluation(answer, question, rubric), answer, question);
+}
+
+/**
+ * Adds which expected concepts the answer mentions (keyword rule, conceptCoverage.ts). Feedback
+ * only: the score, dimensions and missingConcepts are left exactly as the evaluator produced them.
+ * Answers that were not scored (not in English) get none.
+ */
+export function withConceptCoverage(evaluation: IQuestionEvaluation, answer: string, question: IQuestionItem): IQuestionEvaluation {
+  if (evaluation.notScored) return evaluation;
+  return { ...evaluation, conceptCoverage: conceptCoverage(answer || '', question.expectedConcepts) };
+}
+
+function heuristicEvaluation(answer: string, question: IQuestionItem, rubric: InterviewRubric): IQuestionEvaluation {
   // Whitespace is normalised so multi-word markers ("so that", "as a result") match however the answer is spaced
   const text = (answer || '').replace(/\s+/g, ' ').trim();
   const words = wordsOf(text);
@@ -329,7 +344,7 @@ export async function evaluateAnswer(
   // X9: the rubric (and the AI prompt) is English; other languages are not scored rather than marked down
   const languageCheck = (answer || '').trim() ? answerLanguage(answer) : { english: true };
   if (!languageCheck.english) return notScoredEvaluation(languageCheck.reason!, rubric);
-  if (wordsOf(answer || '').length < 3) return emptyEvaluation(rubric);
+  if (wordsOf(answer || '').length < 3) return withConceptCoverage(emptyEvaluation(rubric), answer, question);
 
   try {
     const response = await aiHttp.post(
@@ -346,7 +361,7 @@ export async function evaluateAnswer(
 
     if (response.data?.success) {
       const parsed = AiEvaluationSchema.safeParse(response.data.data);
-      if (parsed.success) return evaluationFromRubric(parsed.data, answer, rubric);
+      if (parsed.success) return withConceptCoverage(evaluationFromRubric(parsed.data, answer, rubric), answer, question);
       logger.warn('AI interview evaluation returned output that failed validation; using the rule-based rubric.');
     }
   } catch (error: unknown) {

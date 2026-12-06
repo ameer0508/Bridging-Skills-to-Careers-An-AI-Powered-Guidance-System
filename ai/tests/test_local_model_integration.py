@@ -426,3 +426,121 @@ def test_busy_is_its_own_failure_category():
     from app.providers.local_adapter import BUSY_MARKER
     assert categorize_failure(f"{BUSY_MARKER}: the local model is already handling 2 requests.") == "busy"
     assert categorize_failure("timed out") == "timeout"
+
+
+# --- Interview evaluation and question generation on the local model ------------------------
+
+from app.routers.interview_evaluation import InterviewEvaluation, InterviewQuestionSet  # noqa: E402
+
+VALID_EVALUATION = {
+    "relevance": 4, "completeness": 3, "specificity": 2, "structure": 4, "technical_accuracy": 4,
+    "is_relevant": True, "strengths": ["Names the index type."], "improvements": ["Give a measured result."],
+    "missing_concepts": ["Query plans"], "feedback": "Explain how you confirmed the fix.",
+}
+VALID_QUESTIONS = {"questions": [
+    {"question": "How would you find a slow PostgreSQL query in production?", "category": "technical",
+     "difficulty": "medium", "expected_concepts": ["EXPLAIN", "Indexes"], "grounded_in": "resume skill: PostgreSQL"},
+    {"question": "Tell me about a time a deployment you owned went wrong.", "category": "behavioral",
+     "difficulty": "easy", "expected_concepts": ["Ownership", "Rollback"], "grounded_in": "role: Backend Developer"},
+]}
+QUESTION_CONTEXT = {"role_title": "Backend Engineer", "mode": "mixed", "count": 2, "skills": ["PostgreSQL"],
+                    "gaps": ["Docker"], "experience": ["Backend Developer at Example Co"], "projects": ["Order API"]}
+
+
+def _evaluate(adapter):
+    return adapter.evaluate_interview_answer(
+        question="How do you speed up a slow query?", category="technical", expected_concepts=["Indexes"],
+        role_title="Backend Engineer", answer="I add a B-tree index on the filtered column.", schema_class=InterviewEvaluation,
+    )
+
+
+def test_local_interview_evaluation_success(ollama):
+    ollama.reply = json.dumps(VALID_EVALUATION)
+    resp = _evaluate(LocalModelAdapter())
+    assert resp.success is True
+    assert resp.provider == "local" and resp.model == MODEL
+    assert resp.response == InterviewEvaluation.model_validate(VALID_EVALUATION).model_dump()
+    sent = ollama.generate_requests[-1]
+    # The same rubric prompt as the Gemini path, with the schema handed to Ollama
+    assert "strict, fair interviewer" in sent["prompt"] and "B-tree index" in sent["prompt"]
+    assert sent["format"]["properties"]["relevance"]["maximum"] == 5
+
+
+def test_local_interview_question_generation_success(ollama):
+    ollama.reply = json.dumps(VALID_QUESTIONS)
+    resp = LocalModelAdapter().generate_interview_questions(QUESTION_CONTEXT, InterviewQuestionSet)
+    assert resp.success is True and resp.provider == "local"
+    assert [q["category"] for q in resp.response["questions"]] == ["technical", "behavioral"]
+    sent = ollama.generate_requests[-1]
+    assert "mock interview" in sent["prompt"] and "Order API" in sent["prompt"]
+    assert sent["options"]["num_predict"] == LocalModelAdapter.interview_questions_max_tokens()
+
+
+@pytest.mark.parametrize("reply", [
+    "not json at all",
+    json.dumps({**VALID_EVALUATION, "relevance": 9}),            # out of the 0-5 range
+    json.dumps({**VALID_EVALUATION, "technical_accuracy": -1}),  # out of the 0-5 range
+    json.dumps({k: v for k, v in VALID_EVALUATION.items() if k != "structure"}),  # missing score
+    "Sure! " + json.dumps(VALID_EVALUATION),                     # extra text is not repaired
+])
+def test_local_interview_evaluation_rejects_invalid_output(ollama, reply):
+    ollama.reply = reply
+    resp = _evaluate(LocalModelAdapter())
+    assert resp.success is False
+    assert resp.response is None and resp.errors
+
+
+@pytest.mark.parametrize("reply", [
+    "[]",
+    json.dumps({"questions": [{"question": "Too short?", "category": "technical"}]}),  # under min length
+    json.dumps({"questions": [{"category": "technical"}]}),                            # no question text
+])
+def test_local_interview_questions_reject_invalid_output(ollama, reply):
+    ollama.reply = reply
+    resp = LocalModelAdapter().generate_interview_questions(QUESTION_CONTEXT, InterviewQuestionSet)
+    assert resp.success is False and resp.response is None
+
+
+def test_local_interview_calls_report_a_down_server(monkeypatch):
+    monkeypatch.setenv("ENABLE_LOCAL_MODEL", "true")
+    monkeypatch.setenv("LOCAL_MODEL_ENDPOINT", "http://127.0.0.1:9/api/generate")
+    monkeypatch.setenv("LOCAL_MODEL_NAME", MODEL)
+    adapter = LocalModelAdapter()
+    for resp in (_evaluate(adapter), adapter.generate_interview_questions(QUESTION_CONTEXT, InterviewQuestionSet)):
+        assert resp.success is False and resp.response is None
+        assert resp.errors and resp.errors[0], "the failure is reported, not hidden"
+
+
+def test_local_interview_calls_respect_the_local_only_checks(ollama, monkeypatch):
+    monkeypatch.setenv("OLLAMA_API_KEY", "cloud-key")  # Ollama cloud access is refused
+    sent = len(ollama.generate_requests)
+    assert _evaluate(LocalModelAdapter()).success is False
+    assert len(ollama.generate_requests) == sent, "nothing reached the model"
+
+
+def test_interview_routes_use_the_local_model_when_it_is_the_configured_provider(ollama, monkeypatch, client):
+    from app.gateway.ai_gateway import ai_gateway
+    monkeypatch.setitem(ai_gateway.providers, "local", LocalModelAdapter())
+    ai_cache.clear()
+    # The mock may follow as a development fallback, but it has no interview methods
+    assert ai_gateway.get_provider_chain()[0].provider_name == "local"
+
+    ollama.reply = json.dumps(VALID_EVALUATION)
+    res = client.post("/api/v1/interview/evaluate", json={
+        "question": "How do you speed up a slow query?", "answer": "I add an index on the filtered column.",
+        "category": "technical", "role_title": "Backend Engineer", "expected_concepts": ["Indexes"]})
+    assert res.status_code == 200, res.text
+    assert res.json()["provider"] == "local" and res.json()["data"]["relevance"] == 4
+
+    ollama.reply = json.dumps(VALID_QUESTIONS)
+    res = client.post("/api/v1/interview/questions", json={**QUESTION_CONTEXT, "avoid": ["local-route-test"]})
+    assert res.status_code == 200, res.text
+    assert res.json()["provider"] == "local" and len(res.json()["data"]["questions"]) == 2
+
+    # Invalid output from the local model is reported as unavailable, never passed through
+    ollama.reply = json.dumps({**VALID_EVALUATION, "relevance": 9})
+    res = client.post("/api/v1/interview/evaluate", json={
+        "question": "How do you speed up a slow query?", "answer": "A different answer for the cache.",
+        "category": "technical"})
+    assert res.status_code == 503
+    ai_cache.clear()

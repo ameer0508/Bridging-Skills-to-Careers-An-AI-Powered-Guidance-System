@@ -13,7 +13,11 @@ import type { IRoadmapItem, IRoadmapPhase } from '../models/LearningRoadmap.js';
 export const EFFORT_ASSUMPTIONS: Record<string, { low: number; high: number }> = {
   'Learning Resources': { low: 8, high: 20 },
   Projects: { low: 15, high: 40 },
-  Certifications: { low: 30, high: 80 }
+  Certifications: { low: 30, high: 80 },
+  // A skill check takes at most 15 minutes; the range adds time to revise first
+  'Skill Check': { low: 0.5, high: 1 },
+  // Rewriting one resume entry and uploading the resume again
+  'Resume Improvements': { low: 1, high: 2 }
 };
 export const DEFAULT_EFFORT = { low: 5, high: 15 } as const;
 

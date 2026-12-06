@@ -63,25 +63,6 @@ class RoadmapRequest(BaseModel):
     completed_milestones: Optional[List[str]] = Field(default_factory=list)
     weekly_hours_available: Optional[int] = 15
 
-class RoadmapPhase(BaseModel):
-    phase: int
-    title: str
-    duration_weeks: int
-    focus_skills: List[str]
-    milestones: List[str]
-    why_included: Optional[str] = None
-    prerequisites: Optional[List[str]] = Field(default_factory=list)
-    career_benefit: Optional[str] = None
-    estimated_effort: Optional[str] = None
-    expected_outcome: Optional[str] = None
-    confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Estimate reported by an AI model when one produced this value. None when no confidence was measured, which is always the case for the rule-based parser.")
-
-class RoadmapResponse(BaseModel):
-    title: str
-    estimated_months: int
-    estimated_weeks: Optional[int] = None
-    estimated_readiness_date: Optional[str] = None
-    phases: List[RoadmapPhase]
 
 # Analytics Engine
 class AnalyticsRequest(BaseModel):
@@ -92,23 +73,6 @@ class AnalyticsRequest(BaseModel):
     user_skills: Optional[List[str]] = Field(default_factory=list)
     simulation_scenario: Optional[Dict[str, Any]] = None
 
-class AnalyticsInsight(BaseModel):
-    metric: str
-    finding: str
-    impact: str  # positive, neutral, attention_needed
-    actionable_tip: str
-
-class AnalyticsResponse(BaseModel):
-    overall_skill_growth_rate: float
-    market_relevance_index: float
-    insights: List[AnalyticsInsight]
-    readiness_forecast: Optional[Dict[str, Any]] = None
-    salary_prediction: Optional[Dict[str, Any]] = None
-    market_forecast: Optional[Dict[str, Any]] = None
-    career_progression: Optional[Dict[str, Any]] = None
-    interview_success: Optional[Dict[str, Any]] = None
-    simulation_results: Optional[Dict[str, Any]] = None
-    executive_insights: Optional[Dict[str, Any]] = None
 
 # Resume Intelligence
 class ResumeIntelligenceRequest(BaseModel):

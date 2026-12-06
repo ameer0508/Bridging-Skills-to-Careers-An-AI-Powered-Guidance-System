@@ -73,19 +73,24 @@ export async function run({ webUrl, apiUrl }) {
 
     await t.step('job search: sample listings are labelled, no invented claims', async () => {
       await gotoAndSettle(page, `${webUrl}/job-agent`, 3000);
-      await page.fill('input[placeholder^="Search by role"]', 'Developer Engineer Analyst');
-      await page.getByRole('button', { name: 'Search Opportunities' }).click();
+      await page.fill('#job-keyword', 'Developer Engineer Analyst');
+      await page.getByRole('button', { name: 'Search jobs' }).click();
       await page.waitForTimeout(3000);
       const notice = await page.getByTestId('job-source-notice').innerText();
       expect(/Demo listings/.test(notice) && /not real vacancies/.test(notice), `source notice: ${notice}`);
       const text = await bodyText(page);
       expect(!/hiring probability|urgent hiring|trending|high demand|verified employer|Skills Verified|Verified Competencies/i.test(text), 'an invented claim is on the job search page');
       expect(/Sample listing, no real date/.test(text), 'sample listings are not labelled in the list');
+      const listings = await page.getByTestId('job-listing').count();
+      expect(listings > 0 && (await page.getByTestId('job-sample').count()) === listings, 'a sample listing has no "Sample" badge');
       await scan('job search');
     });
 
     await t.step('saving a job persists, with notes and a reminder', async () => {
-      await page.getByRole('button', { name: 'Save Role' }).first().click();
+      await page.getByRole('button', { name: 'Save job' }).first().click();
+      await page.getByTestId('job-on-board').first().waitFor({ timeout: 15_000 });
+      await page.getByRole('tab', { name: /Your board/ }).click();
+      await page.getByRole('button', { name: /^Notes and reminder/ }).first().click();
       const tracker = page.getByTestId('application-tracker');
       await tracker.waitFor({ timeout: 15_000 });
       expect(/Demo listing/.test(await tracker.innerText()), 'the saved demo listing lost its label');
@@ -168,15 +173,28 @@ export async function run({ webUrl, apiUrl }) {
       await scan('opportunities');
     });
 
-    await t.step('keyboard: job filters respond to Enter and focus stays visible', async () => {
+    await t.step('keyboard: job filters respond to the keyboard and focus stays visible', async () => {
       await gotoAndSettle(page, `${webUrl}/job-agent`, 2500);
-      const remote = page.getByRole('button', { name: /Remote Only/ });
-      await remote.focus();
-      const before = await remote.getAttribute('aria-pressed');
+      // "Remote only" is a checkbox inside "More filters": Space toggles it
+      const more = page.getByText('More filters');
+      await more.focus();
       await page.keyboard.press('Enter');
+      const remote = page.getByRole('checkbox', { name: /Remote only/ });
+      await remote.focus();
+      const before = await remote.isChecked();
+      await page.keyboard.press('Space');
       await page.waitForTimeout(800);
-      const after = await remote.getAttribute('aria-pressed');
-      expect(before !== after || before === null, 'Enter did not toggle the remote filter');
+      const after = await remote.isChecked();
+      expect(before !== after, 'Space did not toggle the remote filter');
+      // The board's "Move to" select is reachable and operable from the keyboard as well
+      await page.getByRole('tab', { name: /Your board/ }).focus();
+      await page.keyboard.press('Enter');
+      const move = page.getByLabel('Move to').first();
+      if (await move.count()) {
+        await move.focus();
+        expect(await move.evaluate((el) => document.activeElement === el), 'the "Move to" select does not take focus');
+      }
+      await page.getByRole('tab', { name: /Search/ }).focus();
       const outline = await page.evaluate(() => {
         const s = getComputedStyle(document.activeElement);
         return s.outlineStyle !== 'none' || s.boxShadow !== 'none';

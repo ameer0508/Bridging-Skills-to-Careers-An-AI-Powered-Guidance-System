@@ -1,11 +1,9 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { Compass, FileText, Sparkles, Target } from 'lucide-react';
 import apiClient from '../../../lib/axios';
-import { PageHeader, PageSkeleton, Pill } from '../../../design/aurora/kit';
-import { Reveal, RevealItem } from '../../../design/aurora/primitives';
-import { CardHeader, cardClass } from '../../../design/aurora/ui';
+import { Badge, Page, PageHeader, PageLoading } from '../../../design/sb';
+import { EducationCard } from '../../user/components/EducationCard';
+import { RecordCard } from '../../user/components/RecordCard';
 import {
   EvidenceSkills,
   ProcessingNotices,
@@ -260,34 +258,27 @@ export const ResumePage: React.FC = () => {
 
   const isInFlight = resume?.parsingStatus === 'pending' || resume?.parsingStatus === 'processing';
 
-  if (isResumeLoading) return <PageSkeleton label="Loading your resume" />;
+  if (isResumeLoading) return <PageLoading label="Loading your resume" />;
 
   const candidateName = fieldValue(resume?.personalInfo?.fullName);
-  const links = [
-    { to: '/careers', label: 'Career matches', icon: <Target className="h-4 w-4" aria-hidden="true" /> },
-    { to: '/readiness', label: 'Career readiness', icon: <Compass className="h-4 w-4" aria-hidden="true" /> },
-    { to: '/ai', label: 'Ask the assistant', icon: <Sparkles className="h-4 w-4" aria-hidden="true" /> },
-  ];
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6 px-4 pb-16 pt-6 sm:px-6">
+    <Page>
       <PageHeader
-        eyebrow="Resume Intelligence"
-        icon={<FileText className="h-7 w-7" aria-hidden="true" />}
-        title={resume ? 'Your resume, read as evidence' : 'Start with your resume'}
+        title="My profile & resume"
         lead={
           resume ? (
-            <div className="space-y-1">
-              <p>
-                Active file: <span className="font-semibold text-aurora-ink">{resume.originalFileName}</span>{' '}
-                <Pill tone="violet" className="ml-1 align-middle">Rule-based parser</Pill>
-              </p>
+            <span className="block space-y-1">
+              <span className="block">
+                Your skills are read from your resume; your education and record are kept here too. Active file:{' '}
+                <span className="font-semibold text-sb-ink">{resume.originalFileName}</span> <Badge className="ml-1 align-middle">Rule-based parser</Badge>
+              </span>
               {candidateName && (
-                <p>
-                  Candidate: <span className="font-semibold text-aurora-ink" data-testid="resume-candidate-name">{candidateName}</span>
-                </p>
+                <span className="block">
+                  Candidate: <span className="font-semibold text-sb-ink" data-testid="resume-candidate-name">{candidateName}</span>
+                </span>
               )}
-            </div>
+            </span>
           ) : (
             'Upload a PDF or Word resume. SkillBridge reads its roles, projects, education and skills, and shows the evidence behind every skill it finds.'
           )
@@ -319,38 +310,21 @@ export const ResumePage: React.FC = () => {
       )}
 
       <div className="grid items-start gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-5">
+        <div className="min-w-0 space-y-6 lg:col-span-5">
           <UploadCard hasResume={!!resume} uploadProgress={uploadProgress} validationError={validationError} onFileSelect={handleFileSelect} />
           <SectionsFound sections={resume?.sectionHealth} completeness={resume && typeof resume.atsScore === 'number' ? resume.atsScore : null} />
+          <EducationCard />
         </div>
-        <div className="space-y-6 lg:col-span-7">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
+          <RecordCard />
           <EvidenceSkills skills={extractedSkills} total={skillsData?.totalSkills} />
         </div>
       </div>
 
       {resume && (
-        <Reveal className="grid gap-6 lg:grid-cols-3">
-          <RevealItem className="lg:col-span-2">
-            <Suggestions strengths={aiInsights.topStrengths} gaps={[...aiInsights.weakSections, ...aiInsights.missingSections.map((m) => `No ${m.replace(/ Section$/, '').toLowerCase()} section was found.`)]} tips={aiInsights.recommendedImprovements} />
-          </RevealItem>
-          <RevealItem>
-            <section className={cardClass} aria-labelledby="next-heading">
-              <CardHeader id="next-heading" icon={<Target className="h-5 w-5" aria-hidden="true" />} title="Where your skills are used" />
-              <ul className="space-y-2">
-                {links.map((link) => (
-                  <li key={link.to}>
-                    <Link to={link.to} className="flex items-center gap-3 rounded-2xl border border-aurora-line px-3 py-2.5 text-sm font-semibold text-aurora-ink transition-colors hover:border-aurora-lavender hover:bg-aurora-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-violet">
-                      <span className="text-aurora-violet">{link.icon}</span>
-                      {link.label}
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          </RevealItem>
-        </Reveal>
+        <Suggestions strengths={aiInsights.topStrengths} gaps={[...aiInsights.weakSections, ...aiInsights.missingSections.map((m) => `No ${m.replace(/ Section$/, '').toLowerCase()} section was found.`)]} tips={aiInsights.recommendedImprovements} />
       )}
-    </div>
+    </Page>
   );
 };
 

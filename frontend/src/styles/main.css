@@ -11,9 +11,33 @@
    ────────────────────────────────────────────────────────── */
 @theme {
   --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-display: 'Outfit', 'Inter', sans-serif;
+  --font-display: 'Space Grotesk', 'Inter', sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', 'Consolas', monospace;
-  --font-heading: 'Manrope', 'Inter', system-ui, sans-serif;
+  --font-heading: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+
+  /* SkillBridge core look (utilities: bg-sb-page, text-sb-ink, border-sb-line, bg-sb-accent, …),
+     used by the app shell and the core pages (Home, Resume, Skills, Careers, Roadmap, Interview
+     prep, Jobs). Contrast on white: ink 17.9:1, muted 7.6:1, accent 5.5:1, warning 5.3:1,
+     success 5.6:1, danger 6.6:1. White text on the accent is 5.5:1. */
+  --color-sb-page: #f7f8fa;
+  --color-sb-card: #ffffff;
+  --color-sb-line: #e4e7ec;
+  --color-sb-line-strong: #d0d5dd;
+  --color-sb-ink: #101828;
+  --color-sb-muted: #475467;
+  --color-sb-accent: #5540f5;
+  --color-sb-accent-hover: #3929c9;
+  --color-sb-accent-soft: #f4f2ff;
+  --color-sb-warning: #b54708;
+  --color-sb-warning-soft: #fffaeb;
+  --color-sb-success: #067647;
+  --color-sb-success-soft: #ecfdf3;
+  --color-sb-danger: #b42318;
+  --color-sb-danger-soft: #fef3f2;
+  --font-sb-body: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-sb-heading: 'Space Grotesk', 'Inter', system-ui, sans-serif;
+  --radius-sb: 14px;
+  --radius-sb-lg: 16px;
 
   /* Aurora Elite: the light, porcelain-and-violet visual language (utilities: bg-aurora-canvas,
      text-aurora-ink, border-aurora-line, …). Contrast on white: ink 17.5:1, muted 6.8:1,
@@ -866,3 +890,64 @@ button:active {
 .aurora-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
 .aurora-scroll::-webkit-scrollbar-thumb { background: #d9def0; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }
 .aurora-scroll::-webkit-scrollbar-track { background: transparent; }
+
+/* ──────────────────────────────────────────────────────────
+   SKILLBRIDGE CORE LOOK (design/sb)
+   The app shell and the core pages: purple keyboard focus for anything without its own ring,
+   and no press-shrink on buttons.
+   ────────────────────────────────────────────────────────── */
+.sb-ui :focus-visible {
+  outline: 2px solid var(--color-sb-accent);
+  outline-offset: 2px;
+}
+.sb-ui button:active {
+  transform: none;
+}
+
+/* Subtle entry motion for pages, sheets and toasts: a 150 ms fade with a 4px rise. Nothing
+   loops, and all of it is switched off for people who ask for reduced motion. */
+@keyframes sb-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sb-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sb-enter,
+.sb-toast {
+  animation: sb-enter 150ms ease-out both;
+}
+.sb-sheet {
+  animation: sb-slide-in 150ms ease-out both;
+}
+/* Skeleton blocks: still shapes in the line colour, no shimmer */
+.sb-skeleton {
+  background-color: var(--color-sb-line);
+  border-radius: 6px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sb-enter,
+  .sb-toast,
+  .sb-sheet {
+    animation: none;
+  }
+  .sb-ui *,
+  .sb-ui *::before,
+  .sb-ui *::after {
+    transition-duration: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}

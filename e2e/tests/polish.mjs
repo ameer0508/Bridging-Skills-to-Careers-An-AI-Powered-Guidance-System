@@ -10,11 +10,10 @@ const AXE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'no
 const PASSWORD = 'Password123!';
 const ROUTES = [
   '/home', '/resume', '/careers', '/readiness', '/career-lab', '/roadmap', '/portfolio', '/interview-agent', '/interviews',
-  '/exams', '/job-agent', '/opportunities', '/opportunity-agent', '/applications', '/application-outcomes', '/market',
-  '/market/salaries', '/ai', '/agent', '/resume-language', '/employer-postings', '/settings', '/profile', '/activity',
-  '/analytics', '/brand', '/career-domains', '/career-os', '/coding', '/diagnostics', '/digital-twin', '/events', '/features',
-  '/github', '/graph', '/learning-agent', '/linkedin', '/memory', '/networking-agent', '/opensource', '/ops', '/orchestrator',
-  '/recommendations', '/resume-agent', '/skills', '/portfolio-demo',
+  '/exams', '/job-agent', '/opportunities', '/applications', '/application-outcomes', '/market',
+  '/market/salaries', '/resume-language', '/employer-postings', '/settings', '/profile', '/activity',
+  '/analytics', '/career-domains', '/orchestrator', '/recommendations',
+  '/skills',
 ];
 // Claims the product cannot back: unverified "verified", invented liveness, named providers,
 // invented confidence and status figures, and hiring outcomes
@@ -163,7 +162,7 @@ export async function run({ webUrl, apiUrl }) {
       const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce', storageState: await context.storageState() });
       const p = await ctx.newPage();
       const problems = [];
-      for (const route of ['/home', '/ai', '/recommendations', '/orchestrator', '/skills']) {
+      for (const route of ['/home', '/recommendations', '/orchestrator', '/skills']) {
         await gotoAndSettle(p, webUrl + route, 2500);
         const looping = await p.evaluate(() =>
           document

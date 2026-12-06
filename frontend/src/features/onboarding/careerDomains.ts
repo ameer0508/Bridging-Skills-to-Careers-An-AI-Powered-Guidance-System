@@ -34,3 +34,32 @@ export const SECONDARY_INTEREST_TAGS: Record<string, string[]> = {
   'embedded-electronics': ['C & C++ Firmware', 'Microcontrollers', 'RTOS', 'Verilog / VHDL'],
   'healthcare-informatics': ['EHR Systems', 'HL7 & FHIR', 'Clinical Data Analysis', 'Health Data Privacy'],
 };
+
+/**
+ * Which catalogue careers belong to each onboarding domain, by the career's `domain` field
+ * (backend/src/seed/careerTaxonomy.ts and careerDomainCatalogue.ts). The one place this mapping lives.
+ */
+const CATALOGUE_DOMAINS: Record<string, string[]> = {
+  'software-engineering': ['Software Engineering'],
+  'ai-ml': ['Artificial Intelligence', 'Data & Analytics'],
+  'data-science': ['Data & Analytics'],
+  cybersecurity: ['Cybersecurity'],
+  'cloud-devops': ['Cloud & DevOps'],
+  'web-fullstack': ['Software Engineering'],
+  'mobile-dev': ['Software Engineering'],
+  'product-management': ['Business & Management'],
+  'ui-ux-design': ['Design'],
+  'business-consulting': ['Business & Management'],
+  'finance-fintech': ['Finance'],
+  'research-academia': ['Artificial Intelligence', 'Data & Analytics'],
+  'digital-marketing': ['Marketing'],
+  'embedded-electronics': ['Electronics & Embedded Systems'],
+  'healthcare-informatics': ['Healthcare Informatics'],
+};
+
+/** True when a catalogue career's domain falls under the onboarding domain (given by id or by its saved name). */
+export const isInDomain = (careerDomain: string | undefined, domainIdOrName: string | undefined): boolean => {
+  if (!careerDomain || !domainIdOrName) return false;
+  const id = CAREER_DOMAINS.find((d) => d.id === domainIdOrName || d.name === domainIdOrName)?.id;
+  return Boolean(id && CATALOGUE_DOMAINS[id]?.includes(careerDomain));
+};

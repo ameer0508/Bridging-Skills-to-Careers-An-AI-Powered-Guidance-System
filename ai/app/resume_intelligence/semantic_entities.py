@@ -1,12 +1,13 @@
 from typing import Optional, List, Dict, Any
 from pydantic import BaseModel, Field
+from app.schemas.resume import EducationGrade
 
 class SemanticExtractedEntity(BaseModel):
     value: str
     confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Estimate reported by an AI model when one produced this value. None when no confidence was measured, which is always the case for the rule-based parser.")
     source: str = Field(default="resume_body")
-    transformer_model: Optional[str] = None
-    extraction_method: str = Field(default="semantic-ner")
+    extractor: Optional[str] = Field(default=None, description="Which rule-based extractor produced this value, e.g. 'rule-based:cert-parser-v1'. None when it came from an AI provider or is unknown.")
+    extraction_method: str = Field(default="rule-based")
 
 class SemanticPersonalInfo(BaseModel):
     fullName: Optional[SemanticExtractedEntity] = None
@@ -24,6 +25,8 @@ class SemanticEducation(BaseModel):
     startYear: Optional[SemanticExtractedEntity] = None
     endYear: Optional[SemanticExtractedEntity] = None
     gpa: Optional[SemanticExtractedEntity] = None
+    grade: Optional[EducationGrade] = None
+    isCurrent: Optional[bool] = None
 
 class SemanticExperience(BaseModel):
     company: Optional[SemanticExtractedEntity] = None
@@ -43,7 +46,7 @@ class SemanticSkill(BaseModel):
     category: str = Field(description="e.g., Programming Languages, Frameworks, Databases, Cloud, DevOps, AI/ML, Cybersecurity, Tools, Soft Skills")
     confidence: Optional[float] = Field(default=None, ge=0.0, le=1.0, description="Estimate reported by an AI model when one produced this value. None when no confidence was measured, which is always the case for the rule-based parser.")
     source: str = Field(default="skill_engine")
-    transformer_model: Optional[str] = None
+    extractor: Optional[str] = Field(default=None, description="Which rule-based extractor produced this value, e.g. 'rule-based:cert-parser-v1'. None when it came from an AI provider or is unknown.")
     extraction_method: str = Field(default="taxonomy-mapping")
     parent_domains: List[str] = Field(default_factory=list)
 

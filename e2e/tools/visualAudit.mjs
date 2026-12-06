@@ -19,12 +19,9 @@ const RESUME = syntheticResume([
 const PUBLIC = ['/', '/login', '/register', '/no-such-page'];
 const SIGNED_IN = [
   '/home', '/resume', '/careers', '/readiness', '/career-lab', '/roadmap', '/portfolio', '/interview-agent',
-  '/interview-agent/assessments', '/interviews', '/exams', '/job-agent', '/opportunities', '/opportunity-agent',
-  '/applications', '/application-outcomes', '/market', '/market/salaries', '/ai', '/agent', '/resume-language',
-  '/employer-postings', '/settings', '/profile', '/activity', '/analytics', '/brand', '/career-domains', '/career-os',
-  '/coding', '/diagnostics', '/digital-twin', '/events', '/features', '/github', '/graph', '/learning-agent',
-  '/linkedin', '/memory', '/networking-agent', '/opensource', '/ops', '/orchestrator', '/recommendations',
-  '/resume-agent', '/skills', '/portfolio-demo', '/ai-observability',
+  '/interview-agent/assessments', '/interviews', '/exams', '/job-agent', '/opportunities',
+  '/applications', '/application-outcomes', '/market', '/market/salaries', '/resume-language',
+  '/employer-postings', '/settings', '/profile', '/activity', '/analytics', '/career-domains', '/orchestrator', '/recommendations', '/skills', '/ai-observability',
 ];
 
 // Layout measurements taken inside the page

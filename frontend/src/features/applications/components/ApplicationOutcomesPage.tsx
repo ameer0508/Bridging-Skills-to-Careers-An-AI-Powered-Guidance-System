@@ -4,13 +4,11 @@ import { AlertTriangle, FlaskConical, RotateCw } from 'lucide-react';
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Card, CardBody, CardHeader } from '../../../design/aurora/cards';
 import { messageOf } from '../../../lib/collections';
+import { formatMonth } from '../../../design/sb/styles';
 import { ApplicationOutcomes, ConversionRate, fetchApplicationOutcomes, OutcomeFilters } from '../outcomesApi';
 
 const inputClass =
   'w-full rounded-2xl border border-aurora-line bg-white px-3 py-2 text-sm text-aurora-ink';
-
-const formatMonth = (month: string) =>
-  new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' });
 
 const percent = (rate: number) => `${Math.round(rate * 100)}%`;
 

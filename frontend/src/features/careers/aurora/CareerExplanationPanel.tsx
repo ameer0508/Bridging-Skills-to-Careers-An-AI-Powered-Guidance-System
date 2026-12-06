@@ -1,5 +1,5 @@
 import React from 'react';
-import { LocalExplanationPanel, type LocalExplanation } from '../../ai/components/LocalExplanationPanel';
+import { LocalExplanationPanel } from '../../ai/components/LocalExplanationPanel';
 
 /**
  * Optional plain-language explanation of a career match, written by the local AI model from the
@@ -19,7 +19,6 @@ interface ExplanationFacts {
   supporting: StatusCounts;
   top_missing: string[];
 }
-export type CareerExplanation = LocalExplanation<ExplanationFacts>;
 
 const STATUS_TEXT: Record<Status, string> = {
   applied: 'used in a role or project',

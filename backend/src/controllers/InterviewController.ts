@@ -7,6 +7,8 @@ import InterviewProgressService from '../services/interview/InterviewProgressSer
 import VoiceSettingsService from '../services/interview/VoiceSettingsService.js';
 import VoiceRecordingService, { PENDING_DELETION_MESSAGE } from '../services/interview/VoiceRecordingService.js';
 import fs from 'fs';
+import { withConceptCoverage } from '../services/InterviewEvaluator.js';
+import type { IQuestionItem } from '../models/InterviewSession.js';
 
 /** Longest interview answer accepted, in characters. */
 const MAX_ANSWER_LENGTH = 10000;
@@ -359,13 +361,26 @@ export class InterviewController {
           strengths: session.strengths || [],
           weaknesses: session.weaknesses || [],
           preparationRecommendations: session.preparationRecommendations || [],
-          questions: session.questions,
+          // Each question carries expectedConcepts ("points a strong answer covers") and, once
+          // answered, evaluation.conceptCoverage; older answers get it worked out here
+          questions: session.questions.map(withStoredOrComputedCoverage),
         },
       });
     } catch (err) {
       next(err);
     }
   };
+}
+
+/** A question as stored, with concept coverage filled in for answers evaluated before it was recorded. */
+function withStoredOrComputedCoverage(question: IQuestionItem) {
+  const plain = typeof (question as unknown as { toObject?: () => IQuestionItem }).toObject === 'function'
+    ? (question as unknown as { toObject: () => IQuestionItem }).toObject()
+    : { ...question };
+  if (plain.evaluation && !plain.evaluation.conceptCoverage && !plain.evaluation.notScored && plain.candidateResponse) {
+    plain.evaluation = withConceptCoverage(plain.evaluation, plain.candidateResponse, plain);
+  }
+  return plain;
 }
 
 export default new InterviewController();

@@ -5,7 +5,9 @@ import { CareerSimilarity } from '../models/CareerSimilarity.js';
 import { UserSkill, type IEvidence, type IUserSkill } from '../models/UserSkill.js';
 import TransitionPlan, { type ITransitionPlan, type ITransitionStage } from '../models/TransitionPlan.js';
 import CareerScoringEngine, { type ScoreResult } from './CareerScoringEngine.js';
-import { EVIDENCE_POINTS } from './EvidenceCalculator.js';
+import ReadinessCalculator from './ReadinessCalculator.js';
+import { loadReadinessProfile } from './ReadinessProfileLoader.js';
+import { EVIDENCE_POINTS, stepped } from './EvidenceCalculator.js';
 import { canonicalSkillName, lookupSkill } from '../utils/skillLexicon.js';
 import { skillKeys } from '../utils/skillMatching.js';
 import { SCORING_VERSION, taxonomyVersion } from '../utils/versions.js';
@@ -66,11 +68,12 @@ export interface CareerScenarioResult {
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
-const stepped = (steps: readonly number[], occurrence: number): number => steps[Math.min(occurrence, steps.length - 1)];
 const countOf = (skill: ScenarioSkill, sourceType: string): number => skill.evidences.filter(e => e.sourceType === sourceType).length;
-/** Projects already counted for a skill: those on the resume and portfolio entries that earned points. */
+/** Projects already counted for a skill: those on the resume, and portfolio entries or checked GitHub repositories that earned points. */
 const projectCount = (skill: ScenarioSkill): number =>
-  skill.evidences.filter(e => e.sourceType === 'resume_projects' || (e.sourceType === 'portfolio_project' && (e.points || 0) > 0)).length;
+  skill.evidences.filter(
+    e => e.sourceType === 'resume_projects' || ((e.sourceType === 'portfolio_project' || e.sourceType === 'github_repository') && (e.points || 0) > 0)
+  ).length;
 
 /** The scoring engine reads `skillId.canonicalName`, `skillId.aliases`, `evidenceScore` and `evidences`. */
 export const asEngineInput = (skills: ScenarioSkill[]): IUserSkill[] =>
@@ -102,7 +105,7 @@ class CareerScenarioService {
     return skills;
   }
 
-  private async loadCareers(careerIds?: string[]): Promise<Array<{ id: string; title: string; category: string; requirements: ICareerRequirement[] }>> {
+  private async loadCareers(careerIds?: string[]): Promise<Array<{ id: string; title: string; category: string; domain: string; requirements: ICareerRequirement[] }>> {
     if (careerIds) {
       const invalid = careerIds.find(id => !mongoose.Types.ObjectId.isValid(id));
       if (invalid) throw new AppError(`"${invalid}" is not a valid career id.`, 400, 'VALIDATION_ERROR');
@@ -118,6 +121,7 @@ class CareerScenarioService {
         id: career._id.toString(),
         title: career.title,
         category: career.category,
+        domain: career.domain,
         requirements: requirements.filter(r => r.careerId.toString() === career._id.toString())
       }))
       .filter(career => career.requirements.length > 0);
@@ -258,23 +262,29 @@ class CareerScenarioService {
 
   /** Scores before and after a set of hypothetical changes, for the given careers or for all. */
   public async whatIf(userId: string, changes: ScenarioChange[], careerIds?: string[]) {
-    const [skills, careers, requirementKeys] = await Promise.all([
+    const [skills, careers, requirementKeys, profile] = await Promise.all([
       this.loadSkills(userId),
       this.loadCareers(careerIds),
-      this.knownRequirementKeys()
+      this.knownRequirementKeys(),
+      loadReadinessProfile(userId)
     ]);
     const changed = this.applyChanges(skills, changes, requirementKeys);
     const baseInput = asEngineInput(skills);
     const changedInput = asEngineInput(changed);
 
     const results = careers
-      .map(career =>
-        this.compareScores(
+      .map(career => {
+        const result = this.compareScores(
           career,
           CareerScoringEngine.calculateScore(career.requirements, baseInput),
           CareerScoringEngine.calculateScore(career.requirements, changedInput)
-        )
-      )
+        );
+        // Readiness with the same rules and the student's own education and experience level
+        const readinessProfile = { ...profile, careerDomain: career.domain };
+        const readinessBefore = ReadinessCalculator.calculate(career.requirements, baseInput, readinessProfile).overallScore;
+        const readinessAfter = ReadinessCalculator.calculate(career.requirements, changedInput, readinessProfile).overallScore;
+        return { ...result, readinessBefore, readinessAfter, readinessDelta: readinessAfter - readinessBefore };
+      })
       .sort((a, b) => b.scoreDelta - a.scoreDelta || b.scoreAfter - a.scoreAfter || a.careerTitle.localeCompare(b.careerTitle));
 
     return {
@@ -284,7 +294,7 @@ class CareerScenarioService {
       careers: results,
       scoringVersion: SCORING_VERSION,
       taxonomyVersion: taxonomyVersion(),
-      note: 'Hypothetical: these scores show how the match score would change if this evidence were on your resume. Nothing was saved, and they do not predict hiring outcomes.'
+      note: 'Hypothetical: these scores show how the match and readiness scores would change if this evidence were on your resume. Nothing was saved, and they do not predict hiring outcomes.'
     };
   }
 

@@ -44,10 +44,6 @@ export const AgentSubsystemInspector: React.FC<AgentSubsystemInspectorProps> = (
             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-aurora-violet/[0.06] text-aurora-indigo border border-aurora-violet/25 uppercase">
               {agent.category} SUBSYSTEM
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 uppercase flex items-center gap-1">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
-              STATUS: {agent.status}
-            </span>
             <span className="text-aurora-muted text-[10px]">v{agent.version}</span>
           </div>
 

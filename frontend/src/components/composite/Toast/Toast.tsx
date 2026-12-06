@@ -10,6 +10,13 @@ export interface ToastMessage {
   variant?: ToastVariant;
   message: React.ReactNode;
   duration?: number;
+  action?: ToastAction;
+}
+
+/** A single button on the toast, e.g. Undo. Clicking it runs `onClick` and closes the toast. */
+export interface ToastAction {
+  label: string;
+  onClick: () => void;
 }
 
 export interface ToastOptions {
@@ -17,6 +24,7 @@ export interface ToastOptions {
   type?: ToastVariant;
   message: React.ReactNode;
   duration?: number;
+  action?: ToastAction;
 }
 
 interface ToastContextProps {
@@ -36,10 +44,12 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const addToast = useCallback(
-    ({ variant, type, message, duration = 4000 }: ToastOptions) => {
+    ({ variant, type, message, duration, action }: ToastOptions) => {
       const activeVariant = variant || type || 'info';
       const id = Math.random().toString(36).substring(2, 9);
-      setToasts(prev => [...prev.slice(-2), { id, variant: activeVariant, message, duration }]);
+      // A toast with an action (Undo) stays a little longer so there is time to use it
+      duration = duration ?? (action ? 8000 : 4000);
+      setToasts(prev => [...prev.slice(-2), { id, variant: activeVariant, message, duration, action }]);
 
       if (duration > 0 && activeVariant !== 'error') {
         setTimeout(() => {
@@ -60,7 +70,7 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-4 right-4 z-[var(--z-toast)] flex flex-col gap-2 max-w-sm w-full pointer-events-none"
+          className="sb-ui fixed bottom-20 left-4 right-4 z-[var(--z-toast)] flex flex-col gap-2 pointer-events-none sm:left-auto sm:w-full sm:max-w-sm md:bottom-4"
         >
           {toasts.map(t => (
             <ToastItem key={t.id} toast={t} onClose={() => removeToast(t.id)} />
@@ -99,7 +109,7 @@ const ToastItem: React.FC<{ toast: ToastMessage; onClose: () => void }> = ({ toa
 
   return (
     <div
-      className={`pointer-events-auto p-3.5 rounded-2xl border shadow-[var(--shadow-lg)] flex items-center justify-between gap-3 text-xs font-medium text-aurora-ink animate-slide-in-right ${style.bg} ${style.border}`}
+      className={`sb-toast pointer-events-auto flex items-center justify-between gap-3 rounded-[10px] border p-3.5 text-sm font-medium text-sb-ink shadow-[0_4px_16px_rgb(15_23_42/0.08)] ${style.bg} ${style.border}`}
     >
       <div className="flex items-center gap-2.5">
         <span className={style.text}>
@@ -109,10 +119,22 @@ const ToastItem: React.FC<{ toast: ToastMessage; onClose: () => void }> = ({ toa
         </span>
         <div>{toast.message}</div>
       </div>
+      {toast.action && (
+        <button
+          type="button"
+          onClick={() => {
+            toast.action?.onClick();
+            onClose();
+          }}
+          className="shrink-0 rounded-md px-2 py-1 text-sm font-semibold text-sb-accent hover:bg-sb-accent-soft"
+        >
+          {toast.action.label}
+        </button>
+      )}
       <button
         type="button"
         onClick={onClose}
-        className="text-aurora-muted hover:text-aurora-ink focus:outline-none p-1"
+        className="shrink-0 rounded-md p-1 text-sb-muted hover:text-sb-ink"
         aria-label="Dismiss toast"
       >
         <Icon size={12}>

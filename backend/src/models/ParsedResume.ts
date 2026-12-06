@@ -27,8 +27,13 @@ export interface IParsedEducation {
   institution?: IExtractedEntity | null;
   degree?: IExtractedEntity | null;
   branch?: IExtractedEntity | null;
+  startYear?: IExtractedEntity | null;
   endYear?: IExtractedEntity | null;
   gpa?: IExtractedEntity | null;
+  /** The grade as the AI service read it; scale is null when the resume does not settle it. */
+  grade?: { value: number; scale: number | null; kind?: string; text?: string; scaleInferred?: boolean } | null;
+  /** True for "Present", "Pursuing" or "Expected 2025"; null when the resume does not say. */
+  isCurrent?: boolean | null;
 }
 
 export interface ISectionHealth {

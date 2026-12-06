@@ -1,6 +1,6 @@
 import { canonicalSkillName, extractSkills } from '../../utils/skillLexicon.js';
 import { findUserSkill, hasAppliedEvidence, SkillEvidenceMatch } from '../../utils/skillMatching.js';
-import { MISSING_REQUIRED_PENALTY, requirementCredit } from '../CareerScoringEngine.js';
+import { matchCredit, missingRequiredPenalty } from '../CareerScoringEngine.js';
 
 export type JobRequirementImportance = 'required' | 'preferred';
 
@@ -86,7 +86,7 @@ const list = (items: string[], max = 4): string =>
  *
  *   score = 100 x sum(points earned) / sum(points possible) x (1 - penalty)
  *   points possible: required skill 2, preferred skill 1
- *   points earned:   possible x (0.5 + 0.5 x evidence/100) for an evidenced skill, else 0
+ *   points earned:   possible x credit (docs/SCORING.md §3: 0.25 + 0.75 x evidence/100; x 0.7 if inferred), else 0
  *   penalty:         30% x (required skills missing / required skills)
  *
  * 0 means none of the named skills appear in the candidate's evidence; 100 means all are
@@ -135,7 +135,7 @@ export function matchOpportunity(
       continue;
     }
 
-    earned += weight * requirementCredit(match.evidenceScore);
+    earned += weight * matchCredit(match);
     results.push({
       ...requirement,
       status: match.inferredFrom
@@ -150,8 +150,7 @@ export function matchOpportunity(
   const required = results.filter(r => r.importance === 'required');
   const preferred = results.filter(r => r.importance === 'preferred');
   const requiredMissing = required.filter(r => r.status === 'missing');
-  const penalty =
-    required.length > 0 ? MISSING_REQUIRED_PENALTY * (requiredMissing.length / required.length) : 0;
+  const penalty = missingRequiredPenalty(requiredMissing.length, required.length);
   const score = Math.round((earned / possible) * (1 - penalty) * 100);
 
   const matched = results.filter(r => r.status !== 'missing');

@@ -39,7 +39,6 @@ EVENT_KINDS = {
     "all_failed",          # every provider in the chain failed
 }
 
-FAILURE_CATEGORIES = ("quota", "busy", "timeout", "rate_limited", "auth", "network", "invalid_output", "server_error", "other")
 
 MAX_EVENTS = 5000
 MAX_FILE_EVENTS = 200_000
@@ -200,13 +199,6 @@ class AuditLog:
                 os.remove(os.path.join(self.directory, name))
                 removed += 1
         return removed
-
-    def purge(self) -> int:
-        with self._lock:
-            before = len(self._events)
-            self._purge_locked()
-            removed = before - len(self._events)
-        return removed + self._purge_files()
 
     # -- reading --------------------------------------------------------------------------------
     def _read_files(self, since: float) -> List[AuditEvent]:

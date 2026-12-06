@@ -1,8 +1,7 @@
-import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import ExamPracticeService, { catalogEntry, examOrThrow, MAX_QUESTIONS, MIN_QUESTIONS } from '../services/exams/ExamPracticeService.js';
 import ExamStudyService from '../services/exams/ExamStudyService.js';
-import { AppError } from '../middlewares/errorHandler.js';
+import { handle, parse, userIdOf } from '../utils/requestHelpers.js';
 
 const id = z.string().trim().min(1).max(60);
 
@@ -31,26 +30,6 @@ const planSchema = z
   .strict();
 
 const itemSchema = z.object({ status: z.enum(['pending', 'done']) }).strict();
-
-function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, input: unknown): T {
-  const parsed = schema.safeParse(input ?? {});
-  if (!parsed.success) {
-    const detail = parsed.error.issues.map(i => `${i.path.join('.') || 'request'} ${i.message}`).join('; ');
-    throw new AppError(`Invalid request: ${detail}`, 400, 'VALIDATION_ERROR');
-  }
-  return parsed.data;
-}
-
-const userIdOf = (req: Request): string => {
-  const userId = req.user?.userId;
-  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
-  return userId;
-};
-
-type Handler = (req: Request, res: Response) => Promise<void>;
-const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
-  fn(req, res).catch(next);
-};
 
 /** E2/E3/E4: exam syllabi, practice attempts, topic performance and study plans. */
 class ExamController {

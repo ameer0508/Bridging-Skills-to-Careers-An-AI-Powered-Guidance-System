@@ -1,4 +1,4 @@
-from typing import Dict, List, Set, Optional
+from typing import Dict, List, Set
 
 class SkillNode:
     def __init__(self, name: str, category: str):

@@ -12,6 +12,8 @@ const controller = new UserController();
 // Fetch current user details - Requires JWT Auth
 router.get('/me', authenticate, controller.getMe);
 router.get('/me/career-snapshot', authenticate, controller.getCareerSnapshot);
+router.get('/me/record', authenticate, controller.getRecord);
+router.get('/me/journey', authenticate, controller.getJourney);
 router.get('/me/intelligence-history', authenticate, CareerLabController.intelligenceHistory);
 router.get('/me/learning-preferences', authenticate, LearningPlanController.getPreferences);
 router.put('/me/learning-preferences', authenticate, LearningPlanController.updatePreferences);

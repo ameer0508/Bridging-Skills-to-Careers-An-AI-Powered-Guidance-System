@@ -3,7 +3,7 @@ Milestone Generator Module for Adaptive AI Learning Roadmap Engine.
 Generates granular milestone items across weekly goals, project capstones, certs, and interview prep.
 """
 
-from typing import List, Dict, Any
+from typing import List
 
 
 class MilestoneGenerator:

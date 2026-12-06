@@ -1,10 +1,8 @@
-import hmac
 from fastapi import APIRouter, Request
 from app.cost_policy import runtime_policy
 from app.gateway.ai_gateway import ai_gateway
 from app.config.ai_config import ai_config
-from app.core.config import settings
-from app.core.security import INTERNAL_KEY_HEADER
+from app.core.security import has_valid_service_key
 
 router = APIRouter(prefix="/api/v1/health", tags=["Health"])
 
@@ -18,11 +16,7 @@ async def health_check(request: Request):
     """
     minimal = {"status": "healthy", "service": "SkillBridge AI Intelligence Layer"}
 
-    presented = request.headers.get(INTERNAL_KEY_HEADER, "")
-    authorized = bool(presented) and hmac.compare_digest(
-        presented.encode("utf-8"), settings.INTERNAL_SERVICE_KEY.encode("utf-8")
-    )
-    if not authorized:
+    if not has_valid_service_key(request):
         return minimal
 
     providers_status = {}

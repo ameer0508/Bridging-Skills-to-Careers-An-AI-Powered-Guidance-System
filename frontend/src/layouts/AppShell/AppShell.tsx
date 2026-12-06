@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from '../Sidebar';
 import { TopBar } from '../Header';
 import { WorkspaceContainer } from '../WorkspaceContainer';
+import { BottomTabBar } from '../BottomTabBar/BottomTabBar';
 import { CommandPalette, CommandItem, OPEN_COMMAND_PALETTE_EVENT } from '../../components/composite/CommandPalette';
 import { ToastProvider } from '../../components/composite/Toast';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useAuthStore } from '../../store/authStore';
 import { CareerDomainOnboardingModal } from '../../features/onboarding/components/CareerDomainOnboardingModal';
+import { AssistantBubble } from '../../features/ai/components/AssistantBubble';
 
 export interface AppShellProps {
   children?: React.ReactNode;
@@ -15,6 +17,7 @@ export interface AppShellProps {
 
 export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isLaptop, isMobile } = useBreakpoint();
   const { user, isHydrated, fetchCurrentUser, accessToken } = useAuthStore();
 
@@ -35,6 +38,15 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
 
   // Command palette state
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+
+  // The assistant chat panel; the old /ai address redirects here with { openAssistant: true }
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+  useEffect(() => {
+    if ((location.state as { openAssistant?: boolean } | null)?.openAssistant) {
+      setIsAssistantOpen(true);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate]);
 
   // Responsive sidebar collapse adjustment
   useEffect(() => {
@@ -73,17 +85,17 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
   const commands: CommandItem[] = [
     {
       id: 'nav-home',
-      label: 'Go to Home Command Center',
+      label: 'Go to Home',
       category: 'Navigation',
       shortcut: '⌘1',
       onSelect: () => navigate('/home'),
     },
     {
-      id: 'nav-ai',
-      label: 'Go to AI Command Center',
+      id: 'open-assistant',
+      label: 'Ask the assistant',
       category: 'AI Engine',
       shortcut: '⌘2',
-      onSelect: () => navigate('/ai'),
+      onSelect: () => setIsAssistantOpen(true),
     },
     {
       id: 'nav-recommendations',
@@ -94,7 +106,7 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
     },
     {
       id: 'nav-careers',
-      label: 'Go to Career Intelligence',
+      label: 'Go to Careers',
       category: 'Career Path',
       shortcut: '⌘4',
       onSelect: () => navigate('/careers'),
@@ -108,14 +120,14 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
     },
     {
       id: 'nav-roadmap',
-      label: 'Go to Learning Roadmap',
+      label: 'Go to Roadmap',
       category: 'Career Path',
       shortcut: '⌘6',
       onSelect: () => navigate('/roadmap'),
     },
     {
       id: 'nav-skills',
-      label: 'Go to Skill Intelligence',
+      label: 'Go to Skills',
       category: 'Skills & Telemetry',
       shortcut: '⌘7',
       onSelect: () => navigate('/skills'),
@@ -129,7 +141,7 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
     },
     {
       id: 'nav-resume',
-      label: 'Go to Resume Intelligence',
+      label: 'Go to My profile & resume',
       category: 'Profile & Identity',
       onSelect: () => navigate('/resume'),
     },
@@ -142,10 +154,10 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
   ];
 
   return (
-    <div className="sb-aurora flex h-screen w-screen overflow-hidden bg-aurora-canvas font-sans text-aurora-ink antialiased">
+    <div className="sb-aurora flex h-screen w-screen overflow-hidden bg-sb-page font-sans text-sb-ink antialiased">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-full focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-aurora-indigo focus:shadow-aurora-lg focus:outline-none focus:ring-2 focus:ring-aurora-violet"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-lg focus:bg-white focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-sb-accent focus:outline-none focus:ring-2 focus:ring-sb-accent"
       >
         Skip to content
       </a>
@@ -162,9 +174,15 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
         <TopBar
           onOpenMobileSidebar={() => setIsMobileOpen(true)}
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+          onOpenAssistant={() => setIsAssistantOpen(true)}
         />
         <WorkspaceContainer>{children}</WorkspaceContainer>
       </div>
+
+      {/* Phones: the five most used core pages at the bottom; "More" opens the drawer */}
+      <BottomTabBar onOpenMore={() => setIsMobileOpen(true)} />
+
+      <AssistantBubble open={isAssistantOpen} onOpen={() => setIsAssistantOpen(true)} onClose={() => setIsAssistantOpen(false)} />
 
       {/* COMMAND PALETTE OVERLAY */}
       <CommandPalette

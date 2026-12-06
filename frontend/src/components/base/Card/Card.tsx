@@ -73,15 +73,3 @@ export const CardBody: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
 );
 
 CardBody.displayName = 'CardBody';
-
-export const CardFooter: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
-  className = '',
-  children,
-  ...props
-}) => (
-  <div className={`mt-4 pt-3 border-t border-[var(--color-border-subtle)] flex items-center justify-between ${className}`} {...props}>
-    {children}
-  </div>
-);
-
-CardFooter.displayName = 'CardFooter';

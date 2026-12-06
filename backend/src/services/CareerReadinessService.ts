@@ -7,6 +7,7 @@ import { ReadinessHistory } from '../models/ReadinessHistory.js';
 import { UserSkill } from '../models/UserSkill.js';
 import ReadinessCalculator from './ReadinessCalculator.js';
 import GapPrioritizer from './GapPrioritizer.js';
+import { loadReadinessProfile } from './ReadinessProfileLoader.js';
 import logger from '../config/logger.js';
 import { withUserLock } from '../utils/userLock.js';
 
@@ -39,6 +40,8 @@ export class CareerReadinessService {
       await CareerReadiness.deleteMany({ userId: new mongoose.Types.ObjectId(userId) });
       await GapAnalysis.deleteMany({ userId: new mongoose.Types.ObjectId(userId) });
 
+      const profile = await loadReadinessProfile(userId);
+
       const newReadiness = [];
       const newGaps = [];
       const newHistories = [];
@@ -49,7 +52,10 @@ export class CareerReadinessService {
         if (!requirements.length) continue;
 
         // 1. Compute Readiness
-        const readinessData = ReadinessCalculator.calculate(requirements, userSkills);
+        const readinessData = ReadinessCalculator.calculate(requirements, userSkills, {
+          ...profile,
+          careerDomain: career.domain
+        });
 
         // 2. Compute Gaps
         const gapData = GapPrioritizer.analyze(requirements, userSkills);

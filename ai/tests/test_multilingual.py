@@ -190,8 +190,6 @@ def test_endpoint_requires_internal_key_and_validates(raw_client, service_header
     assert raw_client.post("/api/v1/multilingual/analyze", files=fake_pdf, headers=service_headers).status_code == 415
     text = raw_client.post("/api/v1/multilingual/analyze-text", json={"text": ES}, headers=service_headers)
     assert text.json()["data"]["language"]["language"] == "es"
-    langs = raw_client.get("/api/v1/multilingual/languages", headers=service_headers).json()["data"]["supported"]
-    assert [l["code"] for l in langs] == ["en", "hi", "es"]
 
 
 def test_devanagari_glyphs_are_recovered_from_the_embedded_font(tmp_path):

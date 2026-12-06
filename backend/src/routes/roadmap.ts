@@ -8,6 +8,7 @@ const router = Router();
 router.use(requireAuth);
 
 router.get('/:careerId/schedule', LearningPlanController.schedule);
+router.get('/:careerId/history', RoadmapController.getHistory);
 router.get('/:careerId', RoadmapController.getRoadmap);
 router.post('/:careerId/regenerate', RoadmapController.regenerateRoadmap);
 router.patch('/:careerId/items/:itemId/status', RoadmapController.updateItemStatus);

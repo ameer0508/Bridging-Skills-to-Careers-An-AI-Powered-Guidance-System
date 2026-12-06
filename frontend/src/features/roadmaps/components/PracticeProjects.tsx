@@ -5,7 +5,7 @@ import { CheckCircle2, ChevronDown, Hammer } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import apiClient from '../../../lib/axios';
 import { EmptyState, ErrorNote, Loading, Note, SkillChips } from '../../../design/aurora/labUi';
-import { errorText, formatDate, labelClass, panelClass, primaryButton, quietButton } from '../../../design/aurora/labStyles';
+import { errorText, formatDate, labelClass, panelClass, primaryButton, quietButton } from '../../../design/sb/labStyles';
 
 /** Shapes mirror backend/src/services/ProjectSuggestionService.ts. */
 interface Range {
@@ -50,8 +50,8 @@ interface Project {
 }
 
 const STATUS_TONE: Record<Project['status'], string> = {
-  planned: 'border-aurora-line bg-white text-aurora-muted',
-  in_progress: 'border-aurora-violet/20 bg-aurora-violet/[0.07] text-aurora-indigo',
+  planned: 'border-sb-line bg-white text-sb-muted',
+  in_progress: 'border-violet-200 bg-sb-accent-soft text-sb-accent',
   completed: 'border-emerald-200 bg-emerald-50 text-emerald-800',
 };
 
@@ -92,10 +92,10 @@ export const PracticeProjectsPanel: React.FC<{ careerId: string }> = ({ careerId
 
   const heading = (
     <div className="flex items-start gap-3">
-      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-aurora-violet/[0.08] text-aurora-violet"><Hammer className="h-5 w-5" aria-hidden="true" /></span>
+      <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-sb-accent-soft text-sb-accent"><Hammer className="h-5 w-5" aria-hidden="true" /></span>
       <div className="space-y-1">
-        <h2 id="practice-projects-heading" className="font-heading text-lg font-bold text-aurora-ink">Practice projects</h2>
-        <p className="text-sm text-aurora-muted">Projects chosen because they put skills you have not yet shown in use to work. Taking one on, or marking it complete, is your own record and changes no score.</p>
+        <h2 id="practice-projects-heading" className="font-sb-heading text-lg font-bold text-sb-ink">Practice projects</h2>
+        <p className="text-sm text-sb-muted">Projects chosen because they put skills you have not yet shown in use to work. Taking one on, or marking it complete, is your own record and changes no score.</p>
       </div>
     </div>
   );
@@ -131,7 +131,7 @@ export const PracticeProjectsPanel: React.FC<{ careerId: string }> = ({ careerId
               return (
                 <li
                   key={project.id}
-                  className={`flex flex-col gap-3 rounded-3xl border p-4 shadow-aurora-sm ${project.status === 'completed' ? 'border-emerald-200 bg-emerald-50/40' : 'border-aurora-line bg-white'}`}
+                  className={`flex flex-col gap-3 rounded-sb-lg border p-4 ${project.status === 'completed' ? 'border-emerald-200 bg-emerald-50/40' : 'border-sb-line bg-white'}`}
                   data-testid="my-project"
                   data-status={project.status}
                 >
@@ -141,7 +141,7 @@ export const PracticeProjectsPanel: React.FC<{ careerId: string }> = ({ careerId
                         {project.status === 'completed' && <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />}
                         {STATUS_TEXT[project.status]}
                       </span>
-                      <p className="font-heading text-base font-bold text-aurora-ink">{project.title}</p>
+                      <p className="font-sb-heading text-base font-bold text-sb-ink">{project.title}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
                       {project.status !== 'completed' ? (
@@ -160,13 +160,13 @@ export const PracticeProjectsPanel: React.FC<{ careerId: string }> = ({ careerId
                   </div>
                   <SkillChips skills={project.targetSkills} tone="warn" />
                   <div>
-                    <div className="mb-1 flex justify-between text-xs text-aurora-muted">
+                    <div className="mb-1 flex justify-between text-xs text-sb-muted">
                       <span>{project.tasksDone} of {project.tasks.length} tasks ticked by you</span>
                       <span>{share}%</span>
                     </div>
-                    <div className="h-1.5 overflow-hidden rounded-full bg-aurora-line" aria-hidden="true">
+                    <div className="h-1.5 overflow-hidden rounded-full bg-sb-line" aria-hidden="true">
                       <motion.div
-                        className="h-full rounded-full [background:var(--aurora-gradient-action)]"
+                        className="h-full rounded-full bg-sb-accent"
                         initial={reduce ? false : { width: 0 }}
                         animate={{ width: `${share}%` }}
                         transition={reduce ? { duration: 0 } : { duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
@@ -176,22 +176,22 @@ export const PracticeProjectsPanel: React.FC<{ careerId: string }> = ({ careerId
                   <fieldset className="space-y-1">
                     <legend className="sr-only">{project.tasksDone} of {project.tasks.length} tasks done</legend>
                     {project.tasks.map((task, index) => (
-                      <label key={task.text} className="flex min-h-[32px] cursor-pointer items-start gap-2.5 rounded-xl px-2 py-1 text-sm text-aurora-ink hover:bg-aurora-canvas">
+                      <label key={task.text} className="flex min-h-[32px] cursor-pointer items-start gap-2.5 rounded-xl px-2 py-1 text-sm text-sb-ink hover:bg-sb-page">
                         <input
                           type="checkbox"
-                          className="mt-1 h-4 w-4 shrink-0 accent-[#5540f5]"
+                          className="mt-1 h-4 w-4 shrink-0 accent-sb-accent"
                           checked={task.done}
                           disabled={update.isPending}
                           onChange={(e) => update.mutate({ id: project.id, body: { task: { index, done: e.target.checked } } })}
                         />
-                        <span className={task.done ? 'text-aurora-muted line-through decoration-aurora-lavender' : ''}>{task.text}</span>
+                        <span className={task.done ? 'text-sb-muted line-through decoration-sb-line-strong' : ''}>{task.text}</span>
                       </label>
                     ))}
                   </fieldset>
-                  <p className="mt-auto text-xs leading-relaxed text-aurora-muted">
+                  <p className="mt-auto text-xs leading-relaxed text-sb-muted">
                     {project.completedAt ? `Marked complete ${formatDate(project.completedAt)}. ` : project.startedAt ? `Started ${formatDate(project.startedAt)}. ` : ''}
                     {project.evidence}
-                    {project.status === 'completed' && <> <Link to="/portfolio" className="font-semibold text-aurora-violet underline-offset-2 hover:underline">Add it to your portfolio</Link> with a link to make it count.</>}
+                    {project.status === 'completed' && <> <Link to="/portfolio" className="font-semibold text-sb-accent underline-offset-2 hover:underline">Add it to your portfolio</Link> with a link to make it count.</>}
                   </p>
                 </li>
               );
@@ -217,21 +217,21 @@ export const PracticeProjectsPanel: React.FC<{ careerId: string }> = ({ careerId
                   initial={reduce ? false : { opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1], delay: reduce ? 0 : Math.min(i, 6) * 0.05 }}
-                  className={`flex flex-col gap-3 rounded-3xl border bg-white p-4 shadow-aurora-sm transition-shadow hover:shadow-aurora-md ${expanded ? 'border-aurora-violet/30 lg:col-span-2' : 'border-aurora-line'}`}
+                  className={`flex flex-col gap-3 rounded-sb-lg border bg-white p-4 transition-shadow ${expanded ? 'border-violet-200 lg:col-span-2' : 'border-sb-line'}`}
                   data-testid="project-suggestion"
                   data-brief={s.briefId}
                 >
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap gap-1.5">
-                        {i === 0 && <span className="rounded-full border border-aurora-violet/20 bg-aurora-violet/[0.07] px-2.5 py-0.5 text-xs font-semibold text-aurora-indigo">Most useful for your gaps</span>}
+                        {i === 0 && <span className="rounded-full border border-violet-200 bg-sb-accent-soft px-2.5 py-0.5 text-xs font-semibold text-sb-accent">Most useful for your gaps</span>}
                         {s.requiredGapsClosed > 0 && (
                           <span className="rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
                             {s.requiredGapsClosed} required skill{s.requiredGapsClosed === 1 ? '' : 's'}
                           </span>
                         )}
                       </div>
-                      <p className="font-heading text-base font-bold text-aurora-ink">{s.title}</p>
+                      <p className="font-sb-heading text-base font-bold text-sb-ink">{s.title}</p>
                     </div>
                     {s.started ? (
                       <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
@@ -243,16 +243,16 @@ export const PracticeProjectsPanel: React.FC<{ careerId: string }> = ({ careerId
                       </button>
                     )}
                   </div>
-                  <p className="text-sm leading-relaxed text-aurora-muted">{s.summary}</p>
-                  <p className="rounded-2xl bg-aurora-canvas/70 px-3 py-2 text-sm text-aurora-ink" data-testid="project-why">{s.why}</p>
+                  <p className="text-sm leading-relaxed text-sb-muted">{s.summary}</p>
+                  <p className="rounded-2xl bg-sb-page px-3 py-2 text-sm text-sb-ink" data-testid="project-why">{s.why}</p>
                   <div>
-                    <p className="mb-1.5 text-xs font-semibold text-aurora-muted">Skills it puts to work</p>
+                    <p className="mb-1.5 text-xs font-semibold text-sb-muted">Skills it puts to work</p>
                     <SkillChips skills={s.practises.map((p) => p.skill)} tone="warn" />
                   </div>
                   {s.alternatives.map((group) => (
-                    <p key={group.join()} className="text-xs text-aurora-muted">Uses one of {group.join(', ')}; the one counted is the one that matters most for this career.</p>
+                    <p key={group.join()} className="text-xs text-sb-muted">Uses one of {group.join(', ')}; the one counted is the one that matters most for this career.</p>
                   ))}
-                  <p className="text-xs leading-relaxed text-aurora-muted" data-testid="project-effect">
+                  <p className="text-xs leading-relaxed text-sb-muted" data-testid="project-effect">
                     Assumed effort {s.effortHours.low} to {s.effortHours.high} hours
                     {s.weeks ? ` (${s.weeks.low === s.weeks.high ? `about ${s.weeks.low}` : `${s.weeks.low} to ${s.weeks.high}`} weeks at ${data.hoursPerWeek} hours a week)` : ''}.
                     {' '}If these skills had project evidence on your profile, the match would be {s.hypotheticalScore.after}% instead of {s.hypotheticalScore.before}% (hypothetical).
@@ -270,10 +270,10 @@ export const PracticeProjectsPanel: React.FC<{ careerId: string }> = ({ careerId
                         transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
                         className="overflow-hidden"
                       >
-                        <div className="grid gap-4 rounded-2xl border border-aurora-line bg-aurora-canvas/50 p-4 sm:grid-cols-2">
+                        <div className="grid gap-4 rounded-2xl border border-sb-line bg-sb-page p-4 sm:grid-cols-2">
                           <div>
                             <h4 className={labelClass}>Tasks</h4>
-                            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-aurora-ink">
+                            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-sb-ink">
                               {s.tasks.map((task) => (
                                 <li key={task}>{task}</li>
                               ))}
@@ -281,7 +281,7 @@ export const PracticeProjectsPanel: React.FC<{ careerId: string }> = ({ careerId
                           </div>
                           <div>
                             <h4 className={labelClass}>What should exist at the end</h4>
-                            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-aurora-ink">
+                            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-sb-ink">
                               {s.deliverables.map((d) => (
                                 <li key={d}>{d}</li>
                               ))}

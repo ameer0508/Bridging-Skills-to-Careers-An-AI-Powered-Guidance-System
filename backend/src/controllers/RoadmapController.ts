@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import mongoose from 'mongoose';
 import RoadmapService from '../services/RoadmapService.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { RoadmapItemStatus } from '../models/LearningRoadmap.js';
@@ -48,6 +49,23 @@ class RoadmapController {
         success: true,
         data: { roadmap }
       });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * Why the plan changed: the roadmap's history for one career, newest first.
+   */
+  getHistory = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      const { careerId } = req.params;
+      if (!userId) throw new AppError('Authentication is required.', 401);
+      if (!careerId || !mongoose.Types.ObjectId.isValid(careerId)) throw new AppError('A valid career ID is required.', 400);
+
+      const history = await RoadmapService.getCareerHistory(userId, careerId);
+      res.status(200).json({ success: true, data: { history } });
     } catch (error) {
       next(error);
     }

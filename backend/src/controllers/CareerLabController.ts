@@ -1,4 +1,3 @@
-import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import CareerScenarioService from '../services/CareerScenarioService.js';
@@ -8,6 +7,7 @@ import RecalculationService from '../services/RecalculationService.js';
 import { Career } from '../models/Career.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { marketEvidenceForCareers } from '../services/CareerMarketEvidence.js';
+import { handle, parse, userIdOf } from '../utils/requestHelpers.js';
 
 const objectId = z.string().refine(value => mongoose.Types.ObjectId.isValid(value), { message: 'is not a valid id' });
 const skillName = z.string().trim().min(1).max(80);
@@ -30,39 +30,25 @@ const revalidateSchema = z.object({ note: z.string().max(200).optional() }).stri
 const startAssessmentSchema = z.object({ skill: skillName }).strict();
 const submitAssessmentSchema = z.object({ answers: z.array(z.number().int().min(0).max(3).nullable()).min(1).max(20) }).strict();
 
-function parse<T>(schema: z.ZodType<T>, body: unknown): T {
-  const parsed = schema.safeParse(body ?? {});
-  if (!parsed.success) {
-    const detail = parsed.error.issues.map(i => `${i.path.join('.') || 'request'} ${i.message}`).join('; ');
-    throw new AppError(`Invalid request: ${detail}`, 400, 'VALIDATION_ERROR');
-  }
-  return parsed.data;
-}
-
-const userIdOf = (req: Request): string => {
-  const userId = req.user?.userId;
-  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
-  return userId;
-};
-
-type Handler = (req: Request, res: Response) => Promise<void>;
-const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
-  fn(req, res).catch(next);
-};
-
 /** Career comparison, what-if analysis, counterfactuals, transition plans, skill freshness. */
 class CareerLabController {
   /** Every career that can be compared or targeted. */
   listCareers = handle(async (req, res) => {
     userIdOf(req);
-    const careers = await Career.find({ isActive: { $ne: false } }).sort({ title: 1 }).select('title category description');
-    res.status(200).json({ success: true, data: { careers: careers.map(c => ({ id: c._id.toString(), title: c.title, category: c.category, description: c.description })) } });
+    const careers = await Career.find({ isActive: { $ne: false } }).sort({ title: 1 }).select('title category domain description');
+    res.status(200).json({ success: true, data: { careers: careers.map(c => ({ id: c._id.toString(), title: c.title, category: c.category, domain: c.domain, description: c.description })) } });
   });
 
   compare = handle(async (req, res) => {
     const { careerIds } = parse(compareSchema, req.body);
     if (new Set(careerIds).size !== careerIds.length) throw new AppError('Choose different careers to compare.', 400, 'VALIDATION_ERROR');
     res.status(200).json({ success: true, data: await CareerScenarioService.compare(userIdOf(req), careerIds) });
+  });
+
+  /** "Why this score?": the match and readiness for one career, worked out line by line. */
+  receipt = handle(async (req, res) => {
+    const { default: ScoreReceiptService } = await import('../services/ScoreReceiptService.js');
+    res.status(200).json({ success: true, data: await ScoreReceiptService.getReceipt(userIdOf(req), String(req.params.careerId)) });
   });
 
   whatIf = handle(async (req, res) => {

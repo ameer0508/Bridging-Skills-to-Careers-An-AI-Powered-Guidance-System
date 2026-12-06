@@ -10,6 +10,25 @@ export interface ILearningPreferences {
   milestoneNotifications?: boolean;
 }
 
+/** Education the student entered themselves. It takes precedence over what the resume parser read. */
+export interface IUserEducation {
+  degree?: string;
+  branch?: string;
+  institution?: string;
+  startYear?: number | null;
+  endYear?: number | null;
+  /** e.g. 8.62 on a 10-point scale, or 87 on 100 */
+  grade?: { value: number; scale: number } | null;
+}
+
+/** A career the student targeted before, kept so their history survives a change of target. */
+export interface IPastTarget {
+  careerId: Types.ObjectId;
+  careerTitle: string;
+  setAt?: Date | null;
+  replacedAt: Date;
+}
+
 export interface IUser extends Document<Types.ObjectId> {
   fullName?: string;
   name?: string;
@@ -32,6 +51,10 @@ export interface IUser extends Document<Types.ObjectId> {
   avatarUrl?: string;
   lastLogin?: Date;
   learningPreferences?: ILearningPreferences;
+  education?: IUserEducation;
+  /** When the current target was set. */
+  targetSetAt?: Date | null;
+  pastTargets?: IPastTarget[];
   __v?: number;
   createdAt?: Date;
   updatedAt?: Date;
@@ -63,6 +86,38 @@ const UserSchema = new Schema<IUser>(
       hoursPerWeek: { type: Number, min: 1, max: 60, default: null },
       reminders: { type: Boolean, default: false },
       milestoneNotifications: { type: Boolean, default: false }
+    },
+    education: {
+      type: new Schema<IUserEducation>(
+        {
+          degree: { type: String, trim: true, default: '' },
+          branch: { type: String, trim: true, default: '' },
+          institution: { type: String, trim: true, default: '' },
+          startYear: { type: Number, default: null },
+          endYear: { type: Number, default: null },
+          grade: {
+            type: new Schema({ value: { type: Number, required: true }, scale: { type: Number, required: true } }, { _id: false }),
+            default: null
+          }
+        },
+        { _id: false }
+      ),
+      default: undefined
+    },
+    targetSetAt: { type: Date, default: null },
+    pastTargets: {
+      type: [
+        new Schema<IPastTarget>(
+          {
+            careerId: { type: Schema.Types.ObjectId, ref: 'Career', required: true },
+            careerTitle: { type: String, default: '' },
+            setAt: { type: Date, default: null },
+            replacedAt: { type: Date, required: true }
+          },
+          { _id: false }
+        )
+      ],
+      default: []
     }
   },
   { timestamps: true }

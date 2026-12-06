@@ -104,7 +104,7 @@ async function runChannel(t, channel, { webUrl, apiUrl, tmpDir }, wav) {
       await register(page, webUrl, 'Codec Tester', `codec.${stamp}@example.com`, PASSWORD);
       await completeOnboarding(page, 'Data Analyst');
       await gotoAndSettle(page, `${webUrl}/interview-agent`, 2000);
-      await page.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
+      await page.getByRole('button', { name: /^Start a technical round$/ }).click();
       await page.locator('textarea').first().waitFor({ timeout: 20_000 });
       round = (await latestSession())._id;
       const brands = await page.evaluate(() => navigator.userAgentData?.brands?.map((b) => b.brand) ?? []);
@@ -183,7 +183,7 @@ async function runChannel(t, channel, { webUrl, apiUrl, tmpDir }, wav) {
 
     await t.step(tag('recording again replaces the answer; deletion is final'), async () => {
       await gotoAndSettle(page, `${webUrl}/interview-agent`, 2000);
-      await page.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
+      await page.getByRole('button', { name: /^Start a technical round$/ }).click();
       await page.locator('textarea').first().waitFor({ timeout: 20_000 });
       round = (await latestSession())._id;
       await recordFor(1500);
@@ -203,7 +203,7 @@ async function runChannel(t, channel, { webUrl, apiUrl, tmpDir }, wav) {
 
     await t.step(tag('"until this round ends" deletes the recording when the round is concluded'), async () => {
       await gotoAndSettle(page, `${webUrl}/interview-agent`, 2000);
-      await page.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
+      await page.getByRole('button', { name: /^Start a technical round$/ }).click();
       await page.locator('textarea').first().waitFor({ timeout: 20_000 });
       round = (await latestSession())._id;
       page.once('dialog', (d) => d.accept());
@@ -218,7 +218,7 @@ async function runChannel(t, channel, { webUrl, apiUrl, tmpDir }, wav) {
       await page.getByLabel('Your answer').fill(ANSWER);
       await page.getByRole('button', { name: /Submit answer for evaluation/ }).click();
       await page.waitForTimeout(1500);
-      await page.getByRole('button', { name: /Conclude Round/ }).click();
+      await page.getByRole('button', { name: /^Finish round$/ }).click();
       await page.waitForTimeout(3000);
       const after = (await api('GET', `/interviews/${round}/recordings`)).data.recordings.length;
       expect(during === 1 && after === 0, `recordings during the round ${during}, after concluding ${after}`);
@@ -246,7 +246,7 @@ async function runChannel(t, channel, { webUrl, apiUrl, tmpDir }, wav) {
       await register(p, webUrl, 'Codec Denied', `codec.denied.${stamp}@example.com`, PASSWORD);
       await completeOnboarding(p, 'Data Analyst');
       await gotoAndSettle(p, `${webUrl}/interview-agent`, 2000);
-      await p.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
+      await p.getByRole('button', { name: /^Start a technical round$/ }).click();
       await p.locator('textarea').first().waitFor({ timeout: 20_000 });
       await p.getByRole('button', { name: 'Record spoken answers' }).click();
       const dialog = p.getByTestId('recording-consent');
@@ -309,7 +309,7 @@ async function realRecogniser(t, channel, { webUrl, apiUrl }, wav) {
       await register(p, webUrl, 'Recogniser Check', `recogniser.${Date.now()}.${channel}@example.com`, PASSWORD);
       await completeOnboarding(p, 'Data Analyst');
       await gotoAndSettle(p, `${webUrl}/interview-agent`, 2000);
-      await p.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
+      await p.getByRole('button', { name: /^Start a technical round$/ }).click();
       await p.locator('textarea').first().waitFor({ timeout: 20_000 });
       const api = await p.evaluate(() => ({ standard: 'SpeechRecognition' in window, prefixed: 'webkitSpeechRecognition' in window }));
       expect(api.standard || api.prefixed, 'no speech recognition API in this browser');
@@ -355,7 +355,7 @@ async function keyboardAndNames(t, channel, { webUrl }, wav) {
       await register(p, webUrl, 'Keyboard Check', `keyboard.${Date.now()}.${channel}@example.com`, PASSWORD);
       await completeOnboarding(p, 'Data Analyst');
       await gotoAndSettle(p, `${webUrl}/interview-agent`, 2000);
-      await p.getByRole('button', { name: /ENTER INTERVIEW STUDIO/ }).click();
+      await p.getByRole('button', { name: /^Start a technical round$/ }).click();
       await p.locator('textarea').first().waitFor({ timeout: 20_000 });
       await p.locator('textarea').first().focus();
       const focused = () => p.evaluate(() => {
