@@ -182,8 +182,6 @@ Not verified:
   then marked failed and can be reprocessed from the resume page.
 - Reminders are shown in the application; no email or push notification is sent.
 - Demo job listings are a fixed set of ten built-in examples.
-- About 140 frontend files are not used by the application. They are listed, grouped and left in
-  place in [`docs/FRONTEND_UNREACHABLE_FILES.md`](docs/FRONTEND_UNREACHABLE_FILES.md).
 - Databases created by early versions may hold records in older shapes. A non-destructive, opt-in
   migration is described in [`docs/DATA_COMPATIBILITY.md`](docs/DATA_COMPATIBILITY.md); it has not
   been run against real data.
