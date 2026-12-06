@@ -1,4 +1,3 @@
-export * from './AnalyticsWorkspaceHeader';
 export * from './ProgressObservatoryHero';
 export * from './CurrentTrajectoryVector';
 export * from './MultiLayerTrajectoryObservatory';

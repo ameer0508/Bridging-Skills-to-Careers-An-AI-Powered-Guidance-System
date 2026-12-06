@@ -311,11 +311,6 @@ export const Disclosure: React.FC<{ summary: React.ReactNode; children: React.Re
   );
 };
 
-/** Form control classes on the light theme. */
-export const fieldClass =
-  'w-full rounded-2xl border border-aurora-line bg-white px-4 py-2.5 text-sm text-aurora-ink placeholder:text-aurora-muted shadow-aurora-sm focus:border-aurora-violet focus:outline-none focus:ring-2 focus:ring-aurora-violet/30 disabled:opacity-60';
-export const labelClass = 'block text-xs font-semibold text-aurora-muted';
-
 /**
  * A porcelain panel with the same props as the dark GlassPanel, so a migrated screen swaps the
  * import. With onClick it behaves as a button (Enter and Space activate it).

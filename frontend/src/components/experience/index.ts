@@ -1,12 +1,5 @@
-// Context & Provider
-export * from '../../contexts/ExperienceContext';
-export * from '../../contexts/ExperienceProvider';
-
 // Hooks
 export * from './hooks/useReducedMotion';
-
-// Motion Architecture & Lighting
-export * from '../../tokens/lightingProfiles';
 
 // Premium Cards
 export * from './cards/GlassCard';

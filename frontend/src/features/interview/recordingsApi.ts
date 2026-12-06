@@ -30,5 +30,3 @@ export const fetchRecordingAudio = async (sessionId: string, questionId: string)
 
 export const deleteRecording = async (sessionId: string, questionId: string) =>
   apiClient.delete(`/interviews/${encodeURIComponent(sessionId)}/recordings/${encodeURIComponent(questionId)}`);
-
-export const deleteAllRecordings = async () => (await apiClient.delete('/interviews/recordings')).data.data.deleted as number;
