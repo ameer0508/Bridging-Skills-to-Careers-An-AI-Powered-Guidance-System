@@ -246,8 +246,8 @@ export async function run({ webUrl, apiUrl, aiControl }) {
 
     await t.step('AI chat: an honest waiting indicator with elapsed time, gone when the reply arrives', async () => {
       await aiControl({ chat: { mode: 'slow', delayMs: 3500, reply: 'A reply after a wait.' } });
-      await go('/ai');
-      const input = page.locator('textarea[placeholder^="Ask your AI Career Architect"]');
+      await page.getByRole('button', { name: 'Ask the assistant' }).click();
+      const input = page.getByLabel('Message the assistant');
       await input.fill('What should I learn next?');
       await input.press('Enter');
       const pending = page.getByTestId('chat-pending');

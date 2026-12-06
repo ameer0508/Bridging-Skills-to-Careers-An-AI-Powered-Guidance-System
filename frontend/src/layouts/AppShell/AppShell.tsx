@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Sidebar } from '../Sidebar';
 import { TopBar } from '../Header';
 import { WorkspaceContainer } from '../WorkspaceContainer';
@@ -9,6 +9,7 @@ import { ToastProvider } from '../../components/composite/Toast';
 import { useBreakpoint } from '../../hooks/useBreakpoint';
 import { useAuthStore } from '../../store/authStore';
 import { CareerDomainOnboardingModal } from '../../features/onboarding/components/CareerDomainOnboardingModal';
+import { AssistantBubble } from '../../features/ai/components/AssistantBubble';
 
 export interface AppShellProps {
   children?: React.ReactNode;
@@ -16,6 +17,7 @@ export interface AppShellProps {
 
 export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { isLaptop, isMobile } = useBreakpoint();
   const { user, isHydrated, fetchCurrentUser, accessToken } = useAuthStore();
 
@@ -36,6 +38,15 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
 
   // Command palette state
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
+
+  // The assistant chat panel; the old /ai address redirects here with { openAssistant: true }
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+  useEffect(() => {
+    if ((location.state as { openAssistant?: boolean } | null)?.openAssistant) {
+      setIsAssistantOpen(true);
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.state, location.pathname, navigate]);
 
   // Responsive sidebar collapse adjustment
   useEffect(() => {
@@ -80,11 +91,11 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
       onSelect: () => navigate('/home'),
     },
     {
-      id: 'nav-ai',
-      label: 'Go to the Assistant',
+      id: 'open-assistant',
+      label: 'Ask the assistant',
       category: 'AI Engine',
       shortcut: '⌘2',
-      onSelect: () => navigate('/ai'),
+      onSelect: () => setIsAssistantOpen(true),
     },
     {
       id: 'nav-recommendations',
@@ -163,12 +174,15 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
         <TopBar
           onOpenMobileSidebar={() => setIsMobileOpen(true)}
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+          onOpenAssistant={() => setIsAssistantOpen(true)}
         />
         <WorkspaceContainer>{children}</WorkspaceContainer>
       </div>
 
       {/* Phones: the five most used core pages at the bottom; "More" opens the drawer */}
       <BottomTabBar onOpenMore={() => setIsMobileOpen(true)} />
+
+      <AssistantBubble open={isAssistantOpen} onOpen={() => setIsAssistantOpen(true)} onClose={() => setIsAssistantOpen(false)} />
 
       {/* COMMAND PALETTE OVERLAY */}
       <CommandPalette

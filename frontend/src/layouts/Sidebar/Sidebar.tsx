@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   Activity,
-  Bot,
   Briefcase,
   ChevronsLeft,
   ChevronsRight,
@@ -66,7 +65,6 @@ const buildGroups = (isAdmin: boolean): Array<{ title: string; items: NavItem[] 
       { to: '/career-lab', label: 'Career Lab', icon: icon(FlaskConical) },
       { to: '/portfolio', label: 'Portfolio', icon: icon(FolderGit2) },
       { to: '/exams', label: 'Exam practice', icon: icon(GraduationCap) },
-      { to: '/ai', label: 'Assistant', icon: icon(Bot) },
     ],
   },
   ...(isAdmin ? [{ title: 'Administration', items: [{ to: '/ai-observability', label: 'AI Observability', icon: icon(Activity) }] }] : []),

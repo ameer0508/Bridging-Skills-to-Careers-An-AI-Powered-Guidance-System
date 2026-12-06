@@ -201,12 +201,12 @@ export const RecommendationPage: React.FC = () => {
   const quickActions = [
     {
       id: 'ai',
-      title: 'AI Career Architect',
-      subtitle: 'Recommendation strategy consultation',
+      title: 'Ask the assistant',
+      subtitle: 'Questions about these recommendations',
       icon: Brain,
       shortcut: '⌘1',
       color: 'text-aurora-violet',
-      onClick: () => navigate('/ai'),
+      onClick: () => navigate('/recommendations', { state: { openAssistant: true } }),
     },
     {
       id: 'readiness',

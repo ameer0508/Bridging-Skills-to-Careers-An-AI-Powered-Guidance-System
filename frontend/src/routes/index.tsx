@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createBrowserRouter, useLocation } from 'react-router-dom';
+import { Navigate, createBrowserRouter, useLocation } from 'react-router-dom';
 import React, { Suspense, useEffect } from 'react';
 import { lazyWithRetry } from './lazyWithRetry';
 import { useAuthStore } from '../store/authStore';
@@ -19,7 +19,6 @@ const PublicPortfolioPage = lazyWithRetry(() => import('../workspaces/PortfolioW
 const CareersPage = lazyWithRetry(() => import('../features/careers/components/CareersPage'));
 const LearningJourneyWorkspace = lazyWithRetry(() => import('../workspaces/LearningJourneyWorkspace/LearningJourneyWorkspace'));
 const AnalyticsWorkspace = lazyWithRetry(() => import('../workspaces/AnalyticsWorkspace/AnalyticsWorkspace'));
-const AICareerArchitectWorkspace = lazyWithRetry(() => import('../workspaces/AICareerArchitectWorkspace/AICareerArchitectWorkspace'));
 const SettingsWorkspace = lazyWithRetry(() => import('../workspaces/SettingsWorkspace/SettingsWorkspace'));
 const CareerPlanningAgentWorkspace = lazyWithRetry(() => import('../workspaces/CareerPlanningAgentWorkspace/CareerPlanningAgentWorkspace'));
 const JobSearchAgentWorkspace = lazyWithRetry(() => import('../workspaces/JobSearchAgentWorkspace/JobSearchAgentWorkspace'));
@@ -185,12 +184,9 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            // The assistant is a chat panel on every page now; the old address opens it over Home
             path: '/ai',
-            element: (
-              <WorkspaceSuspense>
-                <AICareerArchitectWorkspace />
-              </WorkspaceSuspense>
-            ),
+            element: <Navigate to="/home" replace state={{ openAssistant: true }} />,
           },
           {
             path: '/profile',
