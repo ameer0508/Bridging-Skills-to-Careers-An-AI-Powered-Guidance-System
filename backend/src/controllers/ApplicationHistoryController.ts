@@ -1,8 +1,7 @@
-import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import ApplicationHistoryService, { EVENT_STATUSES } from '../services/applications/ApplicationHistoryService.js';
-import { AppError } from '../middlewares/errorHandler.js';
 import type { ApplicationStatus } from '../models/SavedOpportunity.js';
+import { handle, parse, userIdOf } from '../utils/requestHelpers.js';
 
 const dateText = z.string().trim().min(1).max(40);
 const note = z.string().max(500);
@@ -44,26 +43,6 @@ const manualSchema = z
     note: note.optional(),
   })
   .strict();
-
-function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, input: unknown): T {
-  const parsed = schema.safeParse(input ?? {});
-  if (!parsed.success) {
-    const detail = parsed.error.issues.map(i => `${i.path.join('.') || 'request'} ${i.message}`).join('; ');
-    throw new AppError(`Invalid request: ${detail}`, 400, 'VALIDATION_ERROR');
-  }
-  return parsed.data;
-}
-
-const userIdOf = (req: Request): string => {
-  const userId = req.user?.userId;
-  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
-  return userId;
-};
-
-type Handler = (req: Request, res: Response) => Promise<void>;
-const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
-  fn(req, res).catch(next);
-};
 
 /** X8: the caller's own applications, their dated event history, corrections and reminders. */
 class ApplicationHistoryController {

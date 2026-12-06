@@ -7,37 +7,7 @@ import {
 import env from '../../config/env.js';
 import { searchSampleOpportunities } from './sampleOpportunities.js';
 import { checkLiveCall, guardedFetch } from '../../config/costPolicy.js';
-
-/**
- * Sanitizes external HTML text to prevent script execution / XSS / prompt injection.
- */
-function sanitizeText(raw: string): string {
-  if (!raw) return '';
-  return raw
-    .replace(/<script\b[^<]*>([\s\S]*?)<\/script>/gi, '')
-    .replace(/<iframe\b[^<]*>([\s\S]*?)<\/iframe>/gi, '')
-    .replace(/on\w+="[^"]*"/gi, '')
-    .replace(/javascript:/gi, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-/**
- * Validates external application URLs ensuring http/https protocol.
- */
-function sanitizeUrl(urlStr?: string): string {
-  if (!urlStr) return '';
-  try {
-    const parsed = new URL(urlStr);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.toString();
-    }
-  } catch {
-    // Invalid URL format
-  }
-  return '';
-}
+import { sanitizeText, sanitizeUrl } from './sanitize.js';
 
 /** The process environment (enable flags are not part of the parsed env schema) plus parsed values. */
 const policyEnv = (envObj: Record<string, string>) => ({ ...process.env, ...envObj });
@@ -195,11 +165,6 @@ export class JSearchProvider implements OpportunityProvider {
     // JSearch offers no stable lookup by id on this plan; callers use recent search results
     void externalId;
     return null;
-  }
-
-  /** Demo listings, as returned when no live key is configured. */
-  getSandboxOpportunities(searchQuery: string): CanonicalOpportunity[] {
-    return searchSampleOpportunities({ keywords: searchQuery });
   }
 }
 

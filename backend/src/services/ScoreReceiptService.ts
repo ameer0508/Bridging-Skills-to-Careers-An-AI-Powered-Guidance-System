@@ -124,7 +124,7 @@ class ScoreReceiptService {
       readiness: {
         score: readiness.overallScore,
         tier: readiness.tier,
-        formula: 'readiness = (skills × 0.5 + experience × 0.25 + projects × 0.15 + education × 0.1) × (1 − penalty)',
+        formula: `readiness = (skills × ${READINESS_WEIGHTS.technical} + experience × ${READINESS_WEIGHTS.experience} + projects × ${READINESS_WEIGHTS.projects} + education × ${READINESS_WEIGHTS.education}) × (1 − penalty)`,
         dimensions: readiness.dimensions.map(d => ({
           name: d.name,
           score: d.score,

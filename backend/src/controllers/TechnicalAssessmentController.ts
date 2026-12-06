@@ -1,8 +1,7 @@
-import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import TechnicalAssessmentService, { MAX_TASKS, MIN_TASKS, TASK_KINDS } from '../services/interview/TechnicalAssessmentService.js';
 import { ASSESSMENT_BANK } from '../seed/technicalAssessmentBank.js';
-import { AppError } from '../middlewares/errorHandler.js';
+import { handle, parse, userIdOf } from '../utils/requestHelpers.js';
 
 const BANK_SKILLS = [...new Set(ASSESSMENT_BANK.map(t => t.skill))] as [string, ...string[]];
 
@@ -21,26 +20,6 @@ const answerSchema = z
     response: z.union([z.number().int(), z.string().max(400)]),
   })
   .strict();
-
-function parse<T>(schema: z.ZodType<T, z.ZodTypeDef, unknown>, input: unknown): T {
-  const parsed = schema.safeParse(input ?? {});
-  if (!parsed.success) {
-    const detail = parsed.error.issues.map(i => `${i.path.join('.') || 'request'} ${i.message}`).join('; ');
-    throw new AppError(`Invalid request: ${detail}`, 400, 'VALIDATION_ERROR');
-  }
-  return parsed.data;
-}
-
-const userIdOf = (req: Request): string => {
-  const userId = req.user?.userId;
-  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
-  return userId;
-};
-
-type Handler = (req: Request, res: Response) => Promise<void>;
-const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
-  fn(req, res).catch(next);
-};
 
 /** D4: read-and-answer technical assessments; no code is executed. */
 class TechnicalAssessmentController {

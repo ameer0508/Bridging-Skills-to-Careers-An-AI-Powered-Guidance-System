@@ -1,10 +1,27 @@
 import { Request, Response, NextFunction } from 'express';
+import mongoose from 'mongoose';
 import RecommendationService from '../services/RecommendationService.js';
 import RecommendationEngine from '../services/RecommendationEngine.js';
+import NextBestActionService from '../services/NextBestActionService.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { RecommendationStatus } from '../models/Recommendation.js';
 
 class RecommendationController {
+  /**
+   * Ranked next actions for a career (`careerId` query; default the target role or best match).
+   */
+  getNextActions = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const raw = req.query.careerId;
+      if (raw !== undefined && (typeof raw !== 'string' || !mongoose.Types.ObjectId.isValid(raw))) {
+        throw new AppError('Invalid request: careerId is not a valid id', 400, 'VALIDATION_ERROR');
+      }
+      res.status(200).json({ success: true, data: await NextBestActionService.forUser(req.user!.userId, raw as string | undefined) });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   /**
    * Retrieves all recommendations for the authenticated user.
    */

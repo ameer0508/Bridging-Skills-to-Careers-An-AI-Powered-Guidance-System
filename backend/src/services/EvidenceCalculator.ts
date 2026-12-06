@@ -18,7 +18,8 @@ export const EVIDENCE_POINTS = {
   assessment: 15
 } as const;
 
-const stepped = (steps: readonly number[], occurrence: number): number =>
+/** Points for the nth piece of evidence of one kind (0-based): repeats earn less, then level off. */
+export const stepped = (steps: readonly number[], occurrence: number): number =>
   steps[Math.min(occurrence, steps.length - 1)];
 
 export class EvidenceCalculator {

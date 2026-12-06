@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import mongoose from 'mongoose';
 import { AIExplanation, type ExplanationSubject, type IAIExplanation } from '../../models/AIExplanation.js';
 import AIClientService, { AiUnavailableError } from '../AIClientService.js';
-import { withUserAiGeneration } from '../aiGenerationLock.js';
+import { withUserAiGeneration } from '../../utils/aiGenerationLock.js';
 import { AppError } from '../../middlewares/errorHandler.js';
 import { localAiExplanationsEnabled } from '../../config/aiFeatures.js';
 

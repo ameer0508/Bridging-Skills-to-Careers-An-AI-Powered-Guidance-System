@@ -1,11 +1,7 @@
-import { Request, Response, NextFunction } from 'express';
+import { Request } from 'express';
 import AiObservabilityService from '../services/aiObservability/AiObservabilityService.js';
 import { AppError } from '../middlewares/errorHandler.js';
-
-type Handler = (req: Request, res: Response) => Promise<void>;
-const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
-  fn(req, res).catch(next);
-};
+import { handle } from '../utils/requestHelpers.js';
 
 const MAX_WINDOW_HOURS = 24 * 90;
 

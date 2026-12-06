@@ -1,4 +1,3 @@
-import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import CareerScenarioService from '../services/CareerScenarioService.js';
@@ -8,6 +7,7 @@ import RecalculationService from '../services/RecalculationService.js';
 import { Career } from '../models/Career.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { marketEvidenceForCareers } from '../services/CareerMarketEvidence.js';
+import { handle, parse, userIdOf } from '../utils/requestHelpers.js';
 
 const objectId = z.string().refine(value => mongoose.Types.ObjectId.isValid(value), { message: 'is not a valid id' });
 const skillName = z.string().trim().min(1).max(80);
@@ -29,26 +29,6 @@ const planSchema = z.object({ targetCareerId: objectId }).strict();
 const revalidateSchema = z.object({ note: z.string().max(200).optional() }).strict();
 const startAssessmentSchema = z.object({ skill: skillName }).strict();
 const submitAssessmentSchema = z.object({ answers: z.array(z.number().int().min(0).max(3).nullable()).min(1).max(20) }).strict();
-
-function parse<T>(schema: z.ZodType<T>, body: unknown): T {
-  const parsed = schema.safeParse(body ?? {});
-  if (!parsed.success) {
-    const detail = parsed.error.issues.map(i => `${i.path.join('.') || 'request'} ${i.message}`).join('; ');
-    throw new AppError(`Invalid request: ${detail}`, 400, 'VALIDATION_ERROR');
-  }
-  return parsed.data;
-}
-
-const userIdOf = (req: Request): string => {
-  const userId = req.user?.userId;
-  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
-  return userId;
-};
-
-type Handler = (req: Request, res: Response) => Promise<void>;
-const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
-  fn(req, res).catch(next);
-};
 
 /** Career comparison, what-if analysis, counterfactuals, transition plans, skill freshness. */
 class CareerLabController {

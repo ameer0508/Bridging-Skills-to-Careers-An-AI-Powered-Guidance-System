@@ -1,4 +1,3 @@
-import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import { User } from '../models/User.js';
@@ -6,6 +5,7 @@ import { LearningRoadmap } from '../models/LearningRoadmap.js';
 import { RoadmapHistory } from '../models/RoadmapHistory.js';
 import { buildSchedule, HOURS_PER_WEEK_LIMITS } from '../services/RoadmapScheduler.js';
 import { AppError } from '../middlewares/errorHandler.js';
+import { handle, userIdOf } from '../utils/requestHelpers.js';
 
 const preferencesSchema = z
   .object({
@@ -21,17 +21,6 @@ const preferencesSchema = z
   })
   .strict()
   .refine(value => Object.values(value).some(v => v !== undefined), { message: 'needs hoursPerWeek, reminders or milestoneNotifications' });
-
-const userIdOf = (req: Request): string => {
-  const userId = req.user?.userId;
-  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
-  return userId;
-};
-
-type Handler = (req: Request, res: Response) => Promise<void>;
-const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
-  fn(req, res).catch(next);
-};
 
 export async function hoursPerWeekOf(userId: string): Promise<number | null> {
   const user = await User.findById(userId).select('learningPreferences').lean();

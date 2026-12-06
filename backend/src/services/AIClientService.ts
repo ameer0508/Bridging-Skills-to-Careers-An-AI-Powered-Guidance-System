@@ -1,36 +1,7 @@
-import { aiHttp, actingUser } from './aiHttp.js';
+import { aiHttp } from './aiHttp.js';
 import path from 'path';
 import FormData from 'form-data';
 import logger from '../config/logger.js';
-
-export interface IUnifiedAIResponse<T = unknown> {
-  success: boolean;
-  /** Null: the AI service does not measure a confidence for its responses. */
-  confidence: number | null;
-  provider: string;
-  latency: number;
-  model: string;
-  usage: {
-    prompt_tokens: number;
-    completion_tokens: number;
-    total_tokens: number;
-    estimated_cost_usd: number;
-    /**
-     * 'provider': counts reported by the model runtime. 'unavailable': no counts were reported, so
-     * the zeros are not measurements. 'not_applicable': no language model ran (rule-based result).
-     */
-    source?: 'provider' | 'unavailable' | 'not_applicable';
-    /**
-     * Why the cost has its value: 'no_charge_local' or 'no_charge_free_tier' (known to be free),
-     * 'not_applicable' (no model ran) or 'unpriced' (no price is known; the 0 is not a verified cost).
-     */
-    cost_basis?: string;
-  };
-  response: T;
-  data: T;
-  errors: string[];
-  metadata: Record<string, unknown>;
-}
 
 /**
  * Raised when no AI reply could be obtained. Callers show their own labelled fallback.
@@ -171,18 +142,10 @@ class AIClientService {
   }
 
   /**
-   * Asks the local model to explain a career-match result. The AI service only lets the local
-   * model answer and returns the text only after checking it against the facts; otherwise this
-   * throws AiUnavailableError ('busy', 'unavailable', 'timeout', 'rejected' or 'error'). Not
-   * retried: a repeat would only add a slow generation.
-   */
-  async explainCareerMatch(facts: CareerMatchExplanationFacts): Promise<ExplanationReply> {
-    return this.explainFacts('career-match', facts);
-  }
-
-  /**
    * Asks the local model to explain one subject's facts (career-match, readiness, skill-gap,
-   * next-action), with the same guarantees as explainCareerMatch.
+   * next-action). The AI service only lets the local model answer and returns the text only after
+   * checking it against the facts; otherwise this throws AiUnavailableError ('busy', 'unavailable',
+   * 'timeout', 'rejected' or 'error'). Not retried: a repeat would only add a slow generation.
    */
   async explainFacts(subjectPath: string, facts: object): Promise<ExplanationReply> {
     try {
@@ -224,80 +187,6 @@ class AIClientService {
       logger.warn(`Explanation request failed: ${status ? `HTTP ${status}` : err.code || err.message}`);
       throw new AiUnavailableError('The local AI model is unavailable.', !status || status === 503 ? 'unavailable' : 'error');
     }
-  }
-
-  /**
-   * Invokes Career Matching AI Service.
-   */
-  async matchCareer(userSkills: string[], targetRole: string, experienceYears: number = 0): Promise<IUnifiedAIResponse> {
-    const response = await aiHttp.post(`/api/v1/career/match`, {
-      user_skills: userSkills,
-      target_role: targetRole,
-      experience_years: experienceYears
-    });
-    return response.data;
-  }
-
-  /**
-   * Invokes Readiness Score AI Service.
-   */
-  async calculateReadiness(userSkills: string[], requiredSkills: string[], roleTitle: string): Promise<IUnifiedAIResponse> {
-    const response = await aiHttp.post(`/api/v1/readiness/score`, {
-      user_skills: userSkills,
-      required_skills: requiredSkills,
-      role_title: roleTitle
-    });
-    return response.data;
-  }
-
-  /**
-   * Invokes Recommendation Engine AI Service.
-   */
-  async generateRecommendations(userSkills: string[], careerGoal: string, preferredLearningStyle: string = 'hands-on'): Promise<IUnifiedAIResponse> {
-    const response = await aiHttp.post(`/api/v1/recommendations/generate`, {
-      user_skills: userSkills,
-      career_goal: careerGoal,
-      preferred_learning_style: preferredLearningStyle
-    });
-    return response.data;
-  }
-
-  /**
-   * Invokes Roadmap Generator AI Service.
-   */
-  async generateRoadmap(currentLevel: string, targetRole: string, targetMonths: number = 6): Promise<IUnifiedAIResponse> {
-    const response = await aiHttp.post(`/api/v1/roadmap/generate`, {
-      current_level: currentLevel,
-      target_role: targetRole,
-      target_months: targetMonths
-    });
-    return response.data;
-  }
-
-  /**
-   * Asks the AI service for predictive analytics. It answers that they are unavailable
-   * (`available: false`, `status: 'insufficient_evidence'`) and produces no forecast, salary or
-   * growth figure: no licensed data exists to ground them. Not used by any product screen.
-   */
-  async generateAnalytics(userId: string, skillsTrend: Array<Record<string, unknown>> = []): Promise<Record<string, unknown>> {
-    // userId must be the authenticated user: the AI service refuses a body user_id that differs
-    // from the acting user named here
-    const response = await aiHttp.post(`/api/v1/analytics/insights`, {
-      user_id: userId,
-      skills_trend: skillsTrend
-    }, { headers: actingUser(userId) });
-    return response.data;
-  }
-
-  /**
-   * Invokes Resume Intelligence AI Service.
-   */
-  async analyzeResumeIntelligence(resumeText: string, targetRole?: string): Promise<IUnifiedAIResponse> {
-    const response = await aiHttp.post(`/api/v1/resume/intelligence`, {
-      resume_text: resumeText,
-      target_role: targetRole
-    });
-    return response.data;
   }
 
   /**

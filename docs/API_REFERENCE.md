@@ -81,7 +81,6 @@ Rules that apply to every authenticated endpoint:
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | `GET` | `/api/v1/skills/me` | Yes | Skills grouped by category with evidence score and proficiency. |
-| `GET` | `/api/v1/skills/graph` | Yes | Skill relationship graph. |
 | `GET` | `/api/v1/careers/matches` | Yes | Career matches with score, summary and per-requirement breakdown. |
 | `GET` | `/api/v1/readiness` | Yes | Readiness per career with dimensions and gap analysis. |
 | `GET` | `/api/v1/analytics` | Yes | Progress history. |
@@ -603,30 +602,6 @@ Updates specific user profile attributes.
       ]
     },
     "totalSkills": 1
-  }
-}
-```
-
-### Get Knowledge Graph
-
-- **URL:** `/api/v1/skills/graph`
-- **Method:** `GET`
-- **Auth Required:** `Bearer Token`
-- **Description:** Retrieves the global Skill Knowledge Graph edges representing 'parent', 'sub', or 'related' relationships between technical skills.
-
-**Response:** `200 OK`
-
-```json
-{
-  "success": true,
-  "data": {
-    "edges": [
-      {
-        "source": "React",
-        "target": "JavaScript",
-        "type": "parent"
-      }
-    ]
   }
 }
 ```
