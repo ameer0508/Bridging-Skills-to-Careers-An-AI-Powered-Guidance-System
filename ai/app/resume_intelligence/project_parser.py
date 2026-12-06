@@ -11,7 +11,7 @@ from app.resume_intelligence.skill_lexicon import get_lexicon
 
 _EXTRACTOR = "rule-based:project-parser-v1"
 
-_BULLET = re.compile(r"^\s*[•\-*‣▪●◦·–➢➤►✓✔]\s+")
+_BULLET = re.compile(r"^\s*[•\-*‣▪●◦·–➢➤►✓✔\uf0b7\uf0a7](?:\s+|$)")
 _NUMBERING = re.compile(r"^\s*(?:\d{1,2}[.)]|\(\d{1,2}\))\s+")
 _MONTH = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\.?"
 _DATE = re.compile(rf"(?:{_MONTH}\s+)?(?:19|20)\d{{2}}(?:\s*(?:-|–|—|to)\s*(?:Present|Ongoing|(?:{_MONTH}\s+)?(?:19|20)\d{{2}}))?", re.IGNORECASE)
@@ -39,6 +39,11 @@ _ACTION_VERBS = {
     "this", "the", "a", "an", "it", "we", "i", "my", "our", "users", "allows", "enables", "includes", "features",
 }
 _DATE_AT_END = re.compile(rf"\(?\s*{_DATE.pattern}\s*\)?\s*$", re.IGNORECASE)
+# End of a sentence: a full stop, "!" or "?" followed by a space or the end ("Node.js" is not one)
+_SENTENCE_END = re.compile(r"[.!?](?=\s|$)")
+# Short words that stay lower case in a Title Case project name
+_TITLE_SMALL_WORDS = {"a", "an", "and", "as", "at", "by", "for", "from", "in", "of", "on", "or", "the", "to", "via", "with", "using", "&"}
+_MAX_TITLE_WORDS = 10
 
 
 def _entity(value: str, source: str, method: str) -> SemanticExtractedEntity:
@@ -52,7 +57,8 @@ class ProjectParser:
     A project starts at a blank line or at a title-like line: a short line that is not a
     bullet, does not end with a full stop and either carries a separator with a tech stack or
     date ("Campus Marketplace | React, Node.js"), contains a date, or follows a run of bullets
-    (the bullet pattern changes back to a heading).
+    (the bullet pattern changes back to a heading). A title-like line right after the previous
+    project's "Technologies:" line also starts a new project, even when it ends with ":".
     """
 
     @classmethod
@@ -103,6 +109,11 @@ class ProjectParser:
         if _BULLET.match(line) or _LABEL_LINE.match(line):
             return False
         line = _NUMBERING.sub("", line)
+        if (has_body and previous is not None and _LABEL_LINE.match(_BULLET.sub("", previous))
+                and cls._looks_like_title_after_label(line)):
+            # "Technologies: Java Swing" usually closes a project; a title-like line after it
+            # ("Mealora: Connecting Donors and NGOs:") starts the next one
+            return True
         if not cls._looks_like_title(line):
             return False
         if previous is not None and _CONTINUES.search(previous):
@@ -137,6 +148,31 @@ class ProjectParser:
         name = _TITLE_SEPARATOR.split(line, maxsplit=1)[0]
         return 1 <= len(name.split()) <= 8
 
+    @classmethod
+    def _looks_like_title_after_label(cls, line: str) -> bool:
+        """
+        A project title as it follows the previous project's "Technologies:" line: short, not a
+        sentence, not starting with a verb, and either in Title Case, ending with ":" or carrying
+        a short tag after " – " / " | " ("Weather Impact on Daily Activities – PowerBI Project").
+        """
+        ends_with_colon = line.endswith(":")
+        line = line.rstrip(":").strip()
+        if not line or line.endswith((".", ",", ";")) or not (line[0].isupper() or line[0].isdigit()):
+            return False
+        if cls._first_word(line) in _ACTION_VERBS:
+            return False
+        parts = _TITLE_SEPARATOR.split(line, maxsplit=1)
+        name = parts[0].strip()
+        if not 1 <= len(name.split()) <= _MAX_TITLE_WORDS:
+            return False
+        has_short_tag = len(parts) == 2 and 0 < len(parts[1].split()) <= 6
+        return ends_with_colon or has_short_tag or cls._is_title_case(name)
+
+    @staticmethod
+    def _is_title_case(text: str) -> bool:
+        words = [w for w in re.findall(r"[A-Za-z0-9][\w'’.+#-]*", text) if w.lower() not in _TITLE_SMALL_WORDS]
+        return bool(words) and all(w[0].isupper() or w[0].isdigit() for w in words)
+
     @staticmethod
     def _title_has_stack_or_date(line: str) -> bool:
         parts = _TITLE_SEPARATOR.split(line, maxsplit=1)
@@ -159,16 +195,24 @@ class ProjectParser:
             if _TECH_LABEL.match(_BULLET.sub("", line)) or _LABEL_LINE.match(_BULLET.sub("", line)):
                 continue
             content.append(line)
-        non_bullets = [line for line in content if not _BULLET.match(line)]
+        unwrapped = cls._unwrap(content)
+        lines = [text for text, _ in unwrapped]
+        non_bullets = [i for i, line in enumerate(lines) if not _BULLET.match(line)]
         if non_bullets:
-            description_line = non_bullets[0]
-        elif content:
-            description_line = content[0]
+            # The description is the first sentence of the first paragraph, completed when it
+            # wraps onto the next line; the rest of that paragraph stays a contribution
+            index = non_bullets[0]
+            text, first_line_length = unwrapped[index]
+            end = _SENTENCE_END.search(text, max(first_line_length - 1, 0))
+            description_line = text[:end.end()] if end else text
+            lines[index] = text[end.end():].strip() if end else ""
+        elif lines:
+            description_line = lines[0]
 
         contributions = [
             _entity(_BULLET.sub("", line).strip(), "project_bullets", "bullet-extraction")
-            for line in content
-            if not (line is description_line and not _BULLET.match(line)) and len(_BULLET.sub("", line).strip()) > 10
+            for line in lines
+            if len(_BULLET.sub("", line).strip()) > 10
         ]
 
         tech_stack = cls._extract_tech_stack("\n".join(body)) or title_tech
@@ -184,12 +228,30 @@ class ProjectParser:
         )
 
     @staticmethod
+    def _unwrap(lines: List[str]) -> List[Tuple[str, int]]:
+        """
+        Joins lines that continue the previous line's sentence (the previous line has no full
+        stop and ends with a word such as "and" or a comma, or the line starts in lower case).
+        Returns each joined line with the length of its first physical line.
+        """
+        joined: List[Tuple[str, int]] = []
+        for line in lines:
+            if joined and not _BULLET.match(line):
+                previous, first_line_length = joined[-1]
+                if not previous.rstrip().endswith((".", "!", "?")) and (line[0].islower() or _CONTINUES.search(previous)):
+                    separator = "" if previous.endswith("-") and line[0].islower() else " "
+                    joined[-1] = (previous + separator + line, first_line_length)
+                    continue
+            joined.append((line, len(line)))
+        return joined
+
+    @staticmethod
     def _split_title(title_line: str) -> Tuple[str, List[str]]:
         """'Campus Marketplace | React, Node.js | Jan 2024' -> ('Campus Marketplace', ['React', 'Node.js'])."""
         parts = [p.strip() for p in _TITLE_SEPARATOR.split(title_line) if p.strip()]
         if not parts:
             return "", []
-        name = _DATE.sub("", parts[0]).strip(" ()-–—,") or parts[0]
+        name = _DATE.sub("", parts[0]).strip(" ()-–—,:") or parts[0]
         tech: List[str] = []
         for part in parts[1:]:
             remainder = _DATE.sub("", part).strip(" ()-–—,")
