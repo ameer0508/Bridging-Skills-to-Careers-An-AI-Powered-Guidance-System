@@ -7,7 +7,7 @@ import TransitionPlan, { type ITransitionPlan, type ITransitionStage } from '../
 import CareerScoringEngine, { type ScoreResult } from './CareerScoringEngine.js';
 import ReadinessCalculator from './ReadinessCalculator.js';
 import { loadReadinessProfile } from './ReadinessProfileLoader.js';
-import { EVIDENCE_POINTS } from './EvidenceCalculator.js';
+import { EVIDENCE_POINTS, stepped } from './EvidenceCalculator.js';
 import { canonicalSkillName, lookupSkill } from '../utils/skillLexicon.js';
 import { skillKeys } from '../utils/skillMatching.js';
 import { SCORING_VERSION, taxonomyVersion } from '../utils/versions.js';
@@ -68,7 +68,6 @@ export interface CareerScenarioResult {
 }
 
 const round2 = (n: number): number => Math.round(n * 100) / 100;
-const stepped = (steps: readonly number[], occurrence: number): number => steps[Math.min(occurrence, steps.length - 1)];
 const countOf = (skill: ScenarioSkill, sourceType: string): number => skill.evidences.filter(e => e.sourceType === sourceType).length;
 /** Projects already counted for a skill: those on the resume, and portfolio entries or checked GitHub repositories that earned points. */
 const projectCount = (skill: ScenarioSkill): number =>

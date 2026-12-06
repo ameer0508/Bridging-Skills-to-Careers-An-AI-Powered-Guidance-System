@@ -12,7 +12,7 @@ import {
 import LearningProject from '../models/LearningProject.js';
 import { User } from '../models/User.js';
 import { UserSkill, type IEvidence, type IUserSkill } from '../models/UserSkill.js';
-import EvidenceCalculator, { EVIDENCE_POINTS } from './EvidenceCalculator.js';
+import EvidenceCalculator, { EVIDENCE_POINTS, stepped } from './EvidenceCalculator.js';
 import RecalculationService from './RecalculationService.js';
 import { findOrCreateCanonicalSkill, recogniseSkill } from '../utils/canonicalSkill.js';
 import { withUserLock } from '../utils/userLock.js';
@@ -67,7 +67,6 @@ export interface PortfolioInput {
   visibility?: PortfolioVisibility;
 }
 
-const stepped = (steps: readonly number[], occurrence: number): number => steps[Math.min(occurrence, steps.length - 1)];
 /** Evidence kinds rebuilt from the entries by syncEvidence. */
 const isRebuiltHere = (sourceType: string): boolean => sourceType === PORTFOLIO_SOURCE || sourceType === GITHUB_SOURCE;
 /** Projects already counted for a skill: resume projects, and portfolio or repository records that earned points. */

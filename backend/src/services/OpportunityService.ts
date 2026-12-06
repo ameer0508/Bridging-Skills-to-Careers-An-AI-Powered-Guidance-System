@@ -7,6 +7,7 @@ import {
   OpportunitySearchMeta,
 } from './opportunities/OpportunityProvider.js';
 import JSearchProvider from './opportunities/JSearchProvider.js';
+import { sanitizeText, sanitizeUrl } from './opportunities/sanitize.js';
 import mongoose from 'mongoose';
 import UserSkill from '../models/UserSkill.js';
 import { buildUserSkillIndex, SkillEvidenceMatch } from '../utils/skillMatching.js';
@@ -15,18 +16,6 @@ import CareerMatch from '../models/CareerMatch.js';
 import SavedOpportunity, { ApplicationStatus, ISavedOpportunity } from '../models/SavedOpportunity.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { listingFreshness, providerDailyLimit, ProviderDailyQuota, repostKey, type ListingFreshnessStatus } from './opportunities/freshness.js';
-
-function sanitizeText(raw?: string): string {
-  if (!raw) return '';
-  return raw
-    .replace(/<script\b[^<]*>([\s\S]*?)<\/script>/gi, '')
-    .replace(/<iframe\b[^<]*>([\s\S]*?)<\/iframe>/gi, '')
-    .replace(/on\w+="[^"]*"/gi, '')
-    .replace(/javascript:/gi, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
 
 /** Yearly amounts are compared directly; other periods are not converted, so they never pass a salary filter. */
 const yearlyTop = (salary: CanonicalOpportunity['salary']): number | null => {
@@ -53,19 +42,6 @@ export interface SavedOpportunityDetailsUpdate {
   /** ISO date, or null to clear the reminder. */
   reminderAt?: string | null;
   reminderNote?: string;
-}
-
-function sanitizeUrl(urlStr?: string): string {
-  if (!urlStr) return '';
-  try {
-    const parsed = new URL(urlStr);
-    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-      return parsed.toString();
-    }
-  } catch {
-    // invalid URL format
-  }
-  return '';
 }
 
 const FRESHNESS_ZERO = { new: 0, recent: 0, old: 0, undated: 0, sample: 0 } as const;
