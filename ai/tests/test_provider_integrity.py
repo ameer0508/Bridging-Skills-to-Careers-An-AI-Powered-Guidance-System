@@ -1,11 +1,8 @@
 """
-Provider and telemetry integrity: no silent model substitution, honest token accounting,
-and explicit labelling of modules that only return illustrative sample data.
+Provider and telemetry integrity: no silent model substitution and honest token accounting.
 No real provider is called.
 """
 from types import SimpleNamespace
-
-import pytest
 
 from app.providers.gemini_provider import GeminiProvider, _reported_usage
 from app.schemas.resume import ParsedResumeResponse
