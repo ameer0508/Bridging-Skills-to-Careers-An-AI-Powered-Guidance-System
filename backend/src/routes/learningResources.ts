@@ -1,24 +1,15 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import { Router } from 'express';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import LearningResourceService from '../services/LearningResourceService.js';
 import { requireAuth } from '../middlewares/auth.js';
 import { AppError } from '../middlewares/errorHandler.js';
+import { handle, userIdOf } from '../utils/requestHelpers.js';
 
 const router = Router();
 router.use(requireAuth);
 
 const statusSchema = z.object({ status: z.enum(['saved', 'done']).nullable() }).strict();
-
-const userIdOf = (req: Request): string => {
-  const userId = req.user?.userId;
-  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
-  return userId;
-};
-type Handler = (req: Request, res: Response) => Promise<void>;
-const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
-  fn(req, res).catch(next);
-};
 
 /** Free third-party resources for the caller's gaps for a career (`careerId` query; default the best match). */
 router.get(

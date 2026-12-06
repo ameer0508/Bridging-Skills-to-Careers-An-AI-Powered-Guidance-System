@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import { z } from 'zod';
 import { Conversation } from '../models/Conversation.js';
 import { ConversationMessage } from '../models/ConversationMessage.js';
+import { parse } from '../utils/requestHelpers.js';
 
 const objectId = z.string().refine(value => mongoose.Types.ObjectId.isValid(value), { message: 'is not a valid id' });
 
@@ -20,15 +21,6 @@ const feedbackSchema = z.object({
   isHelpful: z.boolean(),
   feedbackText: z.string().max(1000).optional(),
 }).strict();
-
-function parseBody<T>(schema: z.ZodType<T>, body: unknown): T {
-  const parsed = schema.safeParse(body ?? {});
-  if (!parsed.success) {
-    const detail = parsed.error.issues.map(i => `${i.path.join('.') || 'request'} ${i.message}`).join('; ');
-    throw new AppError(`Invalid request: ${detail}`, 400, 'VALIDATION_ERROR');
-  }
-  return parsed.data;
-}
 
 class ConversationController {
   
@@ -46,7 +38,7 @@ class ConversationController {
     try {
       const userId = req.user?.userId;
       if (!userId) throw new AppError('Authentication required', 401);
-      const { careerId, title } = parseBody(createConversationSchema, req.body);
+      const { careerId, title } = parse(createConversationSchema, req.body);
 
       const conv = await ConversationService.createConversation(userId, careerId, title);
       res.status(201).json({ success: true, data: conv });
@@ -95,7 +87,7 @@ class ConversationController {
       const userId = req.user?.userId;
       const { id } = req.params;
       if (!userId) throw new AppError('Authentication required', 401);
-      const { careerId } = parseBody(switchCareerSchema, req.body);
+      const { careerId } = parse(switchCareerSchema, req.body);
 
       const conv = await ConversationService.switchCareer(id, userId, careerId);
       res.status(200).json({ success: true, data: conv });
@@ -110,7 +102,7 @@ class ConversationController {
        if (!mongoose.Types.ObjectId.isValid(messageId)) {
          throw new AppError('Message not found', 404, 'MESSAGE_NOT_FOUND');
        }
-       const { isHelpful, feedbackText } = parseBody(feedbackSchema, req.body);
+       const { isHelpful, feedbackText } = parse(feedbackSchema, req.body);
 
        // Feedback can only be left on a message in one of the caller's own conversations
        const message = await ConversationMessage.findById(messageId).select('conversationId');

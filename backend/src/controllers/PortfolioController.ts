@@ -1,8 +1,7 @@
-import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import mongoose from 'mongoose';
 import PortfolioService, { PORTFOLIO_LIMITS, type PortfolioInput } from '../services/PortfolioService.js';
-import { AppError } from '../middlewares/errorHandler.js';
+import { handle, parse, userIdOf } from '../utils/requestHelpers.js';
 
 const objectId = z.string().refine(value => mongoose.Types.ObjectId.isValid(value), { message: 'is not a valid id' });
 
@@ -22,26 +21,6 @@ const shareSchema = z
   .object({ enabled: z.boolean().optional(), showName: z.boolean().optional() })
   .strict()
   .refine(value => value.enabled !== undefined || value.showName !== undefined, { message: 'needs enabled or showName' });
-
-function parse<T>(schema: z.ZodType<T>, body: unknown): T {
-  const parsed = schema.safeParse(body ?? {});
-  if (!parsed.success) {
-    const detail = parsed.error.issues.map(i => `${i.path.join('.') || 'request'} ${i.message}`).join('; ');
-    throw new AppError(`Invalid request: ${detail}`, 400, 'VALIDATION_ERROR');
-  }
-  return parsed.data;
-}
-
-const userIdOf = (req: Request): string => {
-  const userId = req.user?.userId;
-  if (!userId) throw new AppError('Authentication required', 401, 'UNAUTHORIZED');
-  return userId;
-};
-
-type Handler = (req: Request, res: Response) => Promise<void>;
-const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction): void => {
-  fn(req, res).catch(next);
-};
 
 /** The user's portfolio of finished work, and the optional public link to the shared part of it. */
 class PortfolioController {
