@@ -20,6 +20,12 @@ def _constant_time_equals(a: str, b: str) -> bool:
     return hmac.compare_digest(a.encode("utf-8"), b.encode("utf-8"))
 
 
+def has_valid_service_key(request: Request) -> bool:
+    """True when the request presents the shared internal service key (compared in constant time)."""
+    presented = request.headers.get(INTERNAL_KEY_HEADER, "")
+    return bool(presented) and _constant_time_equals(presented, settings.INTERNAL_SERVICE_KEY)
+
+
 async def verify_internal_request(request: Request) -> None:
     """
     Dependency applied to every router except the health check.
@@ -29,8 +35,7 @@ async def verify_internal_request(request: Request) -> None:
        acts for, and that must be the same user (403 otherwise). This stops one user's session
        from being used to read or erase another user's data through this service.
     """
-    presented = request.headers.get(INTERNAL_KEY_HEADER, "")
-    if not presented or not _constant_time_equals(presented, settings.INTERNAL_SERVICE_KEY):
+    if not has_valid_service_key(request):
         # Deliberately identical for "missing" and "wrong" so nothing is revealed about the key
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

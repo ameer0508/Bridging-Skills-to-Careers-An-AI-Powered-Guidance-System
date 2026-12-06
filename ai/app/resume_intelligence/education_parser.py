@@ -319,12 +319,6 @@ class EducationParser:
                 return EducationGrade(value=value, scale=100.0, kind="Percentage", text=match.group(0).strip(), scaleInferred=False)
         return None
 
-    @classmethod
-    def _extract_year(cls, text: str) -> str:
-        entry = _Entry()
-        cls._read_years(entry, text)
-        return entry.end_year or entry.start_year
-
     # --- output ----------------------------------------------------------------------------
 
     @staticmethod
