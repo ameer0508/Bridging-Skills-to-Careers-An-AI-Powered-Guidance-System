@@ -10,7 +10,7 @@ const STATUS_TEXT: Record<string, string> = {
   inferred: 'Inferred',
   missing: 'Missing',
 };
-const STATUS_TONE: Record<string, 'success' | 'warning' | 'neutral'> = { applied: 'success', listed: 'warning', inferred: 'warning', missing: 'neutral' };
+const STATUS_TONE: Record<string, 'accent' | 'warning' | 'neutral'> = { applied: 'accent', listed: 'warning', inferred: 'warning', missing: 'neutral' };
 const EXPERIENCE_TEXT: Record<string, string> = { work: 'Work', project: 'Project (half)', none: 'None' };
 const DIMENSION_TEXT: Record<string, string> = {
   'Technical Skills': 'Skills',

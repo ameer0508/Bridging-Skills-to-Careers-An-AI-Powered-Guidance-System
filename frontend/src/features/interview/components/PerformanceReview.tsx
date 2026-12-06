@@ -61,8 +61,8 @@ export const PerformanceReview: React.FC<PerformanceReviewProps> = ({
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-2 max-w-2xl">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1.5">
-                <CheckCircle2 className="w-3 h-3 text-emerald-700" />
+              <span className={`px-3 py-1 rounded-full text-[10px] font-bold tracking-wider uppercase flex items-center gap-1.5 ${session.status === 'completed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-sb-accent-soft text-sb-accent border border-violet-200'}`}>
+                <CheckCircle2 className="w-3 h-3" />
                 {session.status === 'completed' ? 'INTERVIEW COMPLETED' : 'INTERVIEW IN PROGRESS'}
               </span>
               <span className="px-3 py-1 rounded-full text-[10px] font-bold bg-aurora-violet/[0.06] text-aurora-indigo border border-aurora-violet/25 uppercase">
@@ -91,12 +91,12 @@ export const PerformanceReview: React.FC<PerformanceReviewProps> = ({
 
           {/* Overall Score Dial */}
           <div className="flex items-center gap-4 p-4 rounded-2xl bg-aurora-canvas/60 border border-aurora-line shrink-0">
-            <div className="w-16 h-16 rounded-full border-4 border-aurora-violet/25 border-t-emerald-400 flex items-center justify-center bg-aurora-canvas">
+            <div className="w-16 h-16 rounded-full border-4 border-aurora-violet/25 border-t-sb-accent flex items-center justify-center bg-aurora-canvas">
               <span className="text-xl font-bold text-aurora-ink">{overallScore}%</span>
             </div>
             <div>
               <span className="text-[10px] text-aurora-muted uppercase tracking-wider block">Overall Performance</span>
-              <span className="text-sm font-bold text-emerald-700">
+              <span className="text-sm font-bold text-sb-accent">
                 Practice score
               </span>
               <span className="text-[10px] text-aurora-muted block">
@@ -139,7 +139,7 @@ export const PerformanceReview: React.FC<PerformanceReviewProps> = ({
             <div className="space-y-4 text-xs">
               {/* Strengths */}
               <div className="space-y-2">
-                <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1.5">
+                <span className="text-[10px] font-bold text-sb-accent uppercase tracking-wider flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   Top Demonstrated Strengths
                 </span>
@@ -148,7 +148,7 @@ export const PerformanceReview: React.FC<PerformanceReviewProps> = ({
                     {session.strengths.map((str, idx) => (
                       <div
                         key={idx}
-                        className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] leading-relaxed"
+                        className="p-2.5 rounded-xl bg-sb-accent-soft border border-violet-200 text-sb-ink text-[11px] leading-relaxed"
                       >
                         ✓ {str}
                       </div>
@@ -252,7 +252,7 @@ export const PerformanceReview: React.FC<PerformanceReviewProps> = ({
                 className="w-full py-2.5 px-4 rounded-xl bg-aurora-canvas hover:bg-aurora-canvas border border-aurora-line text-aurora-ink hover:text-aurora-indigo font-medium text-xs flex items-center justify-between transition cursor-pointer"
               >
                 <div className="flex items-center gap-2">
-                  <Target className="w-4 h-4 text-emerald-700" />
+                  <Target className="w-4 h-4 text-sb-accent" />
                   <span>Inspect Overall Career Readiness</span>
                 </div>
                 <ChevronRight className="w-4 h-4 text-aurora-muted" />
@@ -312,7 +312,7 @@ export const PerformanceReview: React.FC<PerformanceReviewProps> = ({
                   <span
                     className={`text-[10px] px-1.5 py-0.5 rounded font-bold ${
                       score >= 80
-                        ? 'bg-emerald-50 text-emerald-700'
+                        ? 'bg-sb-accent-soft text-sb-accent'
                         : score >= 60
                         ? 'bg-amber-50 text-amber-700'
                         : 'bg-rose-50 text-rose-700'
@@ -320,7 +320,7 @@ export const PerformanceReview: React.FC<PerformanceReviewProps> = ({
                   >
                     {q.evaluation?.notScored ? 'not scored' : `${score}%`}
                   </span>
-                  {isStar && <span className="text-emerald-700 text-[10px]">★</span>}
+                  {isStar && <span className="text-sb-accent text-[10px]">★</span>}
                 </button>
               );
             })}
@@ -376,13 +376,13 @@ export const PerformanceReview: React.FC<PerformanceReviewProps> = ({
                     <span
                       className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                         selectedQuestion.evaluation.starFormatted
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                          ? 'bg-sb-accent-soft text-sb-accent border border-violet-200'
                           : 'bg-amber-50 text-amber-700 border border-amber-200'
                       }`}
                     >
                       {selectedQuestion.evaluation.starFormatted ? 'STAR structure detected' : 'STAR structure not detected'}
                     </span>
-                    <span className="px-2.5 py-0.5 rounded-xl bg-aurora-canvas text-emerald-700 font-bold border border-emerald-200">
+                    <span className="px-2.5 py-0.5 rounded-xl bg-aurora-canvas text-sb-accent font-bold border border-violet-200">
                       {selectedQuestion.evaluation.notScored ? 'Not scored' : `Score: ${selectedQuestion.evaluation.score}/100`}
                     </span>
                   </div>
@@ -398,7 +398,7 @@ export const PerformanceReview: React.FC<PerformanceReviewProps> = ({
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* What Worked */}
                   <div className="space-y-1.5">
-                    <span className="text-[10px] uppercase font-bold text-emerald-700 tracking-wider flex items-center gap-1">
+                    <span className="text-[10px] uppercase font-bold text-sb-accent tracking-wider flex items-center gap-1">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       What Worked (Strengths)
                     </span>
@@ -406,7 +406,7 @@ export const PerformanceReview: React.FC<PerformanceReviewProps> = ({
                       selectedQuestion.evaluation.strengths.map((str, idx) => (
                         <div
                           key={idx}
-                          className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-700"
+                          className="p-2 rounded-lg bg-sb-accent-soft border border-violet-200 text-[11px] text-sb-ink"
                         >
                           • {str}
                         </div>

@@ -25,7 +25,7 @@ const splitRequirements = (m: CareerMatchData) => {
   };
 };
 
-const RequirementBox: React.FC<{ title: string; hint: string; items: Array<Partial<Row>>; tone: 'success' | 'warning' | 'neutral'; testId: string }> = ({ title, hint, items, tone, testId }) => (
+const RequirementBox: React.FC<{ title: string; hint: string; items: Array<Partial<Row>>; tone: 'accent' | 'warning' | 'neutral'; testId: string }> = ({ title, hint, items, tone, testId }) => (
   <div className="rounded-sb border border-sb-line p-4" data-testid={testId} data-count={items.length}>
     <h3 className="flex items-center justify-between gap-2 text-sm font-semibold text-sb-ink">
       {title} <Badge tone={tone}>{items.length}</Badge>
@@ -120,7 +120,7 @@ export const CareerDetail: React.FC<{
       )}
 
       <div className="grid gap-3 md:grid-cols-3">
-        <RequirementBox title="You have" hint="Used in a role or project." items={parts.have} tone="success" testId="career-have" />
+        <RequirementBox title="You have" hint="Used in a role or project." items={parts.have} tone="accent" testId="career-have" />
         {parts.proof && <RequirementBox title="Needs proof" hint="Matched, but only listed or inferred from a related skill." items={parts.proof} tone="warning" testId="career-needs-proof" />}
         <RequirementBox title="Missing" hint="Not in your evidence yet." items={parts.missing} tone="neutral" testId="career-missing" />
       </div>
