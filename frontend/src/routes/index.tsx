@@ -21,18 +21,6 @@ const LearningJourneyWorkspace = lazyWithRetry(() => import('../workspaces/Learn
 const AnalyticsWorkspace = lazyWithRetry(() => import('../workspaces/AnalyticsWorkspace/AnalyticsWorkspace'));
 const AICareerArchitectWorkspace = lazyWithRetry(() => import('../workspaces/AICareerArchitectWorkspace/AICareerArchitectWorkspace'));
 const SettingsWorkspace = lazyWithRetry(() => import('../workspaces/SettingsWorkspace/SettingsWorkspace'));
-const PlatformDiagnosticsWorkspace = lazyWithRetry(() => import('../workspaces/PlatformDiagnosticsWorkspace/PlatformDiagnosticsWorkspace'));
-const KnowledgeGraphExplorerWorkspace = lazyWithRetry(() => import('../workspaces/KnowledgeGraphExplorerWorkspace/KnowledgeGraphExplorerWorkspace'));
-const EventMonitoringConsoleWorkspace = lazyWithRetry(() => import('../workspaces/EventMonitoringConsoleWorkspace/EventMonitoringConsoleWorkspace'));
-const AIFeatureExplorerWorkspace = lazyWithRetry(() => import('../workspaces/AIFeatureExplorerWorkspace/AIFeatureExplorerWorkspace'));
-const AIOperationsCenterWorkspace = lazyWithRetry(() => import('../workspaces/AIOperationsCenterWorkspace/AIOperationsCenterWorkspace'));
-const GitHubIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/GitHubIntelligenceWorkspace/GitHubIntelligenceWorkspace'));
-const LinkedInIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/LinkedInIntelligenceWorkspace/LinkedInIntelligenceWorkspace'));
-const PortfolioIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/PortfolioIntelligenceWorkspace/PortfolioIntelligenceWorkspace'));
-const CodingIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/CodingIntelligenceWorkspace/CodingIntelligenceWorkspace'));
-const OpenSourceIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/OpenSourceIntelligenceWorkspace/OpenSourceIntelligenceWorkspace'));
-const ProfessionalBrandWorkspace = lazyWithRetry(() => import('../workspaces/ProfessionalBrandWorkspace/ProfessionalBrandWorkspace'));
-const ProfessionalDigitalTwinWorkspace = lazyWithRetry(() => import('../workspaces/ProfessionalDigitalTwinWorkspace/ProfessionalDigitalTwinWorkspace'));
 const CareerPlanningAgentWorkspace = lazyWithRetry(() => import('../workspaces/CareerPlanningAgentWorkspace/CareerPlanningAgentWorkspace'));
 const JobSearchAgentWorkspace = lazyWithRetry(() => import('../workspaces/JobSearchAgentWorkspace/JobSearchAgentWorkspace'));
 const LearningAgentWorkspace = lazyWithRetry(() => import('../workspaces/LearningAgentWorkspace/LearningAgentWorkspace'));
@@ -41,8 +29,6 @@ const InterviewPrepAgentWorkspace = lazyWithRetry(() => import('../workspaces/In
 const NetworkingAgentWorkspace = lazyWithRetry(() => import('../workspaces/NetworkingAgentWorkspace/NetworkingAgentWorkspace'));
 const OpportunityDiscoveryWorkspace = lazyWithRetry(() => import('../workspaces/OpportunityDiscoveryWorkspace/OpportunityDiscoveryWorkspace'));
 const AIOrchestratorDashboard = lazyWithRetry(() => import('../workspaces/AIOrchestratorDashboard/AIOrchestratorDashboard'));
-const PersonalMemoryWorkspace = lazyWithRetry(() => import('../workspaces/PersonalMemoryWorkspace/PersonalMemoryWorkspace'));
-const CareerOSDashboard = lazyWithRetry(() => import('../workspaces/CareerOSDashboard/CareerOSDashboard'));
 const MarketEvidencePage = lazyWithRetry(() => import('../features/market/components/MarketEvidencePage'));
 const SalaryInsightsPage = lazyWithRetry(() => import('../features/market/components/SalaryInsightsPage'));
 const ApplicationHistoryPage = lazyWithRetry(() => import('../features/applications/components/ApplicationHistoryPage'));
@@ -247,127 +233,6 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: '/diagnostics',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <PlatformDiagnosticsWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/graph',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <KnowledgeGraphExplorerWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/events',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <EventMonitoringConsoleWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/features',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <AIFeatureExplorerWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/ops',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <AIOperationsCenterWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/github',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <GitHubIntelligenceWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/linkedin',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <LinkedInIntelligenceWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            // The illustrative mock-up that used to answer /portfolio; the real portfolio has that address now
-            path: '/portfolio-demo',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <PortfolioIntelligenceWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/coding',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <CodingIntelligenceWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/opensource',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <OpenSourceIntelligenceWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/brand',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <ProfessionalBrandWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/digital-twin',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <ProfessionalDigitalTwinWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
             path: '/agent',
             element: (
               <WorkspaceSuspense>
@@ -536,26 +401,6 @@ export const router = createBrowserRouter([
             element: (
               <WorkspaceSuspense>
                 <AIOrchestratorDashboard />
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/memory',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <PersonalMemoryWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/career-os',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <CareerOSDashboard />
-                </DemoWorkspace>
               </WorkspaceSuspense>
             ),
           },
