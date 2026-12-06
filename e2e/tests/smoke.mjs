@@ -874,14 +874,16 @@ export async function run({ webUrl, apiUrl, aiControl }) {
     // ---- Chat ----------------------------------------------------------------------------------------------------
     await t.step('chat: unavailable AI gives a labelled fallback that can be retried', async () => {
       await aiControl({ chat: { mode: 'unavailable' } });
+      // The old address opens the assistant panel over Home
       await gotoAndSettle(page, `${webUrl}/ai`, 4000);
-      const input = page.locator('textarea[placeholder^="Ask your AI Career Architect"]');
+      expect(new URL(page.url()).pathname === '/home', `/ai did not redirect to Home: ${page.url()}`);
+      const input = page.getByTestId('assistant-panel').getByLabel('Message the assistant');
       await input.fill('What should I learn next?');
       await input.press('Enter');
       const fallback = page.locator('[data-testid="chat-message"][data-source="fallback"]');
       await fallback.first().waitFor({ timeout: 30_000 });
       const text = await fallback.first().innerText();
-      expect(/Not an AI reply/i.test(text) && /not an AI-generated answer/i.test(text), 'the fallback is not labelled');
+      expect(/AI is off: this answer comes from your data, not an AI model/.test(text) && /not an AI-generated answer/i.test(text), 'the fallback is not labelled');
       expect(/Skills on your profile: 6/.test(text), 'the fallback does not use the stored data');
       expect(!/Mock AI/i.test(text), 'canned mock text reached the user');
 
@@ -926,7 +928,7 @@ export async function run({ webUrl, apiUrl, aiControl }) {
     // ---- Layout and accessibility basics ------------------------------------------------------------------------------
     await t.step('main pages render, fit a phone screen, and name their controls', async () => {
       const problems = [];
-      const routes = ['/home', '/ai', '/resume', '/skills', '/careers', '/career-lab', '/portfolio', '/activity', '/readiness', '/roadmap', '/recommendations', '/job-agent', '/interview-agent', '/analytics', '/profile', '/settings'];
+      const routes = ['/home', '/resume', '/skills', '/careers', '/career-lab', '/portfolio', '/activity', '/readiness', '/roadmap', '/recommendations', '/job-agent', '/interview-agent', '/analytics', '/profile', '/settings'];
       for (const route of routes) {
         await gotoAndSettle(page, webUrl + route, 2200);
         const text = await bodyText(page);
@@ -976,7 +978,7 @@ export async function run({ webUrl, apiUrl, aiControl }) {
           : route.continue();
       await page.route(`${apiUrl}/**`, failReads);
       const silent = [];
-      const routes = ['/home', '/ai', '/resume', '/skills', '/careers', '/career-lab', '/portfolio', '/activity', '/readiness', '/roadmap', '/recommendations', '/job-agent', '/interview-agent', '/analytics', '/profile'];
+      const routes = ['/home', '/resume', '/skills', '/careers', '/career-lab', '/portfolio', '/activity', '/readiness', '/roadmap', '/recommendations', '/job-agent', '/interview-agent', '/analytics', '/profile'];
       for (const route of routes) {
         await page.goto(webUrl + route);
         const shown = await page.getByTestId('load-error-banner').waitFor({ timeout: 15_000 }).then(() => true, () => false);

@@ -8,7 +8,6 @@ export * from './buttons/PrimaryCTA';
 export * from './typography/CountUpNumber';
 
 // Premium Loading System
-export * from './loading/SkeletonShimmer';
 export * from './loading/AIThinkingAnimation';
 
 // AI Intelligence Layer & Mentorship System
@@ -33,12 +32,6 @@ export * from './momentum/CareerHealthRadar';
 export * from './momentum/VelocityTrendsWidget';
 export * from './momentum/GrowthStoryPanel';
 export * from './momentum/PlateauCoachingCard';
-
-export * from './architect/StrategyGenerator';
-export * from './architect/CareerPathComparisonEngine';
-export * from './architect/TradeoffAnalyzerEngine';
-export * from './architect/ScenarioSimulatorEngine';
-export * from './architect/CareerArchitectEngine';
 
 // Workspace Experience 2.0 Design System
 export * from './workspace';

@@ -8,6 +8,7 @@ import { Badge, Button, ButtonLink, Card, EmptyState, Notice, Page, PageHeader, 
 import { ScoreButton, ScoreReceiptView } from '../../features/careers/components/ScoreReceipt';
 import { JourneyTimeline } from '../../features/journey/components/JourneyTimeline';
 import { NextActionExplanationPanel } from '../../features/careers/aurora/GuidanceExplanationPanels';
+import { CareerFocusLine } from '../../features/careers/components/CareerFocusLine';
 import { useCareerFocus, useReadinessList } from '../../features/careers/careersApi';
 import { ACTION_LINK_TEXT, NEXT_ACTIONS_KEY, fetchNextActions, type ActivityOverview, type NextActions } from '../../features/home/nextActions';
 import { bestActionFor } from '../../features/home/aurora/bestAction';
@@ -187,7 +188,15 @@ export const HomeWorkspace: React.FC = () => {
 
   return (
     <Page testId="home">
-      <PageHeader title={name ? `Welcome back, ${name}` : 'Home'} lead="Your next step, where you stand, and what changed this week. Every figure comes from your own records." />
+      <PageHeader title={name ? `Welcome back, ${name}` : 'Home'} lead="Your next step, where you stand, and what changed this week. Every figure comes from your own records.">
+        <CareerFocusLine focus={focus} />
+      </PageHeader>
+
+      {user?.primaryCareerDomain && !user.targetCareerId && (
+        <Notice title="Choose your target career" testId="choose-target-prompt" action={<ButtonLink to="/careers" size="sm" variant="primary">Choose a target</ButtonLink>}>
+          You chose {user.primaryCareerDomain} but no target career yet. Until you do, Home, Roadmap, Interview prep and Jobs use your closest match.
+        </Notice>
+      )}
 
       {snapshotQuery.isError && (
         <Notice tone="danger" title="Part of Home could not be loaded." action={<Button size="sm" onClick={() => snapshotQuery.refetch()}>Try again</Button>}>

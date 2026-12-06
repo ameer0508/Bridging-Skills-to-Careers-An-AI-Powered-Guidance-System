@@ -1,8 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import apiClient from '../../lib/axios';
 import { useAuthStore } from '../../store/authStore';
 import { toReadinessList, type ReadinessRecord } from '../../lib/readiness';
+import { careerLabApi, type CareerOption } from '../careerLab/careerLabApi';
 import type { CareerMatchData } from './aurora/types';
+
+/** Everything worked out for the target career; refreshed whenever the target changes. */
+const TARGET_DEPENDENT_KEYS = [['userProfile'], ['career-snapshot'], ['careers'], ['readiness'], ['recommendations'], ['next-actions'], ['roadmap'], ['journey'], ['opportunities'], ['orchestrator']];
+
+export const refreshAfterTargetChange = (queryClient: QueryClient) =>
+  Promise.all(TARGET_DEPENDENT_KEYS.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
 
 /** GET /careers/matches, cached as { matches } under ['careers', 'matches'] like the other pages. */
 export const useCareerMatches = () =>
@@ -19,6 +26,10 @@ export const useReadinessList = () =>
     select: (payload: unknown): ReadinessRecord[] => toReadinessList(payload),
   });
 
+/** GET /careers/catalog: every active career, shared by onboarding, Careers and the Career Lab. */
+export const useCareerCatalog = (enabled = true) =>
+  useQuery<CareerOption[]>({ queryKey: ['career-lab', 'catalog'], queryFn: careerLabApi.catalog, staleTime: 10 * 60 * 1000, enabled });
+
 export interface CareerFocus {
   careerId: string;
   title: string;
@@ -28,7 +39,7 @@ export interface CareerFocus {
 }
 
 /** The chosen target career if there is one, otherwise the closest stored match. */
-export const pickCareer = (matches: CareerMatchData[] | undefined, targetCareerId?: string | null, targetRole?: string | null): CareerFocus | null => {
+const pickCareer = (matches: CareerMatchData[] | undefined, targetCareerId?: string | null, targetRole?: string | null): CareerFocus | null => {
   const list = matches ?? [];
   if (targetCareerId) {
     const match = list.find((m) => m.careerId._id === targetCareerId) ?? null;

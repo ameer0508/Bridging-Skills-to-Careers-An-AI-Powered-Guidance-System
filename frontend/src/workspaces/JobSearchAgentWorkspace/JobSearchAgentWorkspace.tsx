@@ -14,6 +14,8 @@ import {
   type OpportunitySearchResult,
 } from '../../features/jobSearch/components';
 import { useCareerFocus } from '../../features/careers/careersApi';
+import type { CareerMatchData } from '../../features/careers/aurora/types';
+import { CareerFocusLine } from '../../features/careers/components/CareerFocusLine';
 import { Button, ButtonLink, Card, Dialog, EmptyState, Notice, Page, PageHeader, Skeleton, TabPanel, Tabs, inputClass, labelClass } from '../../design/sb';
 
 type SortKey = 'match' | 'date' | 'salary' | 'relevance';
@@ -24,6 +26,13 @@ const MAX_PAGE_SIZE = 50;
 /** How long the Undo toast after removing a job stays; the delete is sent just after it closes. */
 const UNDO_WINDOW_MS = 8000;
 const SAVED_KEY = ['opportunities', 'saved'];
+
+/** The skills a career requires (all its listed skills on older matches), to narrow a search for it. */
+const requiredSkills = (match: CareerMatchData | null | undefined, limit = 5): string[] => {
+  const rows = match?.breakdown ?? [];
+  const skills = rows.length > 0 ? rows.filter((r) => r.importance === 'required').map((r) => r.skillName) : [...(match?.matchingSkills ?? []), ...(match?.missingSkills ?? [])];
+  return skills.slice(0, limit);
+};
 
 const errorMessage = (error: unknown, fallback: string): string =>
   typeof (error as { message?: unknown })?.message === 'string' ? (error as { message: string }).message : fallback;
@@ -105,6 +114,13 @@ export const JobSearchAgentWorkspace: React.FC = () => {
     if (next.keyword === applied.keyword && next.location === applied.location && next.salaryMin === applied.salaryMin) await search.refetch();
     else setApplied(next);
   };
+
+  const searchFor = (text: string) => {
+    setKeyword(text);
+    setPageSize(PAGE_SIZE);
+    setApplied((current) => ({ ...current, keyword: text }));
+  };
+  const focusSkills = requiredSkills(focus?.match);
 
   const resetFilters = () => {
     setKeyword('');
@@ -236,7 +252,9 @@ export const JobSearchAgentWorkspace: React.FC = () => {
             Application history
           </ButtonLink>
         }
-      />
+      >
+        <CareerFocusLine focus={focus} />
+      </PageHeader>
 
       <Tabs
         label="Jobs"
@@ -275,6 +293,16 @@ export const JobSearchAgentWorkspace: React.FC = () => {
                   <p className="text-xs text-sb-muted">
                     With no title, the search uses {focus?.title ? <span className="font-semibold text-sb-ink">{focus.title}</span> : 'your best-matching career'}.
                   </p>
+                )}
+                {focus && focusSkills.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-xs text-sb-muted" data-testid="focus-skill-searches">
+                    <span>Search {focus.title} jobs that name a skill it requires:</span>
+                    {focusSkills.map((skill) => (
+                      <Button key={skill} size="sm" variant="ghost" onClick={() => searchFor(`${focus.title} ${skill}`)}>
+                        {skill}
+                      </Button>
+                    ))}
+                  </div>
                 )}
                 <details className="text-sm">
                   <summary className="cursor-pointer font-semibold text-sb-accent">More filters</summary>

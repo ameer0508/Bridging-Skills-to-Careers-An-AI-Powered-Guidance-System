@@ -107,12 +107,23 @@ export async function register(page, webUrl, name, email, password) {
   await page.waitForURL('**/home', { timeout: 30_000 });
 }
 
+/** Onboarding domain for the roles the tests use; every other role is looked for under Software Engineering. */
+const ONBOARDING_DOMAIN = { 'Data Analyst': 'Data Science & Analytics' };
+
+/** Picks the role's domain, then the role as target career, or "I'm not sure yet" when it is not a catalogue career. */
 export async function completeOnboarding(page, role) {
-  await page.getByText('Software Engineering', { exact: false }).first().click();
-  await page.getByText('Continue to Specializations').click();
-  await page.getByText('Define Target Role').click();
-  await page.locator('input[type="text"]').last().fill(role);
-  await page.getByText('ACTIVATE CAREER INTELLIGENCE').click();
+  const dialog = page.getByTestId('onboarding');
+  await dialog.getByRole('button', { name: new RegExp(`^${ONBOARDING_DOMAIN[role] ?? 'Software Engineering'}`) }).click();
+  await dialog.getByRole('button', { name: 'Continue', exact: true }).click();
+  await dialog.locator('[aria-busy="true"]').waitFor({ state: 'detached' });
+  const career = dialog.getByRole('button', { name: new RegExp(`^${role}`) });
+  if (await career.count()) {
+    await career.first().click();
+    await dialog.getByRole('button', { name: `Set ${role} as my target` }).click();
+  } else {
+    await dialog.getByRole('button', { name: /^I'm not sure yet/ }).click();
+    await dialog.getByRole('button', { name: 'Continue without a target' }).click();
+  }
   await page.waitForTimeout(1500);
 }
 

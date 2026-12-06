@@ -257,14 +257,14 @@ export const ProcessingNotices: React.FC<{
       {showChanges && changes && (
         <section className={cardClass} data-testid="resume-skill-changes" aria-labelledby="changes-heading">
           <div className="mb-4 flex items-center gap-2">
-            <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+            <CheckCircle2 className="h-5 w-5 text-sb-accent" aria-hidden="true" />
             <h2 id="changes-heading" className="font-sb-heading text-base font-bold text-sb-ink">
               What changed compared with your previous resume
             </h2>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             {[
-              { label: 'Skills added', list: changes.added, tone: 'mint' as const },
+              { label: 'Skills added', list: changes.added, tone: 'violet' as const },
               { label: 'Skills no longer found', list: changes.removed, tone: 'rose' as const },
             ].map(group => (
               <div key={group.label}>
@@ -466,13 +466,13 @@ export const SectionsFound: React.FC<{ sections?: SectionHealth[]; completeness?
           const found = section.score > 0;
           return (
             <li key={section.sectionName} className="flex items-start gap-3 rounded-2xl border border-sb-line bg-sb-page p-3">
-              <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${found ? 'bg-emerald-50 text-emerald-700' : 'bg-white text-sb-muted'}`}>
+              <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${found ? 'bg-sb-accent-soft text-sb-accent' : 'bg-white text-sb-muted'}`}>
                 {SECTION_ICON[section.iconName] ?? <Target className="h-4 w-4" aria-hidden="true" />}
               </span>
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-sb-ink">{section.sectionName}</p>
-                  <Pill tone={found ? 'mint' : 'neutral'}>{found ? 'Found' : 'Not found'}</Pill>
+                  <Pill tone={found ? 'violet' : 'neutral'}>{found ? 'Found' : 'Not found'}</Pill>
                 </div>
                 <p className="mt-0.5 text-xs leading-relaxed text-sb-muted">{section.description}</p>
               </div>
@@ -487,7 +487,7 @@ export const SectionsFound: React.FC<{ sections?: SectionHealth[]; completeness?
           <span className="font-semibold text-sb-ink">Completeness check</span>
           <span className="font-semibold text-sb-accent">{completeness}/100</span>
         </div>
-        <Bar value={completeness} label="Resume completeness" tone="success" />
+        <Bar value={completeness} label="Resume completeness" />
         <p className="mt-1.5 text-[11px] text-sb-muted">How many standard sections and contact details were found.</p>
       </div>
     )}
@@ -505,7 +505,7 @@ export const Suggestions: React.FC<{ strengths: string[]; gaps: string[]; tips: 
           <ul className="space-y-1.5 text-sm text-sb-ink">
             {strengths.map(s => (
               <li key={s} className="flex gap-2">
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" aria-hidden="true" />
+                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-sb-accent" aria-hidden="true" />
                 {s}
               </li>
             ))}

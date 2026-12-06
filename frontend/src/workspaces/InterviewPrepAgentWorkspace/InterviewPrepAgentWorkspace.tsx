@@ -11,6 +11,7 @@ import { QuestionPractice } from '../../features/interview/components/QuestionPr
 import type { EvaluationDimensions } from '../../features/interview/components/EvaluationProvenance';
 import type { EvaluationQuality } from '../../features/interview/components/EvaluationDetails';
 import { useCareerFocus } from '../../features/careers/careersApi';
+import { CareerFocusLine } from '../../features/careers/components/CareerFocusLine';
 import { Badge, Button, ButtonLink, Card, Notice, Page, PageHeader, TabPanel, Tabs, inputClass, labelClass } from '../../design/sb';
 
 /** Which expected concepts an answer covered, when the evaluator reports it. */
@@ -150,6 +151,8 @@ export const InterviewPrepAgentWorkspace: React.FC = () => {
         '/interviews',
         {
           targetCareerTitle: roleTitle,
+          // Questions and gaps follow the focus career unless a job posting set the role
+          targetCareerId: opportunity ? undefined : focus?.careerId,
           mode: track,
           questionCount: 5,
           rubricId: rubricChoice || undefined,
@@ -232,7 +235,9 @@ export const InterviewPrepAgentWorkspace: React.FC = () => {
           <Button onClick={() => setView('practice')}>Back to practice</Button>
         )
       }
-    />
+    >
+      {!opportunity && <CareerFocusLine focus={focus} />}
+    </PageHeader>
   );
 
   if (view === 'review' && session) {
@@ -313,14 +318,6 @@ export const InterviewPrepAgentWorkspace: React.FC = () => {
               )}
               <p className="text-sm text-sb-muted">
                 Five questions for <span className="font-semibold text-sb-ink">{roleTitle ?? 'the role saved on your profile'}</span>, drawn from the role and your own evidence.
-                {!focus?.isTarget && !opportunity && (
-                  <>
-                    {' '}
-                    <ButtonLink to="/careers" size="sm" variant="ghost">
-                      Choose a target career
-                    </ButtonLink>
-                  </>
-                )}
               </p>
               <div className="max-w-sm">
                 <label htmlFor="interview-company" className={labelClass}>

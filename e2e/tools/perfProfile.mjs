@@ -8,7 +8,7 @@ import { completeOnboarding, launchBrowser, register } from '../lib/harness.mjs'
 
 const RUNS = 3;
 const PUBLIC = ['/', '/login'];
-const SIGNED_IN = ['/home', '/resume', '/careers', '/career-lab', '/applications', '/market', '/ai', '/settings'];
+const SIGNED_IN = ['/home', '/resume', '/careers', '/career-lab', '/applications', '/market', '/settings'];
 const median = (xs) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)];
 
 async function instrument(page) {

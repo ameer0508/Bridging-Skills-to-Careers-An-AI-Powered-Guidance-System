@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Bell, LogOut, Menu, Search, Sparkles, Target, User } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
@@ -10,6 +10,7 @@ import apiClient from '../../lib/axios';
 export interface TopBarProps {
   onOpenMobileSidebar?: () => void;
   onOpenCommandPalette?: () => void;
+  onOpenAssistant?: () => void;
 }
 
 /** Page names, grouped as in the sidebar. Pages outside it keep a plain name. */
@@ -25,7 +26,6 @@ const ROUTE_TITLES: Record<string, { title: string; group: string }> = {
   '/career-lab': { title: 'Career Lab', group: 'Tools' },
   '/portfolio': { title: 'Portfolio', group: 'Tools' },
   '/exams': { title: 'Exam practice', group: 'Tools' },
-  '/ai': { title: 'Assistant', group: 'Tools' },
   '/recommendations': { title: 'Recommendations', group: 'More' },
   '/readiness': { title: 'Career readiness', group: 'More' },
   '/career-domains': { title: 'More career domains', group: 'More' },
@@ -50,7 +50,7 @@ const titleFor = (path: string) =>
 const iconButton =
   'relative inline-flex h-10 w-10 items-center justify-center rounded-lg text-sb-muted transition-colors hover:bg-sb-page hover:text-sb-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-accent';
 
-export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenCommandPalette }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenCommandPalette, onOpenAssistant }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const reduce = useReducedMotion();
@@ -106,15 +106,13 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenComma
         <button type="button" onClick={onOpenCommandPalette} aria-label="Search pages" className={`${iconButton} md:hidden`}>
           <Search className="h-[18px] w-[18px]" aria-hidden />
         </button>
-        <Link
-          to="/ai"
+        <button
+          type="button"
+          onClick={onOpenAssistant}
           className="hidden h-10 items-center gap-2 rounded-[10px] border border-sb-line-strong bg-white px-3 text-sm font-semibold text-sb-ink transition-colors hover:bg-sb-page focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sb-accent sm:inline-flex"
         >
           <Sparkles className="h-4 w-4 text-sb-accent" aria-hidden /> Ask the assistant
-        </Link>
-        <Link to="/ai" aria-label="Ask the assistant" className={`${iconButton} sm:hidden`}>
-          <Sparkles className="h-[18px] w-[18px] text-sb-accent" aria-hidden />
-        </Link>
+        </button>
         <button
           type="button"
           aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}

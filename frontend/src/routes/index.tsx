@@ -1,5 +1,5 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createBrowserRouter, useLocation } from 'react-router-dom';
+import { Navigate, createBrowserRouter, useLocation } from 'react-router-dom';
 import React, { Suspense, useEffect } from 'react';
 import { lazyWithRetry } from './lazyWithRetry';
 import { useAuthStore } from '../store/authStore';
@@ -19,14 +19,9 @@ const PublicPortfolioPage = lazyWithRetry(() => import('../workspaces/PortfolioW
 const CareersPage = lazyWithRetry(() => import('../features/careers/components/CareersPage'));
 const LearningJourneyWorkspace = lazyWithRetry(() => import('../workspaces/LearningJourneyWorkspace/LearningJourneyWorkspace'));
 const AnalyticsWorkspace = lazyWithRetry(() => import('../workspaces/AnalyticsWorkspace/AnalyticsWorkspace'));
-const AICareerArchitectWorkspace = lazyWithRetry(() => import('../workspaces/AICareerArchitectWorkspace/AICareerArchitectWorkspace'));
 const SettingsWorkspace = lazyWithRetry(() => import('../workspaces/SettingsWorkspace/SettingsWorkspace'));
-const CareerPlanningAgentWorkspace = lazyWithRetry(() => import('../workspaces/CareerPlanningAgentWorkspace/CareerPlanningAgentWorkspace'));
 const JobSearchAgentWorkspace = lazyWithRetry(() => import('../workspaces/JobSearchAgentWorkspace/JobSearchAgentWorkspace'));
-const LearningAgentWorkspace = lazyWithRetry(() => import('../workspaces/LearningAgentWorkspace/LearningAgentWorkspace'));
-const ResumeOptimizationAgentWorkspace = lazyWithRetry(() => import('../workspaces/ResumeOptimizationAgentWorkspace/ResumeOptimizationAgentWorkspace'));
 const InterviewPrepAgentWorkspace = lazyWithRetry(() => import('../workspaces/InterviewPrepAgentWorkspace/InterviewPrepAgentWorkspace'));
-const NetworkingAgentWorkspace = lazyWithRetry(() => import('../workspaces/NetworkingAgentWorkspace/NetworkingAgentWorkspace'));
 const OpportunityDiscoveryWorkspace = lazyWithRetry(() => import('../workspaces/OpportunityDiscoveryWorkspace/OpportunityDiscoveryWorkspace'));
 const AIOrchestratorDashboard = lazyWithRetry(() => import('../workspaces/AIOrchestratorDashboard/AIOrchestratorDashboard'));
 const MarketEvidencePage = lazyWithRetry(() => import('../features/market/components/MarketEvidencePage'));
@@ -63,7 +58,6 @@ const WorkspaceSuspense: React.FC<{ children: React.ReactNode }> = ({ children }
 };
 
 import LandingPage from '../features/landing/LandingPage';
-import { DemoWorkspace } from '../components/common/IllustrativeNotice';
 
 // Root redirect handler based on authentication status
 const RootRedirect: React.FC = () => {
@@ -185,12 +179,9 @@ export const router = createBrowserRouter([
             ),
           },
           {
+            // The assistant is a chat panel on every page now; the old address opens it over Home
             path: '/ai',
-            element: (
-              <WorkspaceSuspense>
-                <AICareerArchitectWorkspace />
-              </WorkspaceSuspense>
-            ),
+            element: <Navigate to="/home" replace state={{ openAssistant: true }} />,
           },
           {
             path: '/profile',
@@ -233,36 +224,10 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: '/agent',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <CareerPlanningAgentWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
             path: '/job-agent',
             element: (
               <WorkspaceSuspense>
                 <JobSearchAgentWorkspace />
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/learning-agent',
-            element: (
-              <WorkspaceSuspense>
-                <LearningAgentWorkspace />
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/resume-agent',
-            element: (
-              <WorkspaceSuspense>
-                <ResumeOptimizationAgentWorkspace />
               </WorkspaceSuspense>
             ),
           },
@@ -279,24 +244,6 @@ export const router = createBrowserRouter([
             element: (
               <WorkspaceSuspense>
                 <InterviewPrepAgentWorkspace />
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/networking-agent',
-            element: (
-              <WorkspaceSuspense>
-                <DemoWorkspace>
-                  <NetworkingAgentWorkspace />
-                </DemoWorkspace>
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/opportunity-agent',
-            element: (
-              <WorkspaceSuspense>
-                <OpportunityDiscoveryWorkspace />
               </WorkspaceSuspense>
             ),
           },

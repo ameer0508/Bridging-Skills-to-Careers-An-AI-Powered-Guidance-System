@@ -17,7 +17,6 @@ const ENTRIES = [
   ['/career-lab', 'Career Lab'],
   ['/portfolio', 'Portfolio'],
   ['/exams', 'Exam practice'],
-  ['/ai', 'Assistant'],
 ];
 const DIRECT = [
   '/recommendations',

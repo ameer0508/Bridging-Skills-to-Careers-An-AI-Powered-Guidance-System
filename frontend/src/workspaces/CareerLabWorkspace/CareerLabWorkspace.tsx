@@ -1,8 +1,7 @@
 import React, { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { FlaskConical } from 'lucide-react';
-import { careerLabApi, type CareerOption } from '../../features/careerLab/careerLabApi';
+import { useCareerCatalog } from '../../features/careers/careersApi';
 import { ComparePanel } from '../../features/careerLab/components/ComparePanel';
 import { WhatIfPanel } from '../../features/careerLab/components/WhatIfPanel';
 import { FreshnessPanel } from '../../features/careerLab/components/FreshnessPanel';
@@ -31,7 +30,7 @@ export const CareerLabWorkspace: React.FC = () => {
   const [params] = useSearchParams();
   const requested = TABS.find(t => t.id === params.get('tab'))?.id;
   const [active, setActive] = useState<TabId>(requested ?? 'compare');
-  const catalog = useQuery<CareerOption[]>({ queryKey: ['career-lab', 'catalog'], queryFn: careerLabApi.catalog, staleTime: 10 * 60 * 1000 });
+  const catalog = useCareerCatalog();
   const careers = catalog.data || [];
 
   return (

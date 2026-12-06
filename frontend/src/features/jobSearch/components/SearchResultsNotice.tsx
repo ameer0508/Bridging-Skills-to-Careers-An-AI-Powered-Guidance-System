@@ -92,11 +92,11 @@ export const SearchResultsNotice: React.FC<SearchResultsNoticeProps> = ({ meta, 
   const isSample = meta.source === 'sample';
   return (
     <div
-      className={`p-4 rounded-sb-lg border flex items-start gap-3 ${isSample ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50'}`}
+      className={`p-4 rounded-sb-lg border flex items-start gap-3 ${isSample ? 'border-amber-200 bg-amber-50' : 'border-sb-line bg-white'}`}
       data-testid="job-source-notice"
       data-source={meta.source}
     >
-      {isSample ? <FlaskConical className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" /> : <Radio className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />}
+      {isSample ? <FlaskConical className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" /> : <Radio className="w-4 h-4 text-sb-accent shrink-0 mt-0.5" />}
       <div className="space-y-1">
         <p className="text-xs font-bold text-sb-ink">
           {isSample

@@ -35,7 +35,7 @@ const BeforeAfter: React.FC<{ label: string; before?: number; after?: number; de
         <span aria-hidden="true">→</span>
         <span className="sr-only">to</span>
         <span>{after}%</span>
-        <Badge tone={(delta ?? 0) > 0 ? 'success' : 'neutral'} className="font-sb-body">
+        <Badge tone={(delta ?? 0) > 0 ? 'accent' : 'neutral'} className="font-sb-body">
           {signed(delta ?? after - before)}
         </Badge>
       </p>
