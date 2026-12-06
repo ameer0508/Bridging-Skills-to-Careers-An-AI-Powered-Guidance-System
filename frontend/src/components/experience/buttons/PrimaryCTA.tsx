@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, HTMLMotionProps } from 'framer-motion';
 import { Check, Loader2 } from 'lucide-react';
-import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 
 export interface PrimaryCTAProps extends Omit<HTMLMotionProps<'button'>, 'onClick'> {
   children: React.ReactNode;

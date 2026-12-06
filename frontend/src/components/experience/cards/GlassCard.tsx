@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion, HTMLMotionProps } from 'framer-motion';
-import { useReducedMotion } from '../hooks/useReducedMotion';
+import { useReducedMotion } from '../../../hooks/useReducedMotion';
 
 export interface GlassCardProps extends HTMLMotionProps<'div'> {
   children: React.ReactNode;

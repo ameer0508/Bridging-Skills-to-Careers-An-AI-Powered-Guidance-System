@@ -1,6 +1,3 @@
-// Hooks
-export * from './hooks/useReducedMotion';
-
 // Premium Cards
 export * from './cards/GlassCard';
 

@@ -47,3 +47,16 @@ export const formatDate = (raw?: string | null): string => {
   const d = new Date(raw);
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 };
+
+/** Formats a "2026-03" month key as "Mar 2026" (read in UTC, so the month never shifts). */
+export const formatMonth = (month: string): string =>
+  new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** Formats a date and time as "3 Dec 2026, 14:05"; empty for a missing or invalid date. */
+export const formatDateTime = (raw?: string | Date | null): string => {
+  if (!raw) return '';
+  const d = new Date(raw);
+  return Number.isNaN(d.getTime())
+    ? ''
+    : d.toLocaleString(undefined, { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+};
