@@ -2,6 +2,7 @@ import { Career } from '../models/Career.js';
 import { CareerRequirement } from '../models/CareerRequirement.js';
 import { CareerMatch } from '../models/CareerMatch.js';
 import { CareerSimilarity } from '../models/CareerSimilarity.js';
+import { User } from '../models/User.js';
 import mongoose from 'mongoose';
 import logger from '../config/logger.js';
 import { CAREER_TAXONOMY } from '../seed/careerTaxonomy.js';
@@ -11,10 +12,19 @@ class CareerService {
    * Fetches top matched careers for a user along with similar careers.
    */
   public async getUserMatches(userId: string) {
-    const matches = await CareerMatch.find({ userId: new mongoose.Types.ObjectId(userId) })
+    const uid = new mongoose.Types.ObjectId(userId);
+    const matches = await CareerMatch.find({ userId: uid })
       .sort({ matchScore: -1, confidence: -1, _id: 1 })
-      .populate('careerId', 'title category description source')
+      .populate('careerId', 'title category domain description source')
       .limit(10); // Top 10
+
+    // The student's target career is always listed, even when it ranks below the top 10
+    const user = await User.findById(uid).select('targetCareerId').lean();
+    const targetId = user?.targetCareerId ? String(user.targetCareerId) : '';
+    if (targetId && !matches.some(m => String((m.careerId as unknown as { _id?: unknown } | null)?._id ?? m.careerId) === targetId)) {
+      const targetMatch = await CareerMatch.findOne({ userId: uid, careerId: user!.targetCareerId }).populate('careerId', 'title category domain description source');
+      if (targetMatch) matches.push(targetMatch);
+    }
 
     // Fetch related careers for the top 3 matches
     const enrichedMatches = await Promise.all(

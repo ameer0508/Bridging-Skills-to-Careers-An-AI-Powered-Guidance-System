@@ -13,6 +13,8 @@ import UserSkill from '../models/UserSkill.js';
 import { buildUserSkillIndex, SkillEvidenceMatch } from '../utils/skillMatching.js';
 import { extractJobRequirements, matchOpportunity } from './opportunities/OpportunityMatcher.js';
 import CareerMatch from '../models/CareerMatch.js';
+import { Career } from '../models/Career.js';
+import User from '../models/User.js';
 import SavedOpportunity, { ApplicationStatus, ISavedOpportunity } from '../models/SavedOpportunity.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { listingFreshness, providerDailyLimit, ProviderDailyQuota, repostKey, type ListingFreshnessStatus } from './opportunities/freshness.js';
@@ -105,14 +107,21 @@ class OpportunityService {
         const userObjId = new mongoose.Types.ObjectId(userId);
         userSkillIndex = await this.loadUserSkillIndex(userId);
 
-        const topCareerMatch = await CareerMatch.findOne({ userId: userObjId }).sort({ matchScore: -1, confidence: -1, _id: 1 }).populate<{ careerId: { title: string } }>('careerId');
-        targetTitle = topCareerMatch?.careerId?.title || '';
+        // The target career the student chose comes first, then their best match
+        const user = await User.findById(userObjId).select('targetCareerId').lean();
+        const target = user?.targetCareerId ? await Career.findById(user.targetCareerId).select('title').lean() : null;
+        if (target?.title) {
+          targetTitle = target.title;
+        } else {
+          const topCareerMatch = await CareerMatch.findOne({ userId: userObjId }).sort({ matchScore: -1, confidence: -1, _id: 1 }).populate<{ careerId: { title: string } }>('careerId');
+          targetTitle = topCareerMatch?.careerId?.title || '';
+        }
       } catch {
         // Without candidate evidence, postings are returned unscored (never with an invented score)
       }
     }
 
-    // With no keywords the search is for the user's own best-matching career, if they have one
+    // With no keywords the search is for the user's target career, else their best match
     const searchKeyword = (query.keywords || targetTitle || '').trim();
     const cacheKey = `${searchKeyword}_${query.location || 'all'}_${page}_${query.datePosted || 'all'}`.toLowerCase();
     const cached = this.cache.get(cacheKey);

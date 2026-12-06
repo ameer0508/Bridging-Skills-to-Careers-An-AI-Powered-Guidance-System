@@ -35,8 +35,8 @@ class CareerLabController {
   /** Every career that can be compared or targeted. */
   listCareers = handle(async (req, res) => {
     userIdOf(req);
-    const careers = await Career.find({ isActive: { $ne: false } }).sort({ title: 1 }).select('title category description');
-    res.status(200).json({ success: true, data: { careers: careers.map(c => ({ id: c._id.toString(), title: c.title, category: c.category, description: c.description })) } });
+    const careers = await Career.find({ isActive: { $ne: false } }).sort({ title: 1 }).select('title category domain description');
+    res.status(200).json({ success: true, data: { careers: careers.map(c => ({ id: c._id.toString(), title: c.title, category: c.category, domain: c.domain, description: c.description })) } });
   });
 
   compare = handle(async (req, res) => {
