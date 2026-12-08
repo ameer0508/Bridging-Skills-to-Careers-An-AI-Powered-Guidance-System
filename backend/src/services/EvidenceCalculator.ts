@@ -1,4 +1,10 @@
 import { IParsedResume } from '../models/ParsedResume.js';
+import type {
+  IProfileCertification,
+  IProfileEducation,
+  IProfileExperience,
+  IProfileProject
+} from '../models/User.js';
 import { IEvidence, ProficiencyLevel } from '../models/UserSkill.js';
 import { escapeRegExp } from '../utils/skillMatching.js';
 import { parsePeriodEnd } from '../utils/periods.js';
@@ -159,6 +165,154 @@ export class EvidenceCalculator {
       verification: 'stated',
       recordedAt
     });
+
+    return { score: Math.min(score, 100), evidences };
+  }
+
+  /**
+   * Calculates the evidence score (0-100) and provenance records for one skill from
+   * manual/unified profile sections. Uses the exact same EVIDENCE_POINTS scale as resume
+   * evidence (no inflated scores), while tagging every record with `manual_*` sourceType
+   * and `verification: 'self_attested'`.
+   */
+  public static calculateForManualProfile(
+    canonicalName: string,
+    aliases: string[],
+    profile: {
+      userId: string;
+      experience?: IProfileExperience[];
+      projects?: IProfileProject[];
+      education?: IProfileEducation[];
+      certifications?: IProfileCertification[];
+      listedSkills?: string[];
+    }
+  ): { score: number; evidences: IEvidence[] } {
+    let score = 0;
+    const evidences: IEvidence[] = [];
+    const recordedAt = new Date();
+    const searchTerms = [
+      ...new Set([canonicalName, ...aliases].map(t => t.toLowerCase().trim()))
+    ].filter(Boolean);
+
+    const termPatterns = searchTerms.map(
+      term => new RegExp(`(?<![a-z0-9+#.])${escapeRegExp(term)}(?![a-z0-9+#])`, 'i')
+    );
+
+    const containsSkill = (text: string | undefined | null): boolean => {
+      if (!text) return false;
+      return termPatterns.some(pattern => pattern.test(text));
+    };
+    const anyContains = (items: string[] | undefined): boolean =>
+      (items || []).some(item => containsSkill(item));
+
+    // 1. Work experience (diminishing returns [40, 15, 5])
+    let rolesWithSkill = 0;
+    for (const exp of profile.experience || []) {
+      if (
+        containsSkill(exp.jobTitle) ||
+        anyContains(exp.technologies) ||
+        anyContains(exp.responsibilities) ||
+        anyContains(exp.achievements)
+      ) {
+        const points = stepped(EVIDENCE_POINTS.experience, rolesWithSkill);
+        const period = parsePeriodEnd(exp.duration, recordedAt);
+        score += points;
+        rolesWithSkill++;
+        evidences.push({
+          sourceType: 'manual_experience',
+          sourceId: profile.userId,
+          description: `Applied at ${exp.organization || 'organization'} as ${exp.jobTitle || 'contributor'}`,
+          label: exp.organization ? `${exp.jobTitle} at ${exp.organization}` : exp.jobTitle,
+          weight: 0.8,
+          points,
+          observedAt: period.end,
+          ongoing: period.ongoing,
+          verification: 'self_attested',
+          recordedAt
+        });
+      }
+    }
+
+    // 2. Projects (diminishing returns [25, 10, 5])
+    let projectsWithSkill = 0;
+    for (const proj of profile.projects || []) {
+      if (
+        containsSkill(proj.title) ||
+        containsSkill(proj.description) ||
+        anyContains(proj.technologies) ||
+        anyContains(proj.skillsDemonstrated) ||
+        anyContains(proj.contributions)
+      ) {
+        const points = stepped(EVIDENCE_POINTS.projects, projectsWithSkill);
+        score += points;
+        projectsWithSkill++;
+        evidences.push({
+          sourceType: 'manual_projects',
+          sourceId: profile.userId,
+          description: `Applied in project: ${proj.title || 'Unnamed project'}`,
+          label: proj.title || undefined,
+          weight: 0.6,
+          points,
+          observedAt: null,
+          verification: 'self_attested',
+          recordedAt
+        });
+      }
+    }
+
+    // 3. Education (counted once: 15 pts)
+    const edu = (profile.education || []).find(
+      e => containsSkill(e.degree) || containsSkill(e.specialization)
+    );
+    if (edu) {
+      score += EVIDENCE_POINTS.education;
+      evidences.push({
+        sourceType: 'manual_education',
+        sourceId: profile.userId,
+        description: `Studied during ${edu.degree || 'degree'} at ${edu.institution || 'institution'}`,
+        label: edu.degree || undefined,
+        weight: 0.4,
+        points: EVIDENCE_POINTS.education,
+        observedAt: null,
+        verification: 'self_attested',
+        recordedAt
+      });
+    }
+
+    // 4. Certifications (counted once: 30 pts)
+    const cert = (profile.certifications || []).find(
+      c => containsSkill(c.name) || containsSkill(c.issuer)
+    );
+    if (cert) {
+      score += EVIDENCE_POINTS.certification;
+      evidences.push({
+        sourceType: 'manual_certifications',
+        sourceId: profile.userId,
+        description: `Certified: ${cert.name}`,
+        label: cert.name,
+        weight: 0.7,
+        points: EVIDENCE_POINTS.certification,
+        observedAt: null,
+        verification: 'self_attested',
+        recordedAt
+      });
+    }
+
+    // 5. Baseline for being listed in the user's manual skills (10 pts)
+    const isListed = anyContains(profile.listedSkills) || evidences.length > 0;
+    if (isListed) {
+      score += EVIDENCE_POINTS.listed;
+      evidences.push({
+        sourceType: 'manual_skills',
+        sourceId: profile.userId,
+        description: 'Listed in manual career profile',
+        weight: 0.2,
+        points: EVIDENCE_POINTS.listed,
+        observedAt: null,
+        verification: 'self_attested',
+        recordedAt
+      });
+    }
 
     return { score: Math.min(score, 100), evidences };
   }

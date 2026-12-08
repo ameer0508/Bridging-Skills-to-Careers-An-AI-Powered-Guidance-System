@@ -43,13 +43,15 @@ export const PersonalRelevanceMatrix: React.FC<PersonalRelevanceMatrixProps> = (
   const matched = opportunity.matchedSkills || [];
   const missing = opportunity.missingSkills || [];
 
-  const getTier = (score: number) => {
-    if (score >= 85) return { label: 'High Alignment', color: 'text-emerald-700 bg-emerald-50 border-emerald-200' };
-    if (score >= 70) return { label: 'Strong Fit', color: 'text-aurora-indigo bg-aurora-violet/[0.06] border-aurora-violet/25' };
-    return { label: 'Developing Fit', color: 'text-amber-700 bg-amber-50 border-amber-200' };
+  const tierStyle = (tier?: string) => {
+    if (tier === 'strong_match') return 'text-emerald-700 bg-emerald-50 border-emerald-200';
+    if (tier === 'potential_match') return 'text-aurora-indigo bg-aurora-violet/[0.06] border-aurora-violet/25';
+    if (tier === 'stretch_opportunity') return 'text-amber-700 bg-amber-50 border-amber-200';
+    return 'text-slate-600 bg-slate-100 border-slate-200';
   };
 
-  const tier = getTier(matchScore);
+  const tierLabel = opportunity.suitabilityLabel || (isScored ? 'Evaluated' : 'Needs review');
+  const tierColor = tierStyle(opportunity.suitabilityTier);
 
   return (
     <div className="relative overflow-hidden rounded-3xl border border-aurora-line bg-aurora-canvas/60 p-6 md:p-7 shadow-aurora-md flex flex-col h-[740px] space-y-5">
@@ -75,8 +77,8 @@ export const PersonalRelevanceMatrix: React.FC<PersonalRelevanceMatrixProps> = (
             <span className="text-xs font-medium text-aurora-muted uppercase">
               Role Alignment Fit
             </span>
-            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${tier.color}`}>
-              {tier.label}
+            <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${tierColor}`}>
+              {tierLabel}
             </span>
           </div>
 

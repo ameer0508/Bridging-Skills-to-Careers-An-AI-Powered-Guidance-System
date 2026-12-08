@@ -62,6 +62,11 @@ Rules that apply to every authenticated endpoint:
 | `PUT` | `/api/v1/users/me` | Yes | Update profile and onboarding fields. Unknown fields are rejected. |
 | `DELETE` | `/api/v1/users/me` | Yes | Delete the account and everything stored about it. Body `password` and `confirm: "DELETE"`; a wrong password `403`. Removes resume files, recordings and every record with the account id; the token is refused afterwards. See `docs/PRIVACY_AND_RETENTION.md`. |
 | `GET` | `/api/v1/users/me/career-snapshot` | Yes | One summary of resume, skills, readiness, roadmap, tracked jobs (with due reminders) and interviews. Feeds the Command Center. |
+| `GET` | `/api/v1/users/me/profile` | Yes | The unified career profile (basic info, education, categorized skills, experience, projects, certifications, career preferences, and `profileSource`). |
+| `PUT` | `/api/v1/users/me/profile` | Yes | Save or merge the unified career profile (from manual entry, resume review, or edit), normalize skills, rebuild evidence, and trigger downstream recalculation. |
+| `GET` | `/api/v1/users/me/profile/resume-draft` | Yes | Maps the active parsed resume into the unified profile format with a diff summary against the existing profile. |
+| `POST` | `/api/v1/users/me/profile/merge-resume` | Yes | Safely merge the active parsed resume into the existing profile without duplicating or wiping manual records. |
+| `GET` | `/api/v1/users/me/profile/lexicon` | Yes | Returns SkillBridge's normalized skill lexicon grouped by category for the manual skill picker. |
 
 ### Resume
 

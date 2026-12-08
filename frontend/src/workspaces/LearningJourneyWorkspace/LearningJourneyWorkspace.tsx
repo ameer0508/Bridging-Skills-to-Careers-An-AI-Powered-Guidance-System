@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { BellRing, ClipboardCheck, Compass, Layers, RefreshCw, Target } from 'lucide-react';
 import apiClient from '../../lib/axios';
+import { pickTargetCareer } from '../../lib/readiness';
+import { useAuthStore } from '../../store/authStore';
 import { messageOf } from '../../lib/collections';
 import { StudyPlanPanel } from '../../features/roadmaps/components/StudyPlan';
 import { PracticeProjectsPanel } from '../../features/roadmaps/components/PracticeProjects';
@@ -43,11 +45,13 @@ export const LearningJourneyWorkspace: React.FC = () => {
   const [focusSkill, setFocusSkill] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
 
+  const { user } = useAuthStore();
   const matches = useQuery<CareerMatchData[]>({
     queryKey: ['careers-for-roadmap'],
     queryFn: async () => (await apiClient.get('/careers/matches')).data.data.matches || [],
   });
-  const careerId = selectedCareerId || matches.data?.[0]?.careerId._id || null;
+  const defaultCareer = pickTargetCareer(matches.data || [], user);
+  const careerId = selectedCareerId || defaultCareer?.careerId._id || null;
   const career = matches.data?.find(m => m.careerId._id === careerId) ?? null;
 
   const roadmapQuery = useQuery<RoadmapResponse | null>({

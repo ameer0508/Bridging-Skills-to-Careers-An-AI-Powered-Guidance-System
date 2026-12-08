@@ -15,7 +15,8 @@ import {
 } from '../../features/interview/components';
 import type { EvaluationDimensions } from '../../features/interview/components/EvaluationProvenance';
 import type { EvaluationQuality } from '../../features/interview/components/EvaluationDetails';
-import { primaryReadiness, dimensionScore, readinessStrengths, readinessGaps } from '../../lib/readiness';
+import { pickTargetCareer, primaryReadiness, dimensionScore, readinessStrengths, readinessGaps } from '../../lib/readiness';
+import { useAuthStore } from '../../store/authStore';
 
 export interface QuestionItem {
   questionId: string;
@@ -173,15 +174,17 @@ export const InterviewPrepAgentWorkspace: React.FC = () => {
     },
   });
 
+  const { user } = useAuthStore();
   const matches = matchesData || [];
-  const topMatch = matches[0] || null;
+  const topMatch = pickTargetCareer(matches, user);
   const targetRoleTitle =
-    opportunityContext?.title || topMatch?.careerId?.title || 'your target role';
+    opportunityContext?.title || user?.targetRole || topMatch?.careerId?.title || 'your target role';
   // What is sent to the server: undefined lets it use the role saved on the user's profile
-  const requestedRoleTitle: string | undefined = opportunityContext?.title || topMatch?.careerId?.title || undefined;
+  const requestedRoleTitle: string | undefined =
+    opportunityContext?.title || user?.targetRole || topMatch?.careerId?.title || undefined;
 
   // Dynamic Telemetry Calculations
-  const readinessScore = primaryReadiness(readinessData)?.overallScore ?? 0;
+  const readinessScore = primaryReadiness(readinessData, topMatch?.careerId?._id, user?.targetRole)?.overallScore ?? 0;
   const technicalDepth = dimensionScore(readinessData, 'Technical Skills') ?? readinessScore;
   const behavioralScore =
     dimensionScore(readinessData, 'Professional Experience') ?? 0;

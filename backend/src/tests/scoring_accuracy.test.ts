@@ -162,7 +162,7 @@ export async function runScoringAccuracyTests() {
   assert.equal(partial.score, 30);
   assert.deepEqual(partial.matchedSkills, ['React']);
   assert.match(partial.explanation, /1 of 2 required skills \(React\)/);
-  assert.match(partial.explanation, /Not found on your resume: Node\.js/);
+  assert.match(partial.explanation, /Not found in your profile: Node\.js/);
 
   // Full match with the strongest evidence -> 100
   const full = matchOpportunity(

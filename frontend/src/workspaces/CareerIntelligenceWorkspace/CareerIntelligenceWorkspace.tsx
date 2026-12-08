@@ -2,8 +2,9 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Compass, GitCompare, LineChart, Search, Target } from 'lucide-react';
+import { Compass, GitCompare, LineChart, Search, Target, Lock, CheckCircle2, Sparkles } from 'lucide-react';
 import apiClient from '../../lib/axios';
+import { useAuthStore } from '../../store/authStore';
 import { messageOf } from '../../lib/collections';
 import type { CareerMatchData } from '../../features/careers/aurora/types';
 import { CareerDemandPanel, CareerSalaryPanel, JobListingsPointer } from '../../features/careers/components/CareerMarketFacts';
@@ -48,6 +49,28 @@ export const CareerIntelligenceWorkspace: React.FC = () => {
     refetchInterval: query => {
       const status = query.state.data?.parsingStatus;
       return status === 'pending' || status === 'processing' ? 2000 : false;
+    },
+  });
+
+  const { user, updateUser } = useAuthStore();
+
+  const lockInCareerMutation = useMutation({
+    mutationFn: async ({ careerId, title }: { careerId: string; title: string }) => {
+      await apiClient.put('/users/me', {
+        targetCareerId: careerId || null,
+        targetRole: title || '',
+      });
+      updateUser({
+        targetCareerId: careerId || undefined,
+        targetRole: title || '',
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['userProfile'] });
+      queryClient.invalidateQueries({ queryKey: ['user', 'me'] });
+      queryClient.invalidateQueries({ queryKey: ['readiness'] });
+      queryClient.invalidateQueries({ queryKey: ['roadmap'] });
+      queryClient.invalidateQueries({ queryKey: ['career-snapshot'] });
     },
   });
 
@@ -192,10 +215,33 @@ export const CareerIntelligenceWorkspace: React.FC = () => {
               </h2>
               <p className="text-sm text-aurora-muted">{top.summary || 'The match score is the weighted share of this career’s skills that your resume evidences.'}</p>
               <SourceNote career={top.careerId} />
-              <div className="flex flex-wrap gap-2 pt-1">
+              <div className="flex flex-wrap items-center gap-2 pt-1">
                 <Link to="/readiness" className={auroraButtonClass('secondary', 'md')}>
                   See readiness and gaps
                 </Link>
+                {user?.targetRole === top.careerId.title || (user?.targetCareerId && String(user.targetCareerId) === String(top.careerId._id)) ? (
+                  <div className="inline-flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-800">
+                    <Lock className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Locked Target Role</span>
+                    <button
+                      type="button"
+                      onClick={() => lockInCareerMutation.mutate({ careerId: '', title: '' })}
+                      className="ml-1 text-[11px] underline text-emerald-700 hover:text-emerald-900 cursor-pointer"
+                    >
+                      (Change Career)
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => lockInCareerMutation.mutate({ careerId: top.careerId._id, title: top.careerId.title })}
+                    disabled={lockInCareerMutation.isPending}
+                    className="inline-flex items-center gap-1.5 rounded-xl [background:var(--aurora-gradient-action)] px-3.5 py-2 text-xs font-bold text-white shadow-aurora-sm hover:opacity-95 transition cursor-pointer disabled:opacity-50"
+                  >
+                    <Lock className="h-3.5 w-3.5" />
+                    {lockInCareerMutation.isPending ? 'Locking in...' : 'Lock in as Target Role'}
+                  </button>
+                )}
               </div>
             </div>
           </div>
@@ -210,6 +256,43 @@ export const CareerIntelligenceWorkspace: React.FC = () => {
           )}
         </div>
       </section>
+
+      {/* SPECIFIC DOMAINS QUICK BAR */}
+      <div className="rounded-3xl border border-aurora-line bg-aurora-canvas/60 p-4 sm:p-5 space-y-2.5">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <span className="text-xs font-bold uppercase tracking-wider text-aurora-indigo flex items-center gap-1.5">
+            <Sparkles className="h-4 w-4 text-aurora-violet" /> Specific Tech Career Domains
+          </span>
+          {user?.targetRole && (
+            <span className="text-xs font-semibold text-aurora-ink flex items-center gap-1">
+              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" /> Locked Focus Role:{' '}
+              <span className="text-aurora-violet font-bold">{user.targetRole}</span>
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2 pt-1">
+          {[
+            { label: '☁️ Cloud & DevOps', query: 'cloud' },
+            { label: '💻 Full Stack Web', query: 'full stack' },
+            { label: '🤖 AI & Machine Learning', query: 'machine learning' },
+            { label: '🛡️ Cybersecurity', query: 'security' },
+            { label: '📊 Data Science & Big Data', query: 'data' },
+          ].map((dom) => (
+            <button
+              key={dom.query}
+              type="button"
+              onClick={() => setSearch(search === dom.query ? '' : dom.query)}
+              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                search === dom.query
+                  ? '[background:var(--aurora-gradient-action)] text-white shadow-aurora-xs border-transparent'
+                  : 'bg-white border-aurora-line text-aurora-ink hover:border-aurora-lavender'
+              }`}
+            >
+              {dom.label}
+            </button>
+          ))}
+        </div>
+      </div>
 
       <section aria-labelledby="explorer-heading" className="space-y-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">

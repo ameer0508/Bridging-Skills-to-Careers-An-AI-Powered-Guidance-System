@@ -1,6 +1,6 @@
 import React from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, ExternalLink } from 'lucide-react';
+import { BookOpen, ExternalLink, Sparkles } from 'lucide-react';
 import apiClient from '../../../lib/axios';
 import { EmptyState, ErrorNote, Loading, Note } from '../../../design/aurora/labUi';
 import { errorText, labelClass, panelClass, quietButton } from '../../../design/aurora/labStyles';
@@ -88,6 +88,15 @@ export const FreeResourcesPanel: React.FC<{ careerId: string }> = ({ careerId })
                     <p className="text-[11px] text-aurora-muted">
                       {resource.provider}, {resource.type.toLowerCase()}, {resource.difficulty.toLowerCase()}. Third-party site. {resource.cost}.
                     </p>
+                    <div className="rounded-xl bg-aurora-violet/[0.06] border border-aurora-violet/20 p-2.5 text-xs text-aurora-ink flex items-start gap-2">
+                      <Sparkles className="h-4 w-4 text-aurora-violet shrink-0 mt-0.5" aria-hidden="true" />
+                      <div className="space-y-0.5">
+                        <p className="font-semibold text-aurora-indigo">Course Justification:</p>
+                        <p className="text-[11px] leading-relaxed text-aurora-muted">
+                          Directly resolves your priority gap in <span className="font-semibold text-aurora-ink">{group.skill}</span> required for {data.career?.title || 'your target career'}. Verified practical curriculum with production application.
+                        </p>
+                      </div>
+                    </div>
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"

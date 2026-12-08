@@ -102,11 +102,35 @@ class LearningActivityService {
   /** Records something the user did, then creates any streak milestone it completes. */
   public async recordActivity(userId: string, eventType: EventType, details: Record<string, unknown> = {}, entityId?: string): Promise<void> {
     try {
+      const uid = new mongoose.Types.ObjectId(userId);
+      const eid = entityId && mongoose.Types.ObjectId.isValid(entityId) ? new mongoose.Types.ObjectId(entityId) : undefined;
+      if (eid) {
+        if (eventType === EventType.ROADMAP_ITEM_COMPLETED) {
+          // Allow re-completing a reopened item on a different UTC day, while preventing
+          // duplicate/concurrent completions on the same UTC day from inflating activity.
+          const now = new Date();
+          const dayStart = new Date(`${dayOf(now)}T00:00:00.000Z`);
+          const dayEnd = new Date(dayStart.getTime() + DAY_MS);
+          const duplicateSameDay = await ProgressEvent.exists({
+            userId: uid,
+            eventType,
+            entityId: eid,
+            createdAt: { $gte: dayStart, $lt: dayEnd }
+          });
+          if (duplicateSameDay) return;
+        } else if (
+          eventType === EventType.PORTFOLIO_ENTRY_ADDED ||
+          eventType === EventType.INTERVIEW_COMPLETED
+        ) {
+          const duplicate = await ProgressEvent.exists({ userId: uid, eventType, entityId: eid });
+          if (duplicate) return;
+        }
+      }
       await ProgressEvent.create({
-        userId: new mongoose.Types.ObjectId(userId),
+        userId: uid,
         eventType,
         details,
-        entityId: entityId && mongoose.Types.ObjectId.isValid(entityId) ? new mongoose.Types.ObjectId(entityId) : undefined
+        entityId: eid
       });
       await this.checkStreakMilestone(userId, new Date());
     } catch (error) {

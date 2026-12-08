@@ -6,6 +6,11 @@ export type EvidenceSourceType =
   | 'resume_education'
   | 'resume_certifications'
   | 'resume_skills'
+  | 'manual_experience'
+  | 'manual_projects'
+  | 'manual_education'
+  | 'manual_certifications'
+  | 'manual_skills'
   // Not from the resume: recorded by the user or by an assessment inside SkillBridge
   | 'self_attested'
   | 'assessment'

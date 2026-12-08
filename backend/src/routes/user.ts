@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import CareerLabController from '../controllers/CareerLabController.js';
 import LearningPlanController from '../controllers/LearningPlanController.js';
+import ProfileController from '../controllers/ProfileController.js';
 import UserController from '../controllers/UserController.js';
 import validate from '../middlewares/validate.js';
 import { deleteAccountSchema, updateProfileSchema } from '../validators/user.js';
+import { mergeResumeSchema, unifiedProfileSchema } from '../validators/profile.js';
 import authenticate from '../middlewares/auth.js';
 
 const router = Router();
@@ -11,6 +13,11 @@ const controller = new UserController();
 
 // Fetch current user details - Requires JWT Auth
 router.get('/me', authenticate, controller.getMe);
+router.get('/me/profile', authenticate, ProfileController.getProfile);
+router.put('/me/profile', authenticate, validate(unifiedProfileSchema), ProfileController.saveProfile);
+router.get('/me/profile/resume-draft', authenticate, ProfileController.getResumeDraft);
+router.post('/me/profile/merge-resume', authenticate, validate(mergeResumeSchema), ProfileController.mergeResume);
+router.get('/me/profile/lexicon', authenticate, ProfileController.getSkillLexicon);
 router.get('/me/career-snapshot', authenticate, controller.getCareerSnapshot);
 router.get('/me/intelligence-history', authenticate, CareerLabController.intelligenceHistory);
 router.get('/me/learning-preferences', authenticate, LearningPlanController.getPreferences);

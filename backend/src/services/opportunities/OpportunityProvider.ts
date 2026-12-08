@@ -47,6 +47,8 @@ export interface EnrichedOpportunity extends CanonicalOpportunity {
   /** 0-100, or null when no honest score can be calculated (see matchStatus). */
   skillbridgeMatchScore: number | null;
   matchStatus: 'SCORED' | 'NO_REQUIREMENTS' | 'NO_CANDIDATE_EVIDENCE';
+  suitabilityTier?: 'strong_match' | 'potential_match' | 'stretch_opportunity' | 'not_suitable' | 'unscored';
+  suitabilityLabel?: string;
   matchedSkills: string[];
   missingSkills: string[];
   requirements: Array<{

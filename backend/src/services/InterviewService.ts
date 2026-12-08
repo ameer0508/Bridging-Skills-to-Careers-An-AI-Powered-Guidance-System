@@ -114,6 +114,21 @@ export class InterviewService {
             .filter((n): n is string => typeof n === 'string' && n.trim().length > 0 && n.length <= 80);
         }
 
+        // Fall back to unified manual profile experience/projects when no parsed resume is present
+        if (resumeExperience.length === 0 || resumeProjects.length === 0) {
+          const userDoc = await User.findById(userObjectId).select('experience projects');
+          if (resumeExperience.length === 0 && userDoc?.experience?.length) {
+            resumeExperience = userDoc.experience
+              .filter((w) => w.jobTitle && w.organization)
+              .map((w) => `${w.jobTitle} at ${w.organization}`);
+          }
+          if (resumeProjects.length === 0 && userDoc?.projects?.length) {
+            resumeProjects = userDoc.projects
+              .map((p) => p.title)
+              .filter((n): n is string => typeof n === 'string' && n.trim().length > 0 && n.length <= 80);
+          }
+        }
+
         const previous = await InterviewSession.find({ userId: userObjectId })
           .sort({ createdAt: -1 })
           .limit(10)

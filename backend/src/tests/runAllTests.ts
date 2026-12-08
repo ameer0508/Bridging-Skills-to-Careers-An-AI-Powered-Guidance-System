@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { runAuthTests } from './auth.test.js';
 import { runOnboardingDomainTests } from './onboarding_domain.test.js';
+import { runDualModeProfileTests } from './dual_mode_profile.test.js';
 import { runOpportunityTests } from './opportunities.test.js';
 import { runInterviewTests } from './interviews.test.js';
 import { runUnifiedOrchestrationTests } from './unified_orchestration.test.js';
@@ -153,6 +154,7 @@ async function runAll() {
     await runAiObservabilityTests();
     await runSecuritySweepTests();
     await runAccountDeletionTests();
+    await runDualModeProfileTests();
     await runApiReferenceTests();
     const after = fingerprint();
     const touched = before.filter((entry, i) => entry !== after[i]);

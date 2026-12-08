@@ -7,6 +7,7 @@ from fastapi import APIRouter, UploadFile, File, HTTPException
 from fastapi.responses import JSONResponse
 from app.core.config import settings
 from app.services.extractor import extract_text_from_file
+from app.multilingual.document import read_document
 from app.resume_intelligence.parser_pipeline import ResumeIntelligencePipeline
 from app.utils.response_normalizer import ResponseNormalizer
 from app.core.logging import logger
@@ -85,16 +86,37 @@ async def extract_resume(file: UploadFile = File(...)):
         _validate_content(temp_path, ext)
 
         logger.info(f"[Resume Intelligence] Extracting text from uploaded {ext} document ({total} bytes)")
+        parsing_engine = "rule_based"
+        text_source = "text_layer"
+        warnings: list[str] = []
         try:
             text = extract_text_from_file(temp_path)
         except ValueError as ve:
             raise HTTPException(status_code=422, detail=str(ve))
 
+        # OCR fallback for image-only or mixed text/image PDFs using existing multilingual OCR service
+        if ext == ".pdf":
+            doc_text = read_document(temp_path, ext)
+            warnings = list(doc_text.warnings or [])
+            if doc_text.text_source in ("ocr", "mixed") and doc_text.lines:
+                ocr_combined = "\n".join(doc_text.lines)
+                if not text.strip():
+                    text = ocr_combined
+                    text_source = doc_text.text_source
+                    parsing_engine = "rule_based_ocr"
+                elif doc_text.scanned_pages > 0:
+                    # Mixed PDF: combine fast text-layer extraction with OCR'd scanned pages
+                    text = f"{text}\n{ocr_combined}"
+                    text_source = "mixed"
+                    parsing_engine = "rule_based_ocr"
+
         if not text.strip():
-            raise HTTPException(
-                status_code=422,
-                detail="No readable text found in the document. Scanned or image-only resumes are not supported.",
+            detail = (
+                warnings[0]
+                if warnings
+                else "No readable text found in the document (even after OCR). Please upload a clearer scan, a text-based PDF/DOCX, or enter your details manually."
             )
+            raise HTTPException(status_code=422, detail=detail)
 
         parsed_data = ResumeIntelligencePipeline.execute(temp_path, text)
         latency = (time.time() - start_time) * 1000
@@ -105,7 +127,12 @@ async def extract_resume(file: UploadFile = File(...)):
             model="resume-rules-v1",
             latency_ms=latency,
             model_invoked=False,
-            metadata={"file_type": ext, "parsing_engine": "rule_based"}
+            metadata={
+                "file_type": ext,
+                "parsing_engine": parsing_engine,
+                "text_source": text_source,
+                "warnings": warnings,
+            }
         )
 
         return JSONResponse(status_code=200, content=unified_resp.model_dump())

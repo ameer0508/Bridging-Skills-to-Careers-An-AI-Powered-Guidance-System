@@ -121,16 +121,21 @@ class OpportunityService {
     const page = query.page && query.page > 0 ? query.page : 1;
     const limit = Math.min(50, Math.max(1, query.limit || 10));
 
-    // Candidate evidence: the user's skills with their resume evidence
+    // Candidate evidence: the user's skills, locked target role, and experience level
     let userSkillIndex = new Map<string, SkillEvidenceMatch>();
     let targetTitle = '';
+    let candidateExperienceLevel = 'entry';
     if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(userId)) {
       try {
         const userObjId = new mongoose.Types.ObjectId(userId);
         userSkillIndex = await this.loadUserSkillIndex(userId);
 
+        const { default: User } = await import('../models/User.js');
+        const userDoc = await User.findById(userObjId).select('targetRole experienceLevel').lean();
+        if (userDoc?.experienceLevel) candidateExperienceLevel = userDoc.experienceLevel;
+
         const topCareerMatch = await CareerMatch.findOne({ userId: userObjId }).sort({ matchScore: -1, confidence: -1, _id: 1 }).populate<{ careerId: { title: string } }>('careerId');
-        targetTitle = topCareerMatch?.careerId?.title || '';
+        targetTitle = userDoc?.targetRole || topCareerMatch?.careerId?.title || '';
       } catch {
         // Without candidate evidence, postings are returned unscored (never with an invented score)
       }
@@ -201,7 +206,9 @@ class OpportunityService {
     }
 
     // Score each posting against the requirements the employer actually wrote
-    let results: EnrichedOpportunity[] = deduplicatedList.map((opp) => this.enrich(opp, userSkillIndex));
+    let results: EnrichedOpportunity[] = deduplicatedList.map((opp) =>
+      this.enrich(opp, userSkillIndex, candidateExperienceLevel)
+    );
     const salaryDataAvailable = results.some((o) => yearlyTop(o.salary) !== null);
 
     if (query.remoteOnly) results = results.filter((o) => o.remote);
@@ -256,14 +263,23 @@ class OpportunityService {
   }
 
   /** Scores one posting for a candidate and sanitises its text fields. */
-  private enrich(opp: CanonicalOpportunity, userSkillIndex: Map<string, SkillEvidenceMatch>): EnrichedOpportunity {
+  private enrich(
+    opp: CanonicalOpportunity,
+    userSkillIndex: Map<string, SkillEvidenceMatch>,
+    candidateExperienceLevel?: string
+  ): EnrichedOpportunity {
     const description = sanitizeText(opp.description);
     const requirements = extractJobRequirements({
       skills: opp.skills,
       qualifications: opp.qualifications,
       description,
     });
-    const match = matchOpportunity(requirements, userSkillIndex);
+    const freshness = listingFreshness(opp);
+    const match = matchOpportunity(requirements, userSkillIndex, {
+      candidateExperienceLevel,
+      jobTitle: opp.title,
+      listingFreshnessStatus: freshness.status,
+    });
 
     return {
       ...opp,
@@ -273,9 +289,11 @@ class OpportunityService {
       description,
       applicationUrl: sanitizeUrl(opp.applicationUrl) || `https://www.google.com/search?q=${encodeURIComponent(`${opp.title} ${opp.company} jobs`)}`,
       isSample: Boolean(opp.isSample),
-      freshness: listingFreshness(opp),
+      freshness,
       skillbridgeMatchScore: match.score,
       matchStatus: match.status,
+      suitabilityTier: match.suitabilityTier,
+      suitabilityLabel: match.suitabilityLabel,
       matchedSkills: match.matchedSkills,
       missingSkills: match.missingSkills,
       requirements: match.requirements,

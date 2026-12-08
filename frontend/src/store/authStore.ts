@@ -4,6 +4,7 @@ export interface UserInfo {
   id: string;
   fullName: string;
   email: string;
+  phone?: string;
   role: string;
   avatar?: string;
   primaryCareerDomain?: string;
@@ -13,6 +14,7 @@ export interface UserInfo {
   onboardingCompleted: boolean;
   onboardingCompletedAt?: string;
   profileCompleted: boolean;
+  profileSource?: 'none' | 'resume' | 'manual' | 'hybrid';
 }
 
 interface AuthState {

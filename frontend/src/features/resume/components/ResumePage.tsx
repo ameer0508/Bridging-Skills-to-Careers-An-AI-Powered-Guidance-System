@@ -16,7 +16,10 @@ import {
   type SectionHealth,
   type SkillChanges,
 } from '../aurora/ResumeParts';
+import { BulletFixesCard } from '../aurora/BulletFixesCard';
+import { MergedResumeLanguageAudit } from '../aurora/MergedResumeLanguageAudit';
 import type { ProfileSkill } from '../aurora/skillEvidence';
+import { fetchResumeDraft } from '../../profile/profileApi';
 
 interface ResumeMetadata {
   id: string;
@@ -86,6 +89,12 @@ export const ResumePage: React.FC = () => {
       if (status === 'pending' || status === 'processing') return 2000;
       return false;
     },
+  });
+
+  const { data: resumeDraft } = useQuery({
+    queryKey: ['resumeDraft', resume?.id],
+    queryFn: fetchResumeDraft,
+    enabled: resume?.parsingStatus === 'completed',
   });
 
   // Refetch everything derived from the resume once a run ends, whether it succeeded or not
@@ -318,6 +327,34 @@ export const ResumePage: React.FC = () => {
         />
       )}
 
+      {resume?.parsingStatus === 'completed' && (
+        <div className="rounded-2xl border border-aurora-violet/25 bg-aurora-violet/5 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="text-xs">
+            <p className="font-bold text-aurora-ink">
+              Want to review, correct, or merge these extracted details into your unified profile?
+            </p>
+            {resumeDraft?.diff?.hasExistingProfile ? (
+              <p className="text-aurora-muted mt-0.5">
+                Detected vs. your current profile: +{resumeDraft.diff.newSkillsCount} skill(s), +
+                {resumeDraft.diff.newProjectsCount} project(s), +{resumeDraft.diff.newEducationCount} education, +
+                {resumeDraft.diff.newExperienceCount} experience, +{resumeDraft.diff.newCertificationsCount}{' '}
+                certification(s).
+              </p>
+            ) : (
+              <p className="text-aurora-muted mt-0.5">
+                Edit extracted education, projects, experience, and skills without losing your existing manual profile records.
+              </p>
+            )}
+          </div>
+          <Link
+            to="/onboarding?mode=resume"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-aurora-violet px-3.5 py-2 text-xs font-semibold text-white hover:opacity-95 transition"
+          >
+            Review &amp; Merge Profile →
+          </Link>
+        </div>
+      )}
+
       <div className="grid items-start gap-6 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-5">
           <UploadCard hasResume={!!resume} uploadProgress={uploadProgress} validationError={validationError} onFileSelect={handleFileSelect} />
@@ -327,6 +364,12 @@ export const ResumePage: React.FC = () => {
           <EvidenceSkills skills={extractedSkills} total={skillsData?.totalSkills} />
         </div>
       </div>
+
+      {/* Bullet Point Fix & Action Verb Optimizer */}
+      <BulletFixesCard />
+
+      {/* Merged Multilingual & Language Audit */}
+      <MergedResumeLanguageAudit />
 
       {resume && (
         <Reveal className="grid gap-6 lg:grid-cols-3">

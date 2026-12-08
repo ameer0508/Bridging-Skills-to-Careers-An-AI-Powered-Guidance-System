@@ -22,6 +22,7 @@ export class UserController {
           id: user.id,
           fullName: user.fullName,
           email: user.email,
+          phone: user.phone || '',
           avatar: user.avatar,
           role: user.role,
           accountStatus: user.accountStatus,
@@ -32,6 +33,12 @@ export class UserController {
           onboardingCompleted: user.onboardingCompleted,
           onboardingCompletedAt: user.onboardingCompletedAt || null,
           profileCompleted: user.profileCompleted,
+          profileSource: user.profileSource || 'none',
+          degree: user.degree || '',
+          branch: user.branch || '',
+          semester: user.semester || '',
+          cgpa: user.cgpa || '',
+          skills: user.skills || [],
           bio: user.bio || '',
           location: user.location || '',
           experienceLevel: user.experienceLevel || 'entry',
@@ -65,12 +72,20 @@ export class UserController {
       if (updateData.onboardingCompleted && !updateData.onboardingCompletedAt) {
         updateData.onboardingCompletedAt = new Date();
       }
+      if (updateData.targetRole && !updateData.targetCareerId) {
+        const { Career } = await import('../models/Career.js');
+        const escaped = String(updateData.targetRole).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const matchedCareer =
+          (await Career.findOne({ title: new RegExp(`^${escaped}$`, 'i') }).select('_id')) ||
+          (await Career.findOne({ title: new RegExp(escaped, 'i') }).select('_id'));
+        updateData.targetCareerId = matchedCareer ? matchedCareer._id : null;
+      }
       const user = await this.userService.updateUserProfile(userId, updateData);
 
       // Trigger downstream intelligence recalculations if domain/target role changed or onboarding completed
       if (updateData.primaryCareerDomain || updateData.targetRole || updateData.onboardingCompleted) {
-        // One ordered run; a repeat with unchanged inputs is skipped by the service
-        Promise.all([
+        // Await recalculation so returning users immediately see updated recommendations/matches
+        await Promise.all([
           import('../services/RecalculationService.js').then(m => m.default.run(userId, 'target_role_changed')),
           import('../services/SnapshotService.js').then(m => m.default.createSnapshot(userId)),
         ]).catch(err => {
@@ -84,6 +99,7 @@ export class UserController {
           id: user.id,
           fullName: user.fullName,
           email: user.email,
+          phone: user.phone || '',
           avatar: user.avatar,
           role: user.role,
           accountStatus: user.accountStatus,
@@ -94,6 +110,12 @@ export class UserController {
           onboardingCompleted: user.onboardingCompleted,
           onboardingCompletedAt: user.onboardingCompletedAt || null,
           profileCompleted: user.profileCompleted,
+          profileSource: user.profileSource || 'none',
+          degree: user.degree || '',
+          branch: user.branch || '',
+          semester: user.semester || '',
+          cgpa: user.cgpa || '',
+          skills: user.skills || [],
           bio: user.bio || '',
           location: user.location || '',
           experienceLevel: user.experienceLevel || 'entry',

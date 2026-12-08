@@ -26,6 +26,8 @@ export interface OpportunityItem {
   applicationUrl: string;
   skills: string[];
   skillbridgeMatchScore: number | null;
+  suitabilityTier?: 'strong_match' | 'potential_match' | 'stretch_opportunity' | 'not_suitable' | 'unscored';
+  suitabilityLabel?: string;
   matchedSkills: string[];
   missingSkills: string[];
   matchExplanation?: string;
@@ -185,6 +187,21 @@ export const OpportunityStreamFeed: React.FC<OpportunityStreamFeedProps> = ({
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {opp.suitabilityLabel && (
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                          opp.suitabilityTier === 'strong_match'
+                            ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                            : opp.suitabilityTier === 'potential_match'
+                              ? 'bg-aurora-violet/10 text-aurora-indigo border-aurora-violet/25'
+                              : opp.suitabilityTier === 'stretch_opportunity'
+                                ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                        }`}
+                      >
+                        {opp.suitabilityLabel}
+                      </span>
+                    )}
                     {/* Match Score Badge */}
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-aurora-violet/[0.06] text-aurora-indigo border border-aurora-violet/25">
                       <CheckCircle2 className="w-3 h-3 text-aurora-indigo" />

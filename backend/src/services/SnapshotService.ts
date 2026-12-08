@@ -100,7 +100,9 @@ export class SnapshotService {
     const { default: InterviewSession } = await import('../models/InterviewSession.js');
     const { default: User } = await import('../models/User.js');
 
-    const userDoc = await User.findById(userObjId).select('fullName email targetRole primaryCareerDomain profileCompleted');
+    const userDoc = await User.findById(userObjId).select(
+      'fullName email targetRole targetCareerId primaryCareerDomain profileCompleted profileSource'
+    );
 
     if (mongoose.connection.readyState !== 1) {
       return {
@@ -164,11 +166,27 @@ export class SnapshotService {
       };
     }
 
-    // 1. Target career match & target role resolution
-    const topMatch = await CareerMatch.findOne({ userId: userObjId }).sort({ matchScore: -1, confidence: -1, _id: 1 }).populate<{ careerId: { title: string } }>('careerId');
-    const targetCareer = topMatch?.careerId && typeof topMatch.careerId === 'object'
-      ? topMatch.careerId.title
-      : userDoc?.targetRole || userDoc?.primaryCareerDomain || 'Target Career Role';
+    // 1. Target career match & target role resolution (prioritize user's locked-in target role!)
+    const allMatches = await CareerMatch.find({ userId: userObjId })
+      .sort({ matchScore: -1, confidence: -1, _id: 1 })
+      .populate<{ careerId: { _id: mongoose.Types.ObjectId; title: string } }>('careerId');
+
+    const lockedMatch =
+      (userDoc?.targetCareerId &&
+        allMatches.find(m => m.careerId?._id?.toString() === userDoc.targetCareerId?.toString())) ||
+      (userDoc?.targetRole &&
+        allMatches.find(
+          m => m.careerId?.title?.toLowerCase() === userDoc.targetRole?.trim().toLowerCase()
+        )) ||
+      allMatches[0] ||
+      null;
+
+    const topMatch = lockedMatch;
+    const targetCareer =
+      userDoc?.targetRole ||
+      (topMatch?.careerId && typeof topMatch.careerId === 'object' ? topMatch.careerId.title : '') ||
+      userDoc?.primaryCareerDomain ||
+      'Target Career Role';
 
     // 2. User Skills & Taxonomy
     const totalSkills = await UserSkill.countDocuments({ userId: userObjId });
@@ -369,15 +387,15 @@ export class SnapshotService {
 
     // 12. Dynamic Real-Data Next Best Action Calculation
     let nextBestAction;
-    if (!resumeDoc) {
+    if (!resumeDoc && !userDoc?.profileCompleted && totalSkills === 0) {
       nextBestAction = {
         action: 'upload_resume',
-        title: 'Upload Resume to Activate Skill Intelligence',
-        subtitle: 'Upload your PDF or DOCX resume to extract verified skills, benchmark ATS fit, and ground your readiness path.',
-        route: '/resume',
+        title: 'Create Profile or Upload Resume to Activate Skill Intelligence',
+        subtitle: 'Upload your PDF/DOCX resume or build your career profile manually to extract skills and ground your readiness path.',
+        route: '/onboarding',
         icon: 'FileText',
-        actionLabel: 'Upload Resume File',
-        badge: 'Priority Action: Resume Upload',
+        actionLabel: 'Complete Career Profile',
+        badge: 'Priority Action: Profile Setup',
       };
     } else if (totalSkills === 0) {
       nextBestAction = {

@@ -175,7 +175,12 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
 
       {/* CAREER DOMAIN ONBOARDING MODAL */}
       <CareerDomainOnboardingModal
-        isOpen={Boolean(isHydrated && user && !user.onboardingCompleted)}
+        isOpen={Boolean(
+          isHydrated &&
+            user &&
+            !user.onboardingCompleted &&
+            window.location.pathname !== '/onboarding'
+        )}
       />
 
     </div>

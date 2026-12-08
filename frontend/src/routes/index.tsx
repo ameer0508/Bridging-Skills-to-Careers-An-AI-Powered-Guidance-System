@@ -12,6 +12,7 @@ import { PageSkeleton } from '../design/aurora/kit';
 
 // Lazy-loaded Workspaces for Route Code Splitting
 const HomeWorkspace = lazyWithRetry(() => import('../workspaces/HomeWorkspace/HomeWorkspace'));
+const OnboardingWorkspace = lazyWithRetry(() => import('../workspaces/OnboardingWorkspace/OnboardingWorkspace'));
 const CareerLabWorkspace = lazyWithRetry(() => import('../workspaces/CareerLabWorkspace/CareerLabWorkspace'));
 const ActivityWorkspace = lazyWithRetry(() => import('../workspaces/ActivityWorkspace/ActivityWorkspace'));
 const PortfolioWorkspace = lazyWithRetry(() => import('../workspaces/PortfolioWorkspace/PortfolioWorkspace'));
@@ -139,6 +140,14 @@ export const router = createBrowserRouter([
             element: (
               <WorkspaceSuspense>
                 <HomeWorkspace />
+              </WorkspaceSuspense>
+            ),
+          },
+          {
+            path: '/onboarding',
+            element: (
+              <WorkspaceSuspense>
+                <OnboardingWorkspace />
               </WorkspaceSuspense>
             ),
           },

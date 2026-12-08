@@ -35,9 +35,27 @@ export const EVIDENCE_KINDS: Array<{ id: EvidenceKind; title: string; blurb: str
 export const kindOf = (skill: ProfileSkill): EvidenceKind => {
   const ev = skill.evidences ?? [];
   if (ev.some(e => e.verification === 'assessed' || e.sourceType === 'assessment')) return 'assessed';
-  if (ev.some(e => !e.duplicateOf && ['resume_experience', 'resume_projects', 'portfolio_project'].includes(e.sourceType))) return 'applied';
-  if (ev.some(e => e.sourceType === 'resume_education' || e.sourceType === 'resume_certifications')) return 'studied';
-  if (ev.some(e => e.sourceType === 'self_attested' || e.verification === 'self_attested')) return 'self';
+  if (
+    ev.some(
+      e =>
+        !e.duplicateOf &&
+        ['resume_experience', 'resume_projects', 'portfolio_project', 'manual_experience', 'manual_projects'].includes(
+          e.sourceType
+        )
+    )
+  ) {
+    return 'applied';
+  }
+  if (
+    ev.some(e =>
+      ['resume_education', 'resume_certifications', 'manual_education', 'manual_certifications'].includes(e.sourceType)
+    )
+  ) {
+    return 'studied';
+  }
+  if (ev.some(e => e.sourceType === 'self_attested' || e.sourceType === 'manual_skills' || e.verification === 'self_attested')) {
+    return 'self';
+  }
   return 'listed';
 };
 
@@ -47,6 +65,11 @@ export const SOURCE_LABEL: Record<string, string> = {
   resume_education: 'Education',
   resume_certifications: 'Certification',
   resume_skills: 'Skills list',
+  manual_experience: 'Manual experience',
+  manual_projects: 'Manual project',
+  manual_education: 'Manual education',
+  manual_certifications: 'Manual certification',
+  manual_skills: 'Manual skills list',
   self_attested: 'Your statement',
   assessment: 'Skill check',
   portfolio_project: 'Portfolio',

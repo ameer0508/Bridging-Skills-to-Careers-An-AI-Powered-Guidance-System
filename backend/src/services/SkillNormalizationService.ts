@@ -3,6 +3,7 @@ import { Skill, ISkill } from '../models/Skill.js';
 import { SkillRelationship } from '../models/SkillRelationship.js';
 import logger from '../config/logger.js';
 import { escapeRegExp } from '../utils/skillMatching.js';
+import { lookupSkill } from '../utils/skillLexicon.js';
 
 interface NormalizedSkillData {
   raw_name: string;
@@ -37,7 +38,33 @@ class SkillNormalizationService {
       if (existing) {
         skillMap.set(trimmed, existing);
       } else {
-        unknownRawSkills.push(trimmed);
+        // Resolve against the deterministic 148-skill lexicon before calling AI
+        // so spelling variations (e.g. React.js / Postgres) never create duplicates.
+        const lexiconEntry = lookupSkill(trimmed);
+        if (lexiconEntry) {
+          const canonicalRegex = new RegExp(`^${escapeRegExp(lexiconEntry.name)}$`, 'i');
+          let canonicalDoc = await Skill.findOne({
+            $or: [{ canonicalName: canonicalRegex }, { aliases: canonicalRegex }]
+          });
+          if (!canonicalDoc) {
+            const mergedAliases = [...new Set([trimmed, ...lexiconEntry.aliases])];
+            canonicalDoc = await Skill.create({
+              canonicalName: lexiconEntry.name,
+              category: lexiconEntry.category,
+              aliases: mergedAliases,
+              isActive: true
+            });
+          } else if (
+            canonicalDoc.canonicalName.toLowerCase() !== trimmed.toLowerCase() &&
+            !canonicalDoc.aliases.some(a => a.toLowerCase() === trimmed.toLowerCase())
+          ) {
+            canonicalDoc.aliases.push(trimmed);
+            await canonicalDoc.save();
+          }
+          skillMap.set(trimmed, canonicalDoc);
+        } else {
+          unknownRawSkills.push(trimmed);
+        }
       }
     }
 

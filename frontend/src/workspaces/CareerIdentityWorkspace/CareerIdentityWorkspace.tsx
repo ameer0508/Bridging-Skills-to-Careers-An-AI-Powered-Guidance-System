@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
+import { FileText, GraduationCap, PenLine, Sparkles } from 'lucide-react';
 import apiClient from '../../lib/axios';
 import { useAuthStore } from '../../store/authStore';
 import { useToast } from '../../components/composite/Toast';
 import { AIThinkingAnimation } from '../../components/experience';
+import { fetchUnifiedProfile } from '../../features/profile/profileApi';
 import {
   CareerIdentityHero,
   CareerIdentityCompleteness,
@@ -14,6 +16,7 @@ import {
   CareerPreferencesEditor,
   ExperiencePreferencesDeck,
   AccountSecurityPrivacyCard,
+  FinalYearProfileBuilderModal,
 } from '../../features/profile/components';
 
 export const CareerIdentityWorkspace: React.FC = () => {
@@ -23,6 +26,7 @@ export const CareerIdentityWorkspace: React.FC = () => {
   const { user, clearSession, updateUser, refreshToken } = useAuthStore();
 
   const [isDirectionEditorOpen, setIsDirectionEditorOpen] = useState(false);
+  const [isFinalYearModalOpen, setIsFinalYearModalOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<'all' | 'identity' | 'direction' | 'evidence' | 'preferences' | 'security'>('all');
 
   // Query 1: Real Profile Data from /users/me
@@ -35,6 +39,12 @@ export const CareerIdentityWorkspace: React.FC = () => {
       const res = await apiClient.get('/users/me');
       return res.data.data;
     },
+  });
+
+  // Query 1b: Unified Structured Profile from /users/me/profile
+  const { data: unifiedProfile } = useQuery({
+    queryKey: ['unifiedProfile'],
+    queryFn: fetchUnifiedProfile,
   });
 
   // Query 2: Real Active Resume Metadata from /resumes/me
@@ -243,6 +253,94 @@ export const CareerIdentityWorkspace: React.FC = () => {
           SkillBridge Career Identity Center
         </span>
       </div>
+
+      {/* FINAL YEAR STUDENT HERO BANNER */}
+      <div className="rounded-3xl border border-aurora-violet/30 bg-gradient-to-r from-aurora-violet/10 via-aurora-indigo/5 to-transparent p-5 sm:p-6 shadow-aurora-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl [background:var(--aurora-gradient-action)] text-white shadow-aurora-sm">
+            <GraduationCap className="h-6 w-6" />
+          </span>
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <h3 className="font-heading text-base font-bold text-aurora-ink">
+                Final-Year Engineering Student Onboarding & Role Lock-In
+              </h3>
+              <span className="rounded-full bg-aurora-violet/15 px-2.5 py-0.5 text-xs font-semibold text-aurora-indigo whitespace-nowrap">
+                1st–4th Year
+              </span>
+            </div>
+            <p className="text-xs text-aurora-muted max-w-2xl leading-relaxed">
+              Don&apos;t have a 2-page resume yet? Build your academic profile directly with your college degree, semester, CGPA, capstone projects, and lock in your target tech career role.
+            </p>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto shrink-0">
+          <button
+            type="button"
+            onClick={() => navigate('/onboarding?mode=edit')}
+            className="inline-flex items-center gap-2 rounded-2xl border border-aurora-violet/40 bg-white px-4 py-2.5 text-xs font-bold text-aurora-indigo shadow-aurora-sm hover:bg-aurora-violet/5 transition cursor-pointer"
+          >
+            <PenLine className="h-4 w-4" /> Edit Full Profile
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate('/onboarding?mode=resume')}
+            className="inline-flex items-center gap-2 rounded-2xl border border-aurora-line bg-white px-4 py-2.5 text-xs font-bold text-aurora-ink shadow-aurora-sm hover:bg-aurora-canvas transition cursor-pointer"
+          >
+            <FileText className="h-4 w-4" /> Upload &amp; Merge Resume
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsFinalYearModalOpen(true)}
+            className="inline-flex items-center gap-2 rounded-2xl [background:var(--aurora-gradient-action)] px-4 py-2.5 text-xs font-bold text-white shadow-aurora-md hover:opacity-95 transition cursor-pointer"
+          >
+            <Sparkles className="h-4 w-4" /> Final-Year Profile Setup
+          </button>
+        </div>
+      </div>
+
+      {/* UNIFIED PROFILE STRUCTURED RECORDS SUMMARY */}
+      {unifiedProfile && (
+        <div className="rounded-2xl border border-aurora-line bg-white/90 p-4 sm:p-5 shadow-aurora-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-aurora-ink">
+                Unified Career Record
+              </span>
+              <span className="rounded-full bg-aurora-violet/10 px-2.5 py-0.5 text-[11px] font-semibold text-aurora-violet capitalize">
+                Source: {unifiedProfile.profileSource === 'none' ? 'Not set' : unifiedProfile.profileSource}
+              </span>
+            </div>
+            <span className="text-xs text-aurora-muted">
+              {unifiedProfile.flatSkills.length} normalized skill(s) · {unifiedProfile.education.length} education ·{' '}
+              {unifiedProfile.projects.length} project(s) · {unifiedProfile.experience.length} experience ·{' '}
+              {unifiedProfile.certifications.length} certification(s)
+            </span>
+          </div>
+          {unifiedProfile.education.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+              {unifiedProfile.education.slice(0, 3).map((edu, i) => (
+                <div key={i} className="rounded-xl border border-aurora-line bg-aurora-canvas/40 p-3">
+                  <div className="font-semibold text-aurora-ink truncate">{edu.degree}</div>
+                  <div className="text-aurora-muted truncate">{edu.institution || 'Institution not specified'}</div>
+                  {(edu.specialization || edu.graduationYear || edu.grade) && (
+                    <div className="text-[11px] text-aurora-muted mt-1">
+                      {[edu.specialization, edu.graduationYear, edu.grade ? `Grade: ${edu.grade}` : '']
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <FinalYearProfileBuilderModal
+        isOpen={isFinalYearModalOpen}
+        onClose={() => setIsFinalYearModalOpen(false)}
+      />
 
       {/* LAYER 01 — EDITORIAL CAREER IDENTITY HERO */}
       {(activeSection === 'all' || activeSection === 'identity') && (

@@ -114,9 +114,11 @@ class AIClientService {
         throw new Error('AI Service returned an unexpected response structure.');
       }
     } catch (error: unknown) {
-      const err = error as Error;
-      logger.error('Failed to communicate with AI Service', err.message || String(err));
-      throw new Error(`AI Extraction failed: ${err.message || 'Unknown error'}`, { cause: error });
+      const err = error as { message?: string; response?: { data?: { detail?: string } } };
+      const detail = err.response?.data?.detail;
+      const msg = detail || err.message || 'Unknown error';
+      logger.error('Failed to communicate with AI Service', msg);
+      throw new Error(`AI Extraction failed: ${msg}`, { cause: error });
     }
   }
 

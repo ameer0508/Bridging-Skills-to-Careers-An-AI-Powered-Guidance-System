@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLocation } from 'react-router-dom';
+import { useLocation, Link } from 'react-router-dom';
+import { Award, Sparkles, ArrowRight, CheckCircle2 } from 'lucide-react';
 import apiClient from '../../lib/axios';
 import { useToast } from '../../components/composite/Toast';
 import { Notice, PageSkeleton } from '../../design/aurora/kit';
@@ -19,7 +20,8 @@ import {
   OpportunityItem,
   type OpportunitySearchMeta,
 } from '../../features/jobSearch/components';
-import { primaryReadiness } from '../../lib/readiness';
+import { pickTargetCareer, primaryReadiness } from '../../lib/readiness';
+import { useAuthStore } from '../../store/authStore';
 
 type SortKey = 'match' | 'date' | 'salary' | 'relevance';
 
@@ -82,8 +84,9 @@ export const JobSearchAgentWorkspace: React.FC = () => {
     },
   });
 
-  const topMatch = (matchesData || [])[0] || null;
-  const targetRoleTitle: string = topMatch?.careerId?.title || '';
+  const { user } = useAuthStore();
+  const topMatch = pickTargetCareer(matchesData || [], user);
+  const targetRoleTitle: string = user?.targetRole || topMatch?.careerId?.title || '';
 
   // Query 2: User Skills
   const { data: skillsData } = useQuery({
@@ -105,7 +108,7 @@ export const JobSearchAgentWorkspace: React.FC = () => {
     },
   });
 
-  const readinessScore = primaryReadiness(readinessData)?.overallScore ?? 0;
+  const readinessScore = primaryReadiness(readinessData, topMatch?.careerId?._id, user?.targetRole)?.overallScore ?? 0;
 
   // Query 4: Active Resume
   const { data: resumeData } = useQuery({
@@ -370,6 +373,72 @@ export const JobSearchAgentWorkspace: React.FC = () => {
           The salary filter only keeps postings that state a yearly salary, in the posting&apos;s own currency. Many postings do not state one.
         </p>
       </form>
+
+      {/* 1c. PLACEMENT READINESS TRIGGER GATE (>70%) */}
+      <div
+        className={`rounded-3xl border p-5 sm:p-6 shadow-aurora-sm transition-all ${
+          readinessScore >= 70
+            ? 'border-emerald-200 bg-emerald-50/60'
+            : 'border-amber-200 bg-amber-50/60'
+        }`}
+        data-testid="job-recommendation-gate"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3.5">
+            <span
+              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl text-white shadow-aurora-sm ${
+                readinessScore >= 70 ? 'bg-emerald-600' : 'bg-amber-600'
+              }`}
+            >
+              {readinessScore >= 70 ? (
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+              ) : (
+                <Award className="h-6 w-6" aria-hidden="true" />
+              )}
+            </span>
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-heading text-base font-bold text-aurora-ink">
+                  {readinessScore >= 70
+                    ? '🎉 Placement Readiness Trigger Unlocked (≥ 70%)'
+                    : '⏳ Placement Readiness Gate: In Progress'}
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                    readinessScore >= 70
+                      ? 'bg-emerald-100 text-emerald-800'
+                      : 'bg-amber-100 text-amber-800'
+                  }`}
+                >
+                  Current Readiness: {readinessScore}% / 70% Target
+                </span>
+              </div>
+              <p className="text-xs leading-relaxed text-aurora-muted max-w-3xl">
+                {readinessScore >= 70
+                  ? `Your verified skill profile meets top industry placement benchmarks for ${targetRoleTitle || 'your target role'}. Live job matching and direct recruitment recommendations are fully prioritized.`
+                  : `Recruiters for ${targetRoleTitle || 'your target role'} strongly prioritize applicants with verified coverage across critical core skills. We recommend reaching ≥ 70% readiness via your Learning Roadmap milestones for maximum callback rates.`}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-auto">
+            {readinessScore < 70 && (
+              <Link
+                to="/roadmap"
+                className="inline-flex items-center gap-1.5 rounded-xl [background:var(--aurora-gradient-action)] px-3.5 py-2 text-xs font-semibold text-white shadow-aurora-sm hover:opacity-95 transition"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Bridge Gaps in Roadmap
+              </Link>
+            )}
+            <Link
+              to="/readiness"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-aurora-line bg-white px-3.5 py-2 text-xs font-semibold text-aurora-ink hover:border-aurora-violet/30 hover:text-aurora-indigo transition"
+            >
+              Audit Skill Gaps <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
+        </div>
+      </div>
 
       {/* 2. WHERE THE RESULTS CAME FROM */}
       <SearchResultsNotice

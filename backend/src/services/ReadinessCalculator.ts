@@ -36,12 +36,21 @@ export class ReadinessCalculator {
         techEarned += (us.evidenceScore / 100) * maxPoints;
 
         // Drill down into evidence types for other dimensions
-        const hasExp = us.evidences.some(e => e.sourceType === 'resume_experience');
+        const hasExp = us.evidences.some(
+          e => e.sourceType === 'resume_experience' || e.sourceType === 'manual_experience'
+        );
         const hasProj = us.evidences.some(
-          e => e.sourceType === 'resume_projects' || (e.sourceType === 'portfolio_project' && (e.points || 0) > 0)
+          e =>
+            e.sourceType === 'resume_projects' ||
+            e.sourceType === 'manual_projects' ||
+            (e.sourceType === 'portfolio_project' && (e.points || 0) > 0)
         );
         const hasCert = us.evidences.some(
-          e => e.sourceType === 'resume_certifications' || e.sourceType === 'resume_education'
+          e =>
+            e.sourceType === 'resume_certifications' ||
+            e.sourceType === 'resume_education' ||
+            e.sourceType === 'manual_certifications' ||
+            e.sourceType === 'manual_education'
         );
 
         // Note: We're simply tracking how many of the requirements they have applied in real contexts
@@ -135,8 +144,15 @@ export class ReadinessCalculator {
       for (const evidence of match.evidences) {
         const value = evidence.points ?? 0;
         if (evidence.sourceType === 'assessment') byKind.assessed += value;
-        else if (evidence.sourceType === 'portfolio_project') byKind.selfReported += value;
-        else if (evidence.sourceType.startsWith('resume_')) byKind.stated += value;
+        else if (
+          evidence.sourceType === 'portfolio_project' ||
+          evidence.sourceType === 'self_attested' ||
+          evidence.sourceType.startsWith('manual_')
+        ) {
+          byKind.selfReported += value;
+        } else if (evidence.sourceType.startsWith('resume_')) {
+          byKind.stated += value;
+        }
       }
       const total = byKind.assessed + byKind.selfReported + byKind.stated;
       if (total === 0) {

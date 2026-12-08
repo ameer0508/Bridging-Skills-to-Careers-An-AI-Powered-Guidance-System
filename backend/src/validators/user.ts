@@ -22,7 +22,13 @@ export const updateProfileSchema = z
     profileCompleted: z.boolean().optional(),
     bio: z.string().max(1000, 'Bio must not exceed 1000 characters').trim().optional(),
     location: z.string().max(100, 'Location must not exceed 100 characters').trim().optional(),
-    experienceLevel: z.enum(['entry', 'mid', 'senior', 'lead', 'executive']).optional()
+    experienceLevel: z.enum(['entry', 'mid', 'senior', 'lead', 'executive']).optional(),
+    degree: z.string().trim().optional(),
+    branch: z.string().trim().optional(),
+    semester: z.string().trim().optional(),
+    cgpa: z.number().or(z.string()).optional(),
+    academicProjects: z.array(z.any()).optional(),
+    skills: z.array(z.string().trim()).optional(),
   })
   .strict('Unexpected properties detected in profile updates');
 

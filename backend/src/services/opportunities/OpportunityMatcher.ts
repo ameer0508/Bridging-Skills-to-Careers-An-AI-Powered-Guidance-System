@@ -1,6 +1,7 @@
 import { canonicalSkillName, extractSkills } from '../../utils/skillLexicon.js';
 import { findUserSkill, hasAppliedEvidence, SkillEvidenceMatch } from '../../utils/skillMatching.js';
 import { MISSING_REQUIRED_PENALTY, requirementCredit } from '../CareerScoringEngine.js';
+import { JOB_MATCH_THRESHOLDS } from '../../config/jobMatchPolicy.js';
 
 export type JobRequirementImportance = 'required' | 'preferred';
 
@@ -21,10 +22,80 @@ export interface JobRequirementResult extends JobRequirement {
   matchedVia?: string;
 }
 
+export type JobSuitabilityTier =
+  | 'strong_match'
+  | 'potential_match'
+  | 'stretch_opportunity'
+  | 'not_suitable'
+  | 'unscored';
+
+export { JOB_MATCH_THRESHOLDS };
+
+export const SUITABILITY_LABEL: Record<JobSuitabilityTier, string> = {
+  strong_match: 'Strong match',
+  potential_match: 'Potential match',
+  stretch_opportunity: 'Stretch opportunity',
+  not_suitable: 'Not currently suitable',
+  unscored: 'Needs review',
+};
+
+export interface JobSuitabilityContext {
+  candidateExperienceLevel?: string;
+  jobTitle?: string;
+  listingFreshnessStatus?: string;
+}
+
+const SENIOR_TITLE_PATTERN = /\b(senior|sr\.?|lead|staff|principal|architect|director|manager|head of)\b/i;
+
+export function classifyJobSuitability(
+  score: number | null,
+  requiredTotal: number,
+  requiredMissing: number,
+  context: JobSuitabilityContext = {}
+): { tier: JobSuitabilityTier; label: string; caution?: string } {
+  if (score === null) return { tier: 'unscored', label: SUITABILITY_LABEL.unscored };
+  const requiredCoverage = requiredTotal > 0 ? (requiredTotal - requiredMissing) / requiredTotal : 1;
+
+  const isEntryCandidate = !context.candidateExperienceLevel || context.candidateExperienceLevel === 'entry';
+  const isSeniorRole = Boolean(context.jobTitle && SENIOR_TITLE_PATTERN.test(context.jobTitle));
+  const isStale = context.listingFreshnessStatus === 'old';
+
+  if (
+    score >= JOB_MATCH_THRESHOLDS.strongMatchMinScore &&
+    requiredCoverage >= JOB_MATCH_THRESHOLDS.strongMatchMinRequiredCoverage
+  ) {
+    if (isEntryCandidate && isSeniorRole) {
+      return {
+        tier: 'potential_match',
+        label: SUITABILITY_LABEL.potential_match,
+        caution: 'Skills align well, though the title indicates senior-level expectations relative to your entry-level profile.'
+      };
+    }
+    return {
+      tier: 'strong_match',
+      label: SUITABILITY_LABEL.strong_match,
+      caution: isStale ? 'Note: this listing is older than 30 days and may already be filled.' : undefined
+    };
+  }
+  if (score >= JOB_MATCH_THRESHOLDS.potentialMatchMinScore) {
+    return {
+      tier: 'potential_match',
+      label: SUITABILITY_LABEL.potential_match,
+      caution: isStale ? 'Note: this listing is older than 30 days.' : undefined
+    };
+  }
+  if (score >= JOB_MATCH_THRESHOLDS.stretchMinScore) {
+    return { tier: 'stretch_opportunity', label: SUITABILITY_LABEL.stretch_opportunity };
+  }
+  return { tier: 'not_suitable', label: SUITABILITY_LABEL.not_suitable };
+}
+
 export interface JobMatchResult {
   /** 0-100, or null when no honest score can be calculated (see status). */
   score: number | null;
   status: JobMatchStatus;
+  suitabilityTier: JobSuitabilityTier;
+  suitabilityLabel: string;
   matchedSkills: string[];
   missingSkills: string[];
   requirements: JobRequirementResult[];
@@ -95,12 +166,15 @@ const list = (items: string[], max = 4): string =>
  */
 export function matchOpportunity(
   requirements: JobRequirement[],
-  userSkillIndex: Map<string, SkillEvidenceMatch>
+  userSkillIndex: Map<string, SkillEvidenceMatch>,
+  context: JobSuitabilityContext = {}
 ): JobMatchResult {
   if (requirements.length === 0) {
     return {
       score: null,
       status: 'NO_REQUIREMENTS',
+      suitabilityTier: 'unscored',
+      suitabilityLabel: SUITABILITY_LABEL.unscored,
       matchedSkills: [],
       missingSkills: [],
       requirements: [],
@@ -113,11 +187,13 @@ export function matchOpportunity(
     return {
       score: null,
       status: 'NO_CANDIDATE_EVIDENCE',
+      suitabilityTier: 'unscored',
+      suitabilityLabel: SUITABILITY_LABEL.unscored,
       matchedSkills: [],
       missingSkills: requirements.map(r => r.skill),
       requirements: requirements.map(r => ({ ...r, status: 'missing' as const })),
       explanation:
-        'No match score yet: upload a resume so your skills can be compared with this posting\'s requirements.'
+        'No match score yet: complete your career profile or upload a resume so your skills can be compared with this posting\'s requirements.'
     };
   }
 
@@ -161,7 +237,7 @@ export function matchOpportunity(
   if (required.length > 0) {
     const met = required.filter(r => r.status !== 'missing');
     parts.push(
-      `Your resume evidences ${met.length} of ${required.length} required skills` +
+      `Your profile evidences ${met.length} of ${required.length} required skills` +
         (met.length > 0 ? ` (${list(met.map(r => r.skill))})` : '') +
         '.'
     );
@@ -171,7 +247,7 @@ export function matchOpportunity(
     parts.push(`${met.length} of ${preferred.length} preferred skills matched.`);
   }
   if (requiredMissing.length > 0) {
-    parts.push(`Not found on your resume: ${list(requiredMissing.map(r => r.skill))}.`);
+    parts.push(`Not found in your profile: ${list(requiredMissing.map(r => r.skill))}.`);
   }
   const inferred = results.filter(r => r.status === 'inferred');
   if (inferred.length > 0) {
@@ -186,9 +262,14 @@ export function matchOpportunity(
     );
   }
 
+  const suitability = classifyJobSuitability(score, required.length, requiredMissing.length, context);
+  if (suitability.caution) parts.push(suitability.caution);
+
   return {
     score,
     status: 'SCORED',
+    suitabilityTier: suitability.tier,
+    suitabilityLabel: suitability.label,
     matchedSkills: matched.map(r => r.skill),
     missingSkills: missing.map(r => r.skill),
     requirements: results,

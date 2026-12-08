@@ -7,3 +7,4 @@ export * from './SourceEvidenceInspectorModal';
 export * from './CareerPreferencesEditor';
 export * from './ExperiencePreferencesDeck';
 export * from './AccountSecurityPrivacyCard';
+export * from './FinalYearProfileBuilderModal';

@@ -4,6 +4,8 @@ import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { AlertTriangle, ArrowRight, Briefcase, CheckCircle2, Cpu, FolderGit2, Gauge, GraduationCap, Info, Scale } from 'lucide-react';
 import apiClient from '../../../lib/axios';
+import { pickTargetCareer } from '../../../lib/readiness';
+import { useAuthStore } from '../../../store/authStore';
 import { messageOf } from '../../../lib/collections';
 import { EvidenceBasisPanel, type EvidenceBasis } from './EvidenceBasisPanel';
 import { ReadinessExplanationPanel, SkillGapExplanationPanel } from '../aurora/GuidanceExplanationPanels';
@@ -101,8 +103,12 @@ export const CareerReadinessPage: React.FC = () => {
     queryFn: async () => (await apiClient.get('/careers/matches')).data.data,
   });
 
+  const { user } = useAuthStore();
   const items = useMemo(() => data?.readiness || [], [data]);
-  const active = items.find(i => i.careerId._id === selectedCareerId) || items[0];
+  const active =
+    items.find(i => i.careerId._id === selectedCareerId) ||
+    pickTargetCareer(items, user) ||
+    items[0];
   const match = matches.data?.matches.find(m => m.careerId._id === active?.careerId._id);
 
   useEffect(() => {
