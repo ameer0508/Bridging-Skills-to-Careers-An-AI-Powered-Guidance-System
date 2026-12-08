@@ -38,6 +38,7 @@ interface NextAction {
 interface NextActions {
   hasProfile: boolean;
   career: { id: string; title: string } | null;
+  topMatch?: { id: string; title: string; matchScore: number } | null;
   scoreNow: number | null;
   totalCandidates: number;
   actions: NextAction[];
@@ -55,9 +56,12 @@ const LINK_TEXT: Record<NextAction['kind'], string> = {
 };
 
 /** The dashboard's ranked next steps, with the factors behind each, and the learning streak. */
-export const NextStepsPanel: React.FC = () => {
+export const NextStepsPanel: React.FC<{ targetCareer?: string | null }> = ({ targetCareer }) => {
   const [open, setOpen] = useState<string | null>(null);
-  const next = useQuery<NextActions>({ queryKey: ['next-actions'], queryFn: async () => (await apiClient.get('/recommendations/next-actions')).data.data });
+  const next = useQuery<NextActions>({
+    queryKey: ['next-actions', targetCareer ?? 'auto'],
+    queryFn: async () => (await apiClient.get('/recommendations/next-actions')).data.data,
+  });
   const activity = useQuery<ActivitySummary>({ queryKey: ['activity'], queryFn: async () => (await apiClient.get('/activity')).data.data });
 
   const heading = (
@@ -69,6 +73,15 @@ export const NextStepsPanel: React.FC = () => {
         <div className="space-y-1">
           <h2 id="next-steps-heading" className="font-heading text-lg font-bold text-aurora-ink">Your next steps{next.data?.career ? ` towards ${next.data.career.title}` : ''}</h2>
           <p className="text-sm text-aurora-muted">Ranked by what each would add to your evidence. Every figure is hypothetical until you have done it.</p>
+          {next.data?.topMatch && next.data.topMatch.id !== next.data.career?.id && (
+            <p className="text-xs text-aurora-muted" data-testid="top-match-recommendation">
+              Highest-scoring resume match:{' '}
+              <strong className="font-semibold text-aurora-ink">{next.data.topMatch.title}</strong> ({Math.round(next.data.topMatch.matchScore)}%) ·{' '}
+              <Link to="/careers" className="font-semibold text-aurora-violet underline-offset-2 hover:underline">
+                Compare careers →
+              </Link>
+            </p>
+          )}
         </div>
       </div>
       {activity.data && (

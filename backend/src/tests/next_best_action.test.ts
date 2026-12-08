@@ -243,6 +243,27 @@ export async function runNextBestActionTests() {
 
     const none = await next(nobody.token);
     assert.deepEqual([none.hasProfile, none.actions, none.scoreNow], [false, [], null], 'no profile, no generic advice');
+
+    // Regression: locked targetRole differing from highest-scoring CareerMatch (including when targetRole is absent from CareerMatch)
+    const { Career } = await import('../models/Career.js');
+    const { CareerMatch } = await import('../models/CareerMatch.js');
+    const { User } = await import('../models/User.js');
+    const aliceMatches = await CareerMatch.find({ userId: alice.userId }).sort({ matchScore: -1 }).populate('careerId', 'title');
+    const topMatchTitle = (aliceMatches[0]?.careerId as unknown as { title: string } | undefined)?.title;
+    assert.ok(topMatchTitle, 'alice has a top CareerMatch');
+    const matchedIds = aliceMatches.map(m => m.careerId?._id).filter(Boolean);
+    const altCareer = await Career.findOne({ _id: { $nin: matchedIds } }).select('_id title');
+    assert.ok(altCareer, 'there is a seeded Career not in alice CareerMatch');
+    await User.findByIdAndUpdate(alice.userId, { targetRole: altCareer.title });
+    const lockedResult = await next(alice.token);
+    assert.equal(lockedResult.career.title, altCareer.title, 'next-actions respects locked targetRole even when absent from CareerMatch');
+    assert.equal(
+      lockedResult.topMatch?.title,
+      topMatchTitle,
+      'highest-scoring CareerMatch remains available as topMatch recommendation'
+    );
+    await User.findByIdAndUpdate(alice.userId, { targetRole: '' });
+
     assert.equal((await h.api('GET', '/recommendations/next-actions?careerId=nope', { token: alice.token })).status, 400);
     assert.equal((await h.api('GET', `/recommendations/next-actions?careerId=${new mongoose.Types.ObjectId()}`, { token: alice.token })).status, 404);
     assert.equal((await h.api('GET', '/recommendations/next-actions')).status, 401);

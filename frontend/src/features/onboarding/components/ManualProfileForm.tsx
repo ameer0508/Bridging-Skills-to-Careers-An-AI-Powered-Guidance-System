@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -172,6 +172,15 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
 }) => {
   const [step, setStep] = useState(0);
   const [stepError, setStepError] = useState<string | null>(null);
+  const [errorSeq, setErrorSeq] = useState(0);
+  const errorBannerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (stepError || submitError) {
+      errorBannerRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      errorBannerRef.current?.focus({ preventScroll: true });
+    }
+  }, [stepError, submitError, errorSeq]);
   const [mergeStrategy, setMergeStrategy] = useState<'replace' | 'merge'>(
     mode === 'merge' ? 'merge' : 'replace'
   );
@@ -450,9 +459,13 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
   };
 
   const handleFinalSubmit = async () => {
-    if (!validateCurrentStep()) return;
+    if (!validateCurrentStep()) {
+      setErrorSeq(n => n + 1);
+      return;
+    }
     if (preferredDomains.length === 0 && targetRoles.length === 0) {
       setStepError('Please select at least one preferred career domain or target role.');
+      setErrorSeq(n => n + 1);
       return;
     }
 
@@ -567,7 +580,9 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
       </div>
 
       {(stepError || submitError) && (
-        <Notice tone="error">{stepError || submitError}</Notice>
+        <div ref={errorBannerRef} tabIndex={-1} className="outline-none" data-testid="onboarding-validation-error">
+          <Notice tone="error">{stepError || submitError}</Notice>
+        </div>
       )}
 
       {/* STEP 1: BASIC INFO */}

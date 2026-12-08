@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { Career } from '../models/Career.js';
 import { CareerMatch } from '../models/CareerMatch.js';
 import { User } from '../models/User.js';
 import { UserSkill } from '../models/UserSkill.js';
@@ -24,20 +25,48 @@ class NextBestActionService {
     };
 
     let careerId = requestedCareerId;
-    const user = await User.findById(uid).select('targetRole learningPreferences').lean();
-    if (!careerId) {
-      const matches = await CareerMatch.find({ userId: uid })
+    const [user, matches] = await Promise.all([
+      User.findById(uid).select('targetRole learningPreferences').lean(),
+      CareerMatch.find({ userId: uid })
         .sort({ matchScore: -1, confidence: -1, _id: 1 })
-        .populate<{ careerId: { _id: mongoose.Types.ObjectId; title: string } | null }>('careerId', 'title');
+        .populate<{ careerId: { _id: mongoose.Types.ObjectId; title: string } | null }>('careerId', 'title'),
+    ]);
+    if (!careerId) {
       const target = (user?.targetRole || '').trim().toLowerCase();
-      const preferred = matches.find(m => m.careerId && m.careerId.title.toLowerCase() === target) || matches[0];
-      careerId = preferred?.careerId?._id.toString();
+      const preferredMatch = target
+        ? matches.find(m => m.careerId && m.careerId.title.toLowerCase() === target)
+        : undefined;
+      if (preferredMatch?.careerId) {
+        careerId = preferredMatch.careerId._id.toString();
+      } else if (target) {
+        const escaped = target.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const targetCareerDoc = await Career.findOne({ title: new RegExp(`^${escaped}$`, 'i') })
+          .select('_id')
+          .lean();
+        if (targetCareerDoc?._id) {
+          careerId = targetCareerDoc._id.toString();
+        }
+      }
+      if (!careerId) {
+        careerId = matches[0]?.careerId?._id.toString();
+      }
     }
-    if (!careerId) return { ...base, hasProfile: false, career: null, scoreNow: null, totalCandidates: 0, actions: [] };
+    const topMatchEntry = matches[0]?.careerId ? matches[0] : null;
+    if (!careerId) {
+      return { ...base, hasProfile: false, career: null, topMatch: null, scoreNow: null, totalCandidates: 0, actions: [] };
+    }
 
     const { skills, career, requirementKeys } = await CareerScenarioService.context(userId, careerId);
+    const topMatch =
+      topMatchEntry?.careerId && topMatchEntry.careerId._id.toString() !== career.id
+        ? {
+            id: topMatchEntry.careerId._id.toString(),
+            title: topMatchEntry.careerId.title,
+            matchScore: topMatchEntry.matchScore,
+          }
+        : null;
     if (skills.length === 0) {
-      return { ...base, hasProfile: false, career: { id: career.id, title: career.title }, scoreNow: null, totalCandidates: 0, actions: [] };
+      return { ...base, hasProfile: false, career: { id: career.id, title: career.title }, topMatch, scoreNow: null, totalCandidates: 0, actions: [] };
     }
 
     const [userSkills, projects, entries] = await Promise.all([
@@ -66,6 +95,7 @@ class NextBestActionService {
       ...base,
       hasProfile: true,
       career: { id: career.id, title: career.title },
+      topMatch,
       scoreNow: ranked.scoreNow,
       totalCandidates: ranked.actions.length,
       actions: ranked.actions.slice(0, MAX_NEXT_ACTIONS)

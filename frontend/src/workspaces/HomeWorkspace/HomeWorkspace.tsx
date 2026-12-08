@@ -91,7 +91,7 @@ export const HomeWorkspace: React.FC = () => {
 
       <Reveal className="grid gap-6 lg:grid-cols-3" stagger={0.07}>
         <RevealItem className="space-y-6 lg:col-span-2">
-          <NextStepsPanel />
+          <NextStepsPanel targetCareer={snapshot.targetRole || snapshot.targetCareer} />
           {schedule && <StudyPlanCard schedule={schedule} />}
           <CareerPathway snapshot={snapshot} />
         </RevealItem>

@@ -149,7 +149,17 @@ export function effortFact(effort: { low: number; high: number; basis: 'time lim
  */
 export async function buildNextActionFacts(uid: mongoose.Types.ObjectId, cid: mongoose.Types.ObjectId): Promise<Record<string, unknown> | null> {
   const owned = await CareerMatch.exists({ userId: uid, careerId: cid });
-  if (!owned) throw new AppError('Career match not found.', 404, 'MATCH_NOT_FOUND');
+  if (!owned) {
+    const [{ Career }, { User }] = await Promise.all([import('../../models/Career.js'), import('../../models/User.js')]);
+    const [user, career] = await Promise.all([
+      User.findById(uid).select('targetRole').lean(),
+      Career.findById(cid).select('title').lean(),
+    ]);
+    const isTarget =
+      Boolean(user?.targetRole && career?.title) &&
+      user!.targetRole!.trim().toLowerCase() === career!.title.trim().toLowerCase();
+    if (!isTarget) throw new AppError('Career match not found.', 404, 'MATCH_NOT_FOUND');
+  }
   const ranked = await NextBestActionService.forUser(uid.toString(), cid.toString());
   const top = ranked.actions[0];
   if (!ranked.hasProfile || !ranked.career || !top) return null;
