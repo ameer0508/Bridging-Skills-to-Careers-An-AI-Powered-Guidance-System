@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { BellRing, ClipboardCheck, Compass, Layers, RefreshCw, Target } from 'lucide-react';
@@ -11,6 +11,7 @@ import { PracticeProjectsPanel } from '../../features/roadmaps/components/Practi
 import { FreeResourcesPanel } from '../../features/roadmaps/components/FreeResources';
 import { phaseName } from '../../features/roadmaps/aurora/phaseName';
 import { RoadmapJourney, type ItemStatus, type JourneyItem, type JourneyPhase, type ScheduleItem } from '../../features/roadmaps/aurora/RoadmapJourney';
+import { RoadmapPathwayGraph } from '../../features/roadmaps/aurora/RoadmapPathwayGraph';
 import { careerLabApi, type AssessmentOverview } from '../../features/careerLab/careerLabApi';
 import type { CareerMatchData } from '../../features/careers/aurora/types';
 import { Notice, PageHeader, PageSkeleton, Pill, fieldClass } from '../../design/aurora/kit';
@@ -45,17 +46,25 @@ export const LearningJourneyWorkspace: React.FC = () => {
   const [focusSkill, setFocusSkill] = useState<string | null>(null);
   const [announce, setAnnounce] = useState('');
 
-  const { user } = useAuthStore();
+  const { user, fetchCurrentUser } = useAuthStore();
+  const targetContextKey = `${user?.targetCareerId ?? ''}:${user?.targetRole ?? ''}:${user?.primaryCareerDomain ?? ''}`;
+  useEffect(() => {
+    void fetchCurrentUser();
+  }, [fetchCurrentUser]);
+  useEffect(() => {
+    setSelectedCareerId(null);
+    setFocusSkill(null);
+  }, [targetContextKey]);
   const matches = useQuery<CareerMatchData[]>({
     queryKey: ['careers-for-roadmap'],
     queryFn: async () => (await apiClient.get('/careers/matches')).data.data.matches || [],
   });
   const defaultCareer = pickTargetCareer(matches.data || [], user);
-  const careerId = selectedCareerId || defaultCareer?.careerId._id || null;
+  const careerId = selectedCareerId || user?.targetCareerId || defaultCareer?.careerId._id || null;
   const career = matches.data?.find(m => m.careerId._id === careerId) ?? null;
 
   const roadmapQuery = useQuery<RoadmapResponse | null>({
-    queryKey: ['roadmap', careerId],
+    queryKey: ['roadmap', careerId, targetContextKey],
     queryFn: async () => (careerId ? (await apiClient.get(`/roadmap/${careerId}`)).data.data.roadmap : null),
     enabled: !!careerId,
   });
@@ -80,6 +89,7 @@ export const LearningJourneyWorkspace: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['careers', 'matches'] });
       queryClient.invalidateQueries({ queryKey: ['careers-for-roadmap'] });
       queryClient.invalidateQueries({ queryKey: ['career-snapshot'] });
+      queryClient.invalidateQueries({ queryKey: ['activity'] });
     },
   });
   const regenerate = useMutation({
@@ -150,11 +160,14 @@ export const LearningJourneyWorkspace: React.FC = () => {
     );
   }
 
-  const careerSelect = (matches.data?.length ?? 0) > 1 && (
+  const careerSelect = ((matches.data?.length ?? 0) > 1 || Boolean(user?.targetCareerId)) && (
     <label className="flex items-center gap-2 text-sm text-aurora-muted">
       <span className="shrink-0">Career</span>
-      <select value={careerId} onChange={e => { setSelectedCareerId(e.target.value); setFocusSkill(null); }} className={`${fieldClass} w-auto max-w-[220px]`} aria-label="Roadmap for career">
-        {matches.data!.map(m => (
+      <select value={careerId || ''} onChange={e => { setSelectedCareerId(e.target.value); setFocusSkill(null); }} className={`${fieldClass} w-auto max-w-[220px]`} aria-label="Roadmap for career">
+        {user?.targetCareerId && !matches.data?.some(m => m.careerId._id === user.targetCareerId) && (
+          <option value={user.targetCareerId}>{user.targetRole || 'Target Career'}</option>
+        )}
+        {(matches.data || []).map(m => (
           <option key={m.careerId._id} value={m.careerId._id}>{m.careerId.title}</option>
         ))}
       </select>
@@ -167,7 +180,7 @@ export const LearningJourneyWorkspace: React.FC = () => {
       <PageHeader
         eyebrow="Learning Roadmap"
         icon={<Layers className="h-7 w-7" aria-hidden="true" />}
-        title={career ? `Your path to ${career.careerId.title}` : 'Your learning path'}
+        title={career ? `Your path to ${career.careerId.title}` : user?.targetRole ? `Your path to ${user.targetRole}` : 'Your learning path'}
         lead="Phases are ordered from the skills you are missing most. Progress moves only when you mark items yourself; opening a resource never marks anything."
         actions={
           <>
@@ -230,7 +243,18 @@ export const LearningJourneyWorkspace: React.FC = () => {
           </EmptyNote>
         </section>
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-12">
+        <>
+          <RoadmapPathwayGraph
+            careerTitle={career?.careerId.title || user?.targetRole || 'Target Career'}
+            progressPercentage={progress}
+            phases={phases}
+            schedule={scheduleMap}
+            verifiedSkills={new Set((checks.data?.skills ?? []).filter(s => s.verified).map(s => s.skill))}
+            focusSkill={focusSkill}
+            busyItem={updateItem.isPending ? updateItem.variables?.itemId ?? null : null}
+            onStatus={status}
+          />
+          <div className="grid items-start gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-8">
             {gaps.length > 0 && (
               <section className={cardClass} aria-labelledby="gaps-heading" data-testid="roadmap-gaps">
@@ -300,6 +324,7 @@ export const LearningJourneyWorkspace: React.FC = () => {
             </section>
           </aside>
         </div>
+        </>
       )}
 
       {phases.length > 0 && <StudyPlanPanel careerId={careerId} />}

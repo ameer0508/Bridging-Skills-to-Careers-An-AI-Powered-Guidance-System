@@ -1,7 +1,6 @@
 import mongoose, { Schema, Document, Model, Types } from 'mongoose';
 import { LearningResource, type ILearningResource } from '../models/LearningResource.js';
 import CareerScenarioService from './CareerScenarioService.js';
-import { CareerMatch } from '../models/CareerMatch.js';
 import { AppError } from '../middlewares/errorHandler.js';
 
 /**
@@ -78,8 +77,9 @@ class LearningResourceService {
 
     let careerId = requestedCareerId;
     if (!careerId) {
-      const top = await CareerMatch.findOne({ userId: new mongoose.Types.ObjectId(userId) }).sort({ matchScore: -1, confidence: -1, _id: 1 });
-      careerId = top?.careerId.toString();
+      const { resolveTargetCareer } = await import('../utils/targetCareerResolver.js');
+      const resolved = await resolveTargetCareer(userId);
+      careerId = resolved.careerId || undefined;
     }
     if (!careerId) {
       return { hasProfile: false, career: null, groups: [], withoutResources: [] as string[], coverage: { gapSkills: 0, withResources: 0 }, catalogue: catalogueInfo, note: RESOURCE_NOTE };

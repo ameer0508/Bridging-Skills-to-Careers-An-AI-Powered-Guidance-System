@@ -44,11 +44,11 @@ def _int_env(name: str, default: int, low: int, high: int) -> int:
 
 def limits() -> Dict[str, int]:
     return {
-        "maxPages": _int_env("OCR_MAX_PAGES", 5, 1, 20),
-        "dpi": _int_env("OCR_DPI", 300, 100, 400),
+        "maxPages": _int_env("OCR_MAX_PAGES", 8, 1, 20),
+        "dpi": _int_env("OCR_DPI", 150, 100, 400),
         "maxPixels": _int_env("OCR_MAX_PIXELS", 25_000_000, 1_000_000, 60_000_000),
-        "pageSeconds": _int_env("OCR_PAGE_SECONDS", 45, 5, 180),
-        "totalSeconds": _int_env("OCR_TOTAL_SECONDS", 120, 10, 600),
+        "pageSeconds": _int_env("OCR_PAGE_SECONDS", 20, 5, 180),
+        "totalSeconds": _int_env("OCR_TOTAL_SECONDS", 60, 10, 600),
     }
 
 

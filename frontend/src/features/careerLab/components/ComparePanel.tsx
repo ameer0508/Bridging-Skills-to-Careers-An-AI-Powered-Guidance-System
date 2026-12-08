@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { Ring } from '../../../design/aurora/ui';
 import { careerLabApi, type CareerOption, type CompareResult } from '../careerLabApi';
-import { EmptyState, ErrorNote, Note, SkillChips } from '../../../design/aurora/labUi';
+import { EmptyState, ErrorNote, SkillChips } from '../../../design/aurora/labUi';
 import { errorText, formatDate, labelClass, panelClass, primaryButton } from '../../../design/aurora/labStyles';
 
 interface ComparePanelProps {
@@ -210,12 +210,6 @@ export const ComparePanel: React.FC<ComparePanelProps> = ({ careers }) => {
               </tbody>
             </table>
           </div>
-          <Note testId="compare-effort-note">{result.effortNote}</Note>
-          <Note testId="compare-market-note">{result.marketData.reason} {result.marketData.note}</Note>
-          <Note testId="compare-live-note">
-            {result.liveListings.scope} {result.liveListings.note} Source:{' '}
-            <a href="https://onjob.io/for-job-boards/" target="_blank" rel="noopener noreferrer" className="underline">OnJob.io jobs feed licence</a>.
-          </Note>
         </div>
       )}
     </section>

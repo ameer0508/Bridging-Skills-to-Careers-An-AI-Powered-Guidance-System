@@ -1,107 +1,220 @@
 import React, { useState } from 'react';
-import { Card, CardHeader, CardBody } from '../../../components/base/Card';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bell, CheckCircle2, Mail, Send } from 'lucide-react';
+import apiClient from '../../../lib/axios';
 import { Switch } from '../../../components/base/Switch';
 
-interface NotificationState {
+export interface NotificationState {
   emailAlerts: boolean;
   careerDigest: boolean;
   roadmapReminders: boolean;
   aiTips: boolean;
 }
 
-const STORAGE_KEY = 'skillbridge-notifications';
+interface DeliveryLogItem {
+  _id: string;
+  category: string;
+  subject: string;
+  status: string;
+  providerMessageId?: string;
+  error?: string;
+  createdAt: string;
+}
 
-const getInitialState = (): NotificationState => {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      return JSON.parse(saved);
-    }
-  } catch {
-    // Fallback to default
-  }
-  return {
+interface NotificationSettingsResponse {
+  preferences: NotificationState;
+  email: string;
+  configured: boolean;
+  fromAddressConfigured: boolean;
+  provider: string;
+  recentDeliveries: DeliveryLogItem[];
+}
+
+export const NotificationPreferences: React.FC = () => {
+  const queryClient = useQueryClient();
+  const [testResult, setTestResult] = useState<{ status: string; error?: string; providerMessageId?: string } | null>(null);
+
+  const settingsQuery = useQuery<NotificationSettingsResponse>({
+    queryKey: ['notification-settings'],
+    queryFn: async () => (await apiClient.get('/users/me/notifications/settings')).data.data,
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: async (next: NotificationState) =>
+      (await apiClient.put('/users/me/notifications/settings', next)).data.data.preferences as NotificationState,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notification-settings'] });
+    },
+  });
+
+  const testMutation = useMutation({
+    mutationFn: async () => (await apiClient.post('/users/me/notifications/test', {})).data.data,
+    onSuccess: data => {
+      setTestResult(data);
+      queryClient.invalidateQueries({ queryKey: ['notification-settings'] });
+    },
+    onError: (err: unknown) => {
+      setTestResult({
+        status: 'failed',
+        error: (err as { message?: string })?.message || 'Could not send test email.',
+      });
+    },
+  });
+
+  const prefs: NotificationState = settingsQuery.data?.preferences ?? {
     emailAlerts: true,
     careerDigest: true,
     roadmapReminders: true,
     aiTips: false,
   };
-};
 
-export const NotificationPreferences: React.FC = () => {
-  const [prefs, setPrefs] = useState<NotificationState>(getInitialState);
-
-  const togglePref = (key: keyof NotificationState, value: boolean) => {
-    const updated = { ...prefs, [key]: value };
-    setPrefs(updated);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // Storage full or unavailable
-    }
+  const togglePref = (key: keyof NotificationState, val: boolean) => {
+    const next = { ...prefs, [key]: val };
+    updateMutation.mutate(next);
   };
 
-  const { emailAlerts, careerDigest, roadmapReminders, aiTips } = prefs;
+  const configured = settingsQuery.data?.configured ?? false;
 
   return (
-    <Card variant="default">
-      <CardHeader>
-        <h3 className="text-base font-bold font-display text-aurora-ink">
-          Notification Preferences
-        </h3>
-      </CardHeader>
-
-      <CardBody className="space-y-4">
-        <div className="flex items-center justify-between p-3 bg-[var(--color-bg-surface-sunken)] border border-aurora-line rounded-2xl">
-          <div>
-            <span className="text-xs font-bold text-aurora-ink block">
-              Email System Alerts
-            </span>
-            <span className="text-[10px] text-aurora-muted block">
-              Important account security and parse status updates
-            </span>
+    <div
+      className="bg-white border border-aurora-line rounded-[28px] p-5 sm:p-6 shadow-aurora-sm flex flex-col gap-4"
+      data-testid="notification-preferences"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <div className="p-2 rounded-lg bg-aurora-violet/10 border border-aurora-violet/20 text-aurora-violet">
+            <Bell className="w-4 h-4" />
           </div>
-          <Switch aria-label="Security and system alerts" checked={emailAlerts} onChange={e => togglePref('emailAlerts', e.target.checked)} />
+          <div>
+            <h4 className="text-base font-bold text-aurora-ink">Recommendation &amp; Notification Rules</h4>
+            <p className="text-xs text-aurora-muted">
+              Real email delivery via Resend to {settingsQuery.data?.email || 'your account email'}.
+            </p>
+          </div>
         </div>
 
-        <div className="flex items-center justify-between p-3 bg-[var(--color-bg-surface-sunken)] border border-aurora-line rounded-2xl">
-          <div>
-            <span className="text-xs font-bold text-aurora-ink block">
-              Career Alignment Digest
-            </span>
-            <span className="text-[10px] text-aurora-muted block">
-              Weekly notifications when new career matches or fit score recalculations occur
-            </span>
+        <span
+          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+            configured
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-amber-50 border-amber-200 text-amber-800'
+          }`}
+        >
+          <Mail className="w-3.5 h-3.5" />
+          {configured ? 'Resend Configured' : 'Resend Key Not Configured'}
+        </span>
+      </div>
+
+      {!configured && (
+        <p className="text-xs text-aurora-muted rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2">
+          Email sending is currently inactive because <code>RESEND_API_KEY</code> is not set on the server. Your preferences are still saved and ready.
+        </p>
+      )}
+
+      <div className="space-y-3 pt-1">
+        <div className="flex items-center justify-between p-3 rounded-xl bg-aurora-canvas/50 border border-aurora-line">
+          <div className="pr-3">
+            <p className="text-sm font-semibold text-aurora-ink">Email System Alerts</p>
+            <p className="text-xs text-aurora-muted">Account security alerts and resume parsing completion notifications</p>
           </div>
-          <Switch aria-label="Career alignment digest" checked={careerDigest} onChange={e => togglePref('careerDigest', e.target.checked)} />
+          <Switch
+            checked={prefs.emailAlerts}
+            onChange={(e) => togglePref('emailAlerts', e.target.checked)}
+            aria-label="Security and system alerts"
+          />
         </div>
 
-        <div className="flex items-center justify-between p-3 bg-[var(--color-bg-surface-sunken)] border border-aurora-line rounded-2xl">
-          <div>
-            <span className="text-xs font-bold text-aurora-ink block">
-              Roadmap Progress Reminders
-            </span>
-            <span className="text-[10px] text-aurora-muted block">
-              Reminders to complete milestone action items in your active learning roadmap
-            </span>
+        <div className="flex items-center justify-between p-3 rounded-xl bg-aurora-canvas/50 border border-aurora-line">
+          <div className="pr-3">
+            <p className="text-sm font-semibold text-aurora-ink">Career Alignment Digest</p>
+            <p className="text-xs text-aurora-muted">Weekly digest of new matched jobs and skill fit score recalibrations</p>
           </div>
-          <Switch aria-label="Roadmap milestone reminders" checked={roadmapReminders} onChange={e => togglePref('roadmapReminders', e.target.checked)} />
+          <Switch
+            checked={prefs.careerDigest}
+            onChange={(e) => togglePref('careerDigest', e.target.checked)}
+            aria-label="Career alignment digest"
+          />
         </div>
 
-        <div className="flex items-center justify-between p-3 bg-[var(--color-bg-surface-sunken)] border border-aurora-line rounded-2xl">
-          <div>
-            <span className="text-xs font-bold text-aurora-ink block">
-              AI Advisory Insights
-            </span>
-            <span className="text-[10px] text-aurora-muted block">
-              Proactive AI career advice and skill gap notifications
-            </span>
+        <div className="flex items-center justify-between p-3 rounded-xl bg-aurora-canvas/50 border border-aurora-line">
+          <div className="pr-3">
+            <p className="text-sm font-semibold text-aurora-ink">Roadmap Progress Reminders</p>
+            <p className="text-xs text-aurora-muted">Updates on pending learning milestones and curriculum tasks</p>
           </div>
-          <Switch aria-label="AI advisory insights" checked={aiTips} onChange={e => togglePref('aiTips', e.target.checked)} />
+          <Switch
+            checked={prefs.roadmapReminders}
+            onChange={(e) => togglePref('roadmapReminders', e.target.checked)}
+            aria-label="Roadmap milestone reminders"
+          />
         </div>
-      </CardBody>
-    </Card>
+
+        <div className="flex items-center justify-between p-3 rounded-xl bg-aurora-canvas/50 border border-aurora-line">
+          <div className="pr-3">
+            <p className="text-sm font-semibold text-aurora-ink">AI Advisory Insights</p>
+            <p className="text-xs text-aurora-muted">Proactive gap-closing insights and target-role recommendations</p>
+          </div>
+          <Switch
+            checked={prefs.aiTips}
+            onChange={(e) => togglePref('aiTips', e.target.checked)}
+            aria-label="AI advisory insights"
+          />
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-aurora-line">
+        <button
+          type="button"
+          disabled={testMutation.isPending}
+          onClick={() => {
+            setTestResult(null);
+            testMutation.mutate();
+          }}
+          data-testid="send-test-email-btn"
+          className="inline-flex items-center gap-2 rounded-xl border border-aurora-line bg-aurora-canvas px-4 py-2 text-xs font-semibold text-aurora-ink hover:border-aurora-violet/40 hover:text-aurora-violet disabled:opacity-50 cursor-pointer"
+        >
+          <Send className="w-3.5 h-3.5" />
+          {testMutation.isPending ? 'Sending test email...' : 'Send test email'}
+        </button>
+
+        {testResult && (
+          <span
+            data-testid="test-email-status"
+            className={`inline-flex items-center gap-1.5 text-xs font-medium ${
+              testResult.status === 'delivered' || testResult.status === 'accepted'
+                ? 'text-emerald-700'
+                : 'text-amber-700'
+            }`}
+          >
+            {testResult.status === 'delivered' ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5" /> Delivered to inbox (ID: {testResult.providerMessageId})
+              </>
+            ) : testResult.status === 'accepted' ? (
+              <>
+                <CheckCircle2 className="w-3.5 h-3.5" /> Accepted by Resend for delivery (ID: {testResult.providerMessageId})
+              </>
+            ) : (
+              testResult.error || `Status: ${testResult.status}`
+            )}
+          </span>
+        )}
+      </div>
+
+      {settingsQuery.data?.recentDeliveries && settingsQuery.data.recentDeliveries.length > 0 && (
+        <div className="pt-2 border-t border-aurora-line space-y-1.5" data-testid="recent-email-deliveries">
+          <p className="text-xs font-semibold text-aurora-muted">Recent notification attempts</p>
+          <ul className="space-y-1">
+            {settingsQuery.data.recentDeliveries.slice(0, 4).map(item => (
+              <li key={item._id} className="flex flex-wrap items-center justify-between gap-2 text-xs text-aurora-muted">
+                <span className="truncate max-w-xs text-aurora-ink font-medium">{item.subject}</span>
+                <span className="rounded-full border border-aurora-line px-2 py-0.5 text-[11px] font-semibold">
+                  {item.status}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
   );
 };
-
-NotificationPreferences.displayName = 'NotificationPreferences';

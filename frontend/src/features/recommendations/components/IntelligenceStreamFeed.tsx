@@ -1,4 +1,5 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   CheckCircle2,
   Bookmark,
@@ -13,6 +14,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { getSafeActionTarget } from '../../../lib/actionLinks';
 
 export interface IRecommendation {
   _id: string;
@@ -48,6 +50,7 @@ export const IntelligenceStreamFeed: React.FC<IntelligenceStreamFeedProps> = ({
   onUpdateStatus,
   onInspect,
 }) => {
+  const navigate = useNavigate();
   if (recommendations.length === 0) {
     return (
       <div className="rounded-3xl border border-aurora-line bg-aurora-canvas/60 p-12 text-center space-y-4">
@@ -244,17 +247,35 @@ export const IntelligenceStreamFeed: React.FC<IntelligenceStreamFeedProps> = ({
 
                   {/* Primary Trigger: Mark Complete or Launch Action */}
                   <div className="flex items-center gap-2">
-                    {rec.actionLink && (
-                      <a
-                        href={rec.actionLink}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="p-2 rounded-xl bg-aurora-violet/[0.06] hover:bg-aurora-violet/[0.06] border border-aurora-violet/25 text-aurora-violet transition-colors"
-                        title="Open Resource URL"
-                      >
-                        <ArrowUpRight className="w-4 h-4" />
-                      </a>
-                    )}
+                    {(() => {
+                      const target = getSafeActionTarget(rec.actionLink);
+                      if (target.kind === 'external') {
+                        return (
+                          <a
+                            href={target.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="p-2 rounded-xl bg-aurora-violet/[0.06] hover:bg-aurora-violet/[0.12] border border-aurora-violet/25 text-aurora-violet transition-colors"
+                            title="Launch Official Resource"
+                          >
+                            <ArrowUpRight className="w-4 h-4" />
+                          </a>
+                        );
+                      }
+                      if (target.kind === 'internal') {
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => navigate(target.to)}
+                            className="p-2 rounded-xl bg-aurora-violet/[0.06] hover:bg-aurora-violet/[0.12] border border-aurora-violet/25 text-aurora-violet transition-colors cursor-pointer"
+                            title="Open Workspace Step"
+                          >
+                            <ArrowUpRight className="w-4 h-4" />
+                          </button>
+                        );
+                      }
+                      return null;
+                    })()}
 
                     {rec.status !== 'completed' ? (
                       <button

@@ -21,14 +21,22 @@ export interface IParsedProject {
   description?: IExtractedEntity | null;
   technologies?: IExtractedEntity[];
   contributions?: IExtractedEntity[];
+  outcomes?: IExtractedEntity[];
+  projectUrl?: IExtractedEntity | null;
+  duration?: IExtractedEntity | null;
 }
 
 export interface IParsedEducation {
   institution?: IExtractedEntity | null;
   degree?: IExtractedEntity | null;
   branch?: IExtractedEntity | null;
+  startYear?: IExtractedEntity | null;
   endYear?: IExtractedEntity | null;
   gpa?: IExtractedEntity | null;
+  gradeValue?: IExtractedEntity | null;
+  gradeType?: string | null;
+  gradeScale?: string | null;
+  originalGradeText?: string | null;
 }
 
 export interface ISectionHealth {

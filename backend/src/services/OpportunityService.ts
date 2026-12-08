@@ -6,12 +6,12 @@ import {
   OpportunityProviderHealth,
   OpportunitySearchMeta,
 } from './opportunities/OpportunityProvider.js';
+import HimalayasProvider from './opportunities/HimalayasProvider.js';
 import JSearchProvider from './opportunities/JSearchProvider.js';
 import mongoose from 'mongoose';
 import UserSkill from '../models/UserSkill.js';
 import { buildUserSkillIndex, SkillEvidenceMatch } from '../utils/skillMatching.js';
 import { extractJobRequirements, matchOpportunity } from './opportunities/OpportunityMatcher.js';
-import CareerMatch from '../models/CareerMatch.js';
 import SavedOpportunity, { ApplicationStatus, ISavedOpportunity } from '../models/SavedOpportunity.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { listingFreshness, providerDailyLimit, ProviderDailyQuota, repostKey, type ListingFreshnessStatus } from './opportunities/freshness.js';
@@ -117,9 +117,10 @@ class OpportunityService {
     userId: string,
     query: OpportunitySearchQuery
   ): Promise<{ opportunities: EnrichedOpportunity[]; providerHealth: OpportunityProviderHealth; meta: OpportunitySearchMeta }> {
-    const health = await this.provider.healthCheck();
+    const activeProvider = query.provider === 'himalayas' ? HimalayasProvider : this.provider;
+    const health = await activeProvider.healthCheck();
     const page = query.page && query.page > 0 ? query.page : 1;
-    const limit = Math.min(50, Math.max(1, query.limit || 10));
+    const limit = Math.min(50, Math.max(1, query.limit || (query.provider === 'himalayas' ? 20 : 10)));
 
     // Candidate evidence: the user's skills, locked target role, and experience level
     let userSkillIndex = new Map<string, SkillEvidenceMatch>();
@@ -131,11 +132,12 @@ class OpportunityService {
         userSkillIndex = await this.loadUserSkillIndex(userId);
 
         const { default: User } = await import('../models/User.js');
-        const userDoc = await User.findById(userObjId).select('targetRole experienceLevel').lean();
+        const userDoc = await User.findById(userObjId).select('targetRole targetCareerId experienceLevel').lean();
         if (userDoc?.experienceLevel) candidateExperienceLevel = userDoc.experienceLevel;
 
-        const topCareerMatch = await CareerMatch.findOne({ userId: userObjId }).sort({ matchScore: -1, confidence: -1, _id: 1 }).populate<{ careerId: { title: string } }>('careerId');
-        targetTitle = userDoc?.targetRole || topCareerMatch?.careerId?.title || '';
+        const { resolveTargetCareer } = await import('../utils/targetCareerResolver.js');
+        const resolved = await resolveTargetCareer(userId);
+        targetTitle = resolved.title || userDoc?.targetRole || '';
       } catch {
         // Without candidate evidence, postings are returned unscored (never with an invented score)
       }
@@ -143,7 +145,7 @@ class OpportunityService {
 
     // With no keywords the search is for the user's own best-matching career, if they have one
     const searchKeyword = (query.keywords || targetTitle || '').trim();
-    const cacheKey = `${searchKeyword}_${query.location || 'all'}_${page}_${query.datePosted || 'all'}`.toLowerCase();
+    const cacheKey = `${activeProvider.name}_${searchKeyword}_${query.country || query.location || 'all'}_${String(query.worldwide ?? '')}_${query.employmentType || ''}_${query.seniority || ''}_${query.sort || ''}_${query.cursor || page}_${query.datePosted || 'all'}`.toLowerCase();
     const cached = this.cache.get(cacheKey);
     const fromCache = Boolean(cached && Date.now() - cached.timestamp < this.CACHE_TTL_MS);
 
@@ -171,19 +173,19 @@ class OpportunityService {
         const status = this.quota.status();
         return {
           opportunities: [],
-          providerHealth: { status: 'UP', provider: this.provider.name, message: `Today's limit of ${status.limit} job searches has been reached. New searches are possible after ${status.resetsAt}.` },
+          providerHealth: { status: 'UP', provider: activeProvider.name, message: `Today's limit of ${status.limit} job searches has been reached. New searches are possible after ${status.resetsAt}.` },
           meta: { ...emptyMeta(page, limit), unavailableReason: 'quota_exhausted', providerQuota: status },
         };
       }
     } else {
       let fetched: CanonicalOpportunity[];
       try {
-        fetched = await this.provider.search({ ...query, keywords: searchKeyword, page });
+        fetched = await activeProvider.search({ ...query, keywords: searchKeyword, page, limit });
       } catch (err: unknown) {
         const errorMsg = err instanceof Error ? err.message : 'External opportunity provider request failed';
         return {
           opportunities: [],
-          providerHealth: { status: 'DOWN', provider: this.provider.name, message: errorMsg },
+          providerHealth: { status: 'DOWN', provider: activeProvider.name, message: errorMsg },
           meta: { ...emptyMeta(page, limit), unavailableReason: 'provider_error', providerQuota: live ? this.quota.status() : null },
         };
       }
@@ -258,6 +260,16 @@ class OpportunityService {
         stale,
         freshness: countFreshness(sorted.slice(0, limit)),
         providerQuota: live ? this.quota.status() : null,
+        ...(activeProvider.name === 'himalayas'
+          ? {
+              nextCursor: HimalayasProvider.lastNextCursor,
+              attribution: {
+                name: 'Himalayas',
+                url: 'https://himalayas.app/jobs',
+                scopeNote: 'Remote & worldwide-friendly positions from Himalayas. Individual listings open on Himalayas.',
+              },
+            }
+          : {}),
       },
     };
   }

@@ -32,11 +32,11 @@ export class RoadmapEngine {
   /**
    * Generates or regenerates an adaptive learning roadmap for a user targeting a specific career.
    */
-  public generateRoadmap(userId: string, careerId: string): Promise<void> {
-    return withUserLock(`roadmap:${userId}:${careerId}`, () => this.runGeneration(userId, careerId));
+  public generateRoadmap(userId: string, careerId: string, contextFingerprint?: string): Promise<void> {
+    return withUserLock(`roadmap:${userId}:${careerId}`, () => this.runGeneration(userId, careerId, contextFingerprint));
   }
 
-  private async runGeneration(userId: string, careerId: string): Promise<void> {
+  private async runGeneration(userId: string, careerId: string, contextFingerprint?: string): Promise<void> {
     try {
       logger.info(`Generating roadmap for user ${userId} and career ${careerId}`);
 
@@ -112,6 +112,7 @@ export class RoadmapEngine {
             status: previous?.status ?? 'not_started',
             startedAt: previous?.startedAt,
             completedAt: previous?.completedAt,
+            outdated: false,
             targetSkill: rec.targetSkill as string,
             actionLink: (rec.actionLink as string) || ''
           };
@@ -148,6 +149,7 @@ export class RoadmapEngine {
           continue;
         }
         const kept = ((item as unknown as { toObject?: () => IRoadmapItem }).toObject?.() ?? { ...item }) as IRoadmapItem;
+        kept.outdated = true;
         let phase = phases.find(p => p.order === previousPhaseOrder.get(title)) || phases[phases.length - 1];
         if (!phase) {
           phase = { title: 'Completed earlier', order: 1, objective: 'Work you did before the roadmap was last updated.', skillsGained: [], items: [] };
@@ -178,6 +180,9 @@ export class RoadmapEngine {
         existingRoadmap.phases = phases;
         existingRoadmap.progressPercentage = progressPercentage;
         existingRoadmap.status = progressPercentage === 100 ? 'completed' : 'active';
+        if (contextFingerprint !== undefined) {
+          existingRoadmap.contextFingerprint = contextFingerprint;
+        }
         await existingRoadmap.save();
         finalRoadmapId = existingRoadmap._id;
 
@@ -194,7 +199,8 @@ export class RoadmapEngine {
           userId: new mongoose.Types.ObjectId(userId),
           careerId: new mongoose.Types.ObjectId(careerId),
           phases,
-          progressPercentage
+          progressPercentage,
+          contextFingerprint: contextFingerprint || ''
         });
         finalRoadmapId = newRoadmap._id;
 

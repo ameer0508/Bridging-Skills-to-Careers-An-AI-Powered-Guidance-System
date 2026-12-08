@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { Bell, LogOut, Menu, Search, Sparkles, Target, User } from 'lucide-react';
+import { Bell, LogOut, Menu, Search, Sparkles, Target, User, UserCog, UserPlus } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useAuthStore } from '../../store/authStore';
 import { Avatar } from '../../components/base/Avatar';
@@ -10,6 +10,7 @@ import apiClient from '../../lib/axios';
 export interface TopBarProps {
   onOpenMobileSidebar?: () => void;
   onOpenCommandPalette?: () => void;
+  onOpenOnboarding?: () => void;
 }
 
 /** Page names, grouped as in the sidebar. */
@@ -28,7 +29,6 @@ const ROUTE_TITLES: Record<string, { title: string; group: string }> = {
   '/activity': { title: 'Learning Activity', group: 'Learn & build' },
   '/portfolio': { title: 'Portfolio', group: 'Learn & build' },
   '/exams': { title: 'Exam Practice', group: 'Learn & build' },
-  '/analytics': { title: 'Progress Analytics', group: 'Learn & build' },
   '/interview-agent': { title: 'Interview Prep', group: 'Practice & apply' },
   '/interviews': { title: 'Interviews', group: 'Practice & apply' },
   '/job-agent': { title: 'Job Search', group: 'Practice & apply' },
@@ -36,9 +36,6 @@ const ROUTE_TITLES: Record<string, { title: string; group: string }> = {
   '/applications': { title: 'Applications', group: 'Practice & apply' },
   '/application-outcomes': { title: 'Application Outcomes', group: 'Practice & apply' },
   '/employer-postings': { title: 'Employer Postings', group: 'Practice & apply' },
-  '/orchestrator': { title: 'Agent Orchestrator', group: 'Practice & apply' },
-  '/market': { title: 'Market Evidence', group: 'Market' },
-  '/market/salaries': { title: 'Salary Insights', group: 'Market' },
   '/ai-observability': { title: 'AI Observability', group: 'Administration' },
   '/profile': { title: 'Profile & Settings', group: 'Account' },
   '/settings': { title: 'Settings', group: 'Account' },
@@ -50,7 +47,7 @@ const titleFor = (path: string) =>
 const iconButton =
   'relative inline-flex h-10 w-10 items-center justify-center rounded-full text-aurora-muted transition-colors hover:bg-white hover:text-aurora-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-violet';
 
-export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenCommandPalette }) => {
+export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenCommandPalette, onOpenOnboarding }) => {
   const location = useLocation();
   const navigate = useNavigate();
   const reduce = useReducedMotion();
@@ -81,7 +78,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenComma
   }, [menuOpen]);
 
   return (
-    <header className="sb-aurora sticky top-0 z-30 flex h-[72px] shrink-0 items-center justify-between gap-3 border-b border-aurora-line/70 bg-aurora-canvas/80 px-4 backdrop-blur-xl md:px-6">
+    <header className="sb-aurora aurora-glass sticky top-0 z-30 flex h-[72px] shrink-0 items-center justify-between gap-3 border-b px-4 md:px-6">
       <div className="flex min-w-0 items-center gap-2">
         <button type="button" onClick={onOpenMobileSidebar} aria-label="Open navigation" className={`${iconButton} lg:hidden`}>
           <Menu className="h-5 w-5" aria-hidden />
@@ -106,6 +103,25 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenComma
         <button type="button" onClick={onOpenCommandPalette} aria-label="Search pages" className={`${iconButton} md:hidden`}>
           <Search className="h-[18px] w-[18px]" aria-hidden />
         </button>
+        {onOpenOnboarding && (
+          <button
+            type="button"
+            onClick={onOpenOnboarding}
+            data-testid="reopen-onboarding-btn"
+            aria-label={user?.onboardingCompleted ? 'Update career profile' : 'Complete your career profile'}
+            title={user?.onboardingCompleted ? 'Update career profile' : 'Complete your career profile'}
+            className={`${iconButton} ${!user?.onboardingCompleted ? 'border-aurora-violet/40 text-aurora-violet bg-aurora-violet/5' : ''}`}
+          >
+            {user?.onboardingCompleted ? (
+              <UserCog className="h-[18px] w-[18px]" aria-hidden />
+            ) : (
+              <UserPlus className="h-[18px] w-[18px]" aria-hidden />
+            )}
+            {!user?.onboardingCompleted && (
+              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-amber-500 ring-2 ring-aurora-canvas" />
+            )}
+          </button>
+        )}
         <Link
           to="/ai"
           className="hidden h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-white shadow-aurora-md transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aurora-violet focus-visible:ring-offset-2 [background:var(--aurora-gradient-action)] sm:inline-flex"

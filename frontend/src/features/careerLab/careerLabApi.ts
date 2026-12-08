@@ -143,6 +143,30 @@ export interface SkillFreshness {
   revalidationSuggested: boolean;
 }
 
+export interface RoleSkillVerificationItem {
+  skill: string;
+  importance: 'required' | 'preferred' | string;
+  category: string;
+  verificationStatus: 'verified' | 'user_stated' | 'insufficient' | 'missing';
+  evidenceScore: number;
+  evidenceSummary: string;
+  assessableSkill: string | null;
+  actions: Array<{ label: string; kind: 'assessment' | 'route'; target: string }>;
+}
+
+export interface VerifySkillsContextResponse {
+  hasCareerContext: boolean;
+  targetCareer: { id: string; title: string; domain: string } | null;
+  summary: {
+    total: number;
+    verified: number;
+    userStated: number;
+    insufficient: number;
+    missing: number;
+  };
+  skills: RoleSkillVerificationItem[];
+}
+
 export interface FreshnessResult {
   skills: SkillFreshness[];
   summary: Record<FreshnessStatus | 'total', number>;
@@ -262,6 +286,7 @@ export const careerLabApi = {
   revalidate: async (userSkillId: string, note?: string): Promise<SkillFreshness> =>
     (await apiClient.post(`/skills/${userSkillId}/revalidate`, { note: note || undefined })).data.data.skill,
   assessments: async (): Promise<AssessmentOverview> => (await apiClient.get('/skills/assessments')).data.data,
+  verifySkillsContext: async (): Promise<VerifySkillsContextResponse> => (await apiClient.get('/skills/assessments/context')).data.data,
   startAssessment: async (skill: string): Promise<AssessmentAttempt> => (await apiClient.post('/skills/assessments', { skill })).data.data.attempt,
   submitAssessment: async (attemptId: string, answers: Array<number | null>): Promise<AssessmentResult> =>
     (await apiClient.post(`/skills/assessments/${attemptId}/submit`, { answers })).data.data,

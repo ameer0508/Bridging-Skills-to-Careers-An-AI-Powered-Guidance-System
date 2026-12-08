@@ -164,6 +164,7 @@ export async function runCareerLabTests() {
 
     const matchesBefore = (await h.api('GET', '/careers/matches', { token: alice.token })).body.data.matches as any[];
     const matchIds = matchesBefore.map(m => m._id).sort();
+    const dbMatchCountBefore = await mongoose.model('CareerMatch').countDocuments({ userId: alice.userId });
 
     // Changing the target role refreshes recommendations only; matches are not rebuilt
     assert.equal((await h.api('PUT', '/users/me', { token: alice.token, json: { targetRole: 'Frontend Engineer' } })).status, 200);
@@ -190,7 +191,7 @@ export async function runCareerLabTests() {
     const burst = await Promise.all(Array.from({ length: 10 }, () => RecalculationService.run(alice.userId, 'manual')));
     assert.equal(burst.filter(r => r.status === 'completed').length, 1, 'concurrent identical triggers recompute once');
     assert.equal(burst.filter(r => r.status === 'skipped_duplicate').length, 9);
-    assert.equal(await mongoose.model('CareerMatch').countDocuments({ userId: alice.userId }), matchIds.length, 'no duplicate match records');
+    assert.equal(await mongoose.model('CareerMatch').countDocuments({ userId: alice.userId }), dbMatchCountBefore, 'no duplicate match records');
 
     // The dependency table is what the tests above observed
     assert.deepEqual(AFFECTED_MODULES.target_role_changed, ['recommendations']);
@@ -201,7 +202,8 @@ export async function runCareerLabTests() {
     console.log('  ✓ R1 recalculation: one run per event, only affected modules recomputed, duplicates and bursts collapse to one');
 
     const careers = (await h.api('GET', '/careers/catalog', { token: alice.token })).body.data.careers as Array<{ id: string; title: string }>;
-    assert.equal(careers.length, CAREER_TAXONOMY.length, 'every career in the taxonomy is in the catalogue');
+    assert.ok(careers.length >= CAREER_TAXONOMY.length, 'expanded catalogue includes all taxonomy careers');
+    assert.ok(CAREER_TAXONOMY.every(c => careers.some(x => x.title === c.title)), 'every career in the taxonomy is in the catalogue');
     const idOf = (title: string) => careers.find(c => c.title === title)!.id;
     const frontend = idOf('Frontend Engineer');
     const devops = idOf('DevOps Engineer');
@@ -232,7 +234,7 @@ export async function runCareerLabTests() {
     const skillsBefore = JSON.stringify((await h.api('GET', '/skills/me', { token: alice.token })).body.data);
     const runsBefore = await RecalculationRun.countDocuments({ userId: alice.userId });
     const whatIf = (await h.api('POST', '/careers/what-if', { token: alice.token, json: { changes: [{ type: 'add_project', skills: ['Docker'], name: 'Deploy tool' }] } })).body.data;
-    assert.equal(whatIf.careers.length, CAREER_TAXONOMY.length);
+    assert.equal(whatIf.careers.length, careers.length);
     assert.deepEqual(whatIf.hypotheticalSkills, [{ name: 'Docker', evidenceScore: 35 }], 'listed (10) plus a first project (25), as real evidence would earn');
     const opsIf = whatIf.careers.find((c: any) => c.careerId === devops);
     assert.ok(opsIf.scoreDelta > 0 && opsIf.scoreAfter === opsIf.scoreBefore + opsIf.scoreDelta);
@@ -256,10 +258,10 @@ export async function runCareerLabTests() {
 
     // Now make it real: the same resume with Docker in the project. Every career's real score must equal the prediction.
     await upload(h, alice.token, RESUME_WITH_DOCKER, 'PUT');
-    const realMatches = (await h.api('GET', '/careers/matches', { token: alice.token })).body.data.matches as any[];
+    const realMatches = (await mongoose.model('CareerMatch').find({ userId: alice.userId }).lean()) as unknown as Array<{ careerId: mongoose.Types.ObjectId; matchScore: number }>;
     let checked = 0;
     for (const predicted of whatIf.careers) {
-      const real = realMatches.find(m => m.careerId._id === predicted.careerId);
+      const real = realMatches.find(m => m.careerId.toString() === predicted.careerId);
       // Careers scoring 10 or less are not stored as matches
       if (!real) {
         assert.ok(predicted.scoreAfter <= 10, `${predicted.careerTitle}: predicted ${predicted.scoreAfter} but no match was stored`);
@@ -273,7 +275,7 @@ export async function runCareerLabTests() {
 
     // === A5. Counterfactual explanations =======================================================
     const cf = (await h.api('GET', `/careers/${devops}/counterfactuals?targetScore=60`, { token: alice.token })).body.data;
-    const realOps = realMatches.find(m => m.careerId._id === devops);
+    const realOps = realMatches.find(m => m.careerId.toString() === devops);
     assert.equal(cf.baseline.score, realOps ? realOps.matchScore : cf.baseline.score);
     assert.ok(cf.singleChanges.length > 0);
     const deltas = cf.singleChanges.map((c: any) => c.scoreDelta);

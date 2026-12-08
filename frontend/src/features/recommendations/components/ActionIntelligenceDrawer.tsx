@@ -1,9 +1,11 @@
 import React from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   X,
   Sparkles,
   ShieldCheck,
   ExternalLink,
+  ArrowRight,
   CheckCircle2,
   Bookmark,
   Trash2,
@@ -11,6 +13,7 @@ import {
 import { motion } from 'framer-motion';
 import { IRecommendation } from './IntelligenceStreamFeed';
 import { DialogFrame } from '../../../design/aurora/DialogFrame';
+import { getSafeActionTarget } from '../../../lib/actionLinks';
 
 export interface ActionIntelligenceDrawerProps {
   recommendation: IRecommendation | null;
@@ -25,7 +28,10 @@ export const ActionIntelligenceDrawer: React.FC<ActionIntelligenceDrawerProps> =
   onClose,
   onUpdateStatus,
 }) => {
+  const navigate = useNavigate();
   if (!isOpen || !recommendation) return null;
+
+  const safeTarget = getSafeActionTarget(recommendation.actionLink);
 
   const isHighest = recommendation.priority === 'Highest';
 
@@ -172,9 +178,9 @@ export const ActionIntelligenceDrawer: React.FC<ActionIntelligenceDrawerProps> =
 
             {/* Bottom Actions Dock */}
             <div className="pt-6 border-t border-aurora-line space-y-3">
-              {recommendation.actionLink && (
+              {safeTarget.kind === 'external' ? (
                 <a
-                  href={recommendation.actionLink}
+                  href={safeTarget.href}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="w-full py-3 px-4 rounded-xl [background:var(--aurora-gradient-action)] hover:brightness-110 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 transition-all"
@@ -182,6 +188,28 @@ export const ActionIntelligenceDrawer: React.FC<ActionIntelligenceDrawerProps> =
                   <span>Launch Official Resource</span>
                   <ExternalLink className="w-3.5 h-3.5" />
                 </a>
+              ) : safeTarget.kind === 'internal' ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    navigate(safeTarget.to);
+                  }}
+                  className="w-full py-3 px-4 rounded-xl [background:var(--aurora-gradient-action)] hover:brightness-110 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/30 transition-all cursor-pointer"
+                >
+                  <span>
+                    {safeTarget.to.startsWith('/resume')
+                      ? 'Open Resume Workspace'
+                      : safeTarget.to.startsWith('/interview')
+                        ? 'Open Interview Practice'
+                        : 'Open Recommended Step'}
+                  </span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              ) : (
+                <div className="w-full py-2.5 px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs text-center">
+                  {safeTarget.reason}
+                </div>
               )}
 
               <div className="flex items-center gap-2">

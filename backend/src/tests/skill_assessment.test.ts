@@ -98,8 +98,15 @@ export async function runSkillAssessmentTests() {
     const start = (token: string, skill: string) => h.api('POST', '/skills/assessments', { token, json: { skill } });
     const submit = (token: string, attemptId: string, answers: unknown) => h.api('POST', `/skills/assessments/${attemptId}/submit`, { token, json: { answers } });
     const freshness = async (token: string, name: string) => (await h.api('GET', '/skills/freshness', { token })).body.data.skills.find((s: any) => s.name === name);
-    const scoreOf = async (token: string, careerTitle: string) =>
-      ((await h.api('GET', '/careers/matches', { token })).body.data.matches as any[]).find(m => m.careerId.title === careerTitle)?.matchScore ?? 0;
+    const scoreOf = async (token: string, careerTitle: string) => {
+      const topHit = ((await h.api('GET', '/careers/matches', { token })).body.data.matches as any[])
+        .find(m => m.careerId.title === careerTitle)?.matchScore;
+      if (typeof topHit === 'number') return topHit;
+      const career = await mongoose.model('Career').findOne({ title: careerTitle }).select('_id').lean() as { _id: any } | null;
+      if (!career) return 0;
+      const match = await mongoose.model('CareerMatch').findOne({ userId: alice.userId, careerId: career._id }).select('matchScore').lean() as { matchScore?: number } | null;
+      return match?.matchScore ?? 0;
+    };
     const runCount = () => RecalculationRun.countDocuments({ userId: alice.userId });
 
     // === Overview ===============================================================================

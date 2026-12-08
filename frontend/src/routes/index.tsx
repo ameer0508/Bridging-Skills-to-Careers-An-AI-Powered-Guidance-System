@@ -19,7 +19,6 @@ const PortfolioWorkspace = lazyWithRetry(() => import('../workspaces/PortfolioWo
 const PublicPortfolioPage = lazyWithRetry(() => import('../workspaces/PortfolioWorkspace/PublicPortfolioPage'));
 const CareerIntelligenceWorkspace = lazyWithRetry(() => import('../workspaces/CareerIntelligenceWorkspace/CareerIntelligenceWorkspace'));
 const LearningJourneyWorkspace = lazyWithRetry(() => import('../workspaces/LearningJourneyWorkspace/LearningJourneyWorkspace'));
-const AnalyticsWorkspace = lazyWithRetry(() => import('../workspaces/AnalyticsWorkspace/AnalyticsWorkspace'));
 const AICareerArchitectWorkspace = lazyWithRetry(() => import('../workspaces/AICareerArchitectWorkspace/AICareerArchitectWorkspace'));
 const SettingsWorkspace = lazyWithRetry(() => import('../workspaces/SettingsWorkspace/SettingsWorkspace'));
 const PlatformDiagnosticsWorkspace = lazyWithRetry(() => import('../workspaces/PlatformDiagnosticsWorkspace/PlatformDiagnosticsWorkspace'));
@@ -41,11 +40,8 @@ const ResumeOptimizationAgentWorkspace = lazyWithRetry(() => import('../workspac
 const InterviewPrepAgentWorkspace = lazyWithRetry(() => import('../workspaces/InterviewPrepAgentWorkspace/InterviewPrepAgentWorkspace'));
 const NetworkingAgentWorkspace = lazyWithRetry(() => import('../workspaces/NetworkingAgentWorkspace/NetworkingAgentWorkspace'));
 const OpportunityDiscoveryWorkspace = lazyWithRetry(() => import('../workspaces/OpportunityDiscoveryWorkspace/OpportunityDiscoveryWorkspace'));
-const AIOrchestratorDashboard = lazyWithRetry(() => import('../workspaces/AIOrchestratorDashboard/AIOrchestratorDashboard'));
 const PersonalMemoryWorkspace = lazyWithRetry(() => import('../workspaces/PersonalMemoryWorkspace/PersonalMemoryWorkspace'));
 const CareerOSDashboard = lazyWithRetry(() => import('../workspaces/CareerOSDashboard/CareerOSDashboard'));
-const MarketEvidencePage = lazyWithRetry(() => import('../features/market/components/MarketEvidencePage'));
-const SalaryInsightsPage = lazyWithRetry(() => import('../features/market/components/SalaryInsightsPage'));
 const ApplicationHistoryPage = lazyWithRetry(() => import('../features/applications/components/ApplicationHistoryPage'));
 const TechnicalAssessmentPage = lazyWithRetry(() => import('../features/interview/components/TechnicalAssessmentPage'));
 const ExamsHomePage = lazyWithRetry(() => import('../features/exams/components/ExamsHomePage'));
@@ -196,14 +192,6 @@ export const router = createBrowserRouter([
             element: (
               <WorkspaceSuspense>
                 <RecommendationPage />
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/analytics',
-            element: (
-              <WorkspaceSuspense>
-                <AnalyticsWorkspace />
               </WorkspaceSuspense>
             ),
           },
@@ -445,22 +433,6 @@ export const router = createBrowserRouter([
             ),
           },
           {
-            path: '/market',
-            element: (
-              <WorkspaceSuspense>
-                <MarketEvidencePage />
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/market/salaries',
-            element: (
-              <WorkspaceSuspense>
-                <SalaryInsightsPage />
-              </WorkspaceSuspense>
-            ),
-          },
-          {
             path: '/resume-language',
             element: (
               <WorkspaceSuspense>
@@ -537,14 +509,6 @@ export const router = createBrowserRouter([
             element: (
               <WorkspaceSuspense>
                 <OpportunityDiscoveryWorkspace />
-              </WorkspaceSuspense>
-            ),
-          },
-          {
-            path: '/orchestrator',
-            element: (
-              <WorkspaceSuspense>
-                <AIOrchestratorDashboard />
               </WorkspaceSuspense>
             ),
           },

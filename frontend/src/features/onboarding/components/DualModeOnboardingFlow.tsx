@@ -51,6 +51,9 @@ export const DualModeOnboardingFlow: React.FC<DualModeOnboardingFlowProps> = ({
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [isPollingResume, setIsPollingResume] = useState(false);
+  const [extractionStage, setExtractionStage] = useState<string>('queued');
+  const [extractionNotice, setExtractionNotice] = useState<string | null>(null);
+  const [pollingElapsedSec, setPollingElapsedSec] = useState(0);
   const [resumeDraftData, setResumeDraftData] = useState<ResumeDraftResponse | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -62,18 +65,60 @@ export const DualModeOnboardingFlow: React.FC<DualModeOnboardingFlowProps> = ({
     enabled: Boolean(user),
   });
 
+  // Reconnect automatically if the user refreshes while a background resume extraction is still running
+  useEffect(() => {
+    if (!user || mode !== 'resume' || isPollingResume || resumeDraftData) return;
+    let cancelled = false;
+    apiClient
+      .get('/resumes/me')
+      .then(res => {
+        const resume = res.data?.data?.resume;
+        if (cancelled || !resume) return;
+        if (resume.parsingStatus === 'pending' || resume.parsingStatus === 'processing') {
+          setExtractionStage(resume.extractionStage || 'reading_document');
+          setIsPollingResume(true);
+        }
+      })
+      .catch(() => {
+        // Ignore if no resume exists yet
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, mode, isPollingResume, resumeDraftData]);
+
   // Poll resume extraction status when in resume upload mode and waiting for completion
   useEffect(() => {
     if (!isPollingResume) return;
     let cancelled = false;
+    setPollingElapsedSec(0);
+    const secTimer = window.setInterval(() => {
+      if (!cancelled) setPollingElapsedSec(s => s + 1);
+    }, 1000);
     const timer = window.setInterval(async () => {
       try {
         const res = await apiClient.get('/resumes/me');
         const resume = res.data?.data?.resume;
         if (cancelled || !resume) return;
 
+        if (resume.extractionStage) {
+          setExtractionStage(resume.extractionStage);
+        }
+
         if (resume.parsingStatus === 'completed') {
           window.clearInterval(timer);
+          window.clearInterval(secTimer);
+          setExtractionStage('ready');
+          const meta = resume.extractionMetadata;
+          if (meta?.extractionQuality === 'partial' || (Array.isArray(meta?.warnings) && meta.warnings.length > 0)) {
+            const firstWarning = meta?.warnings?.[0];
+            setExtractionNotice(
+              firstWarning ||
+                'Deterministic extraction succeeded; optional local AI enhancement was unavailable or timed out.'
+            );
+          } else {
+            setExtractionNotice(null);
+          }
           const draftRes = await fetchResumeDraft();
           if (!cancelled) {
             setIsPollingResume(false);
@@ -85,10 +130,12 @@ export const DualModeOnboardingFlow: React.FC<DualModeOnboardingFlowProps> = ({
           }
         } else if (resume.parsingStatus === 'failed') {
           window.clearInterval(timer);
+          window.clearInterval(secTimer);
+          setExtractionStage('failed');
           setIsPollingResume(false);
           setUploadError(
             resume.parsingError ||
-              'Resume parsing failed. You can retry with another file or enter your details manually.'
+              'Resume parsing failed. You can retry extraction or enter your details manually.'
           );
         }
       } catch {
@@ -99,6 +146,7 @@ export const DualModeOnboardingFlow: React.FC<DualModeOnboardingFlowProps> = ({
     return () => {
       cancelled = true;
       window.clearInterval(timer);
+      window.clearInterval(secTimer);
     };
   }, [isPollingResume]);
 
@@ -133,6 +181,7 @@ export const DualModeOnboardingFlow: React.FC<DualModeOnboardingFlowProps> = ({
         url: endpoint,
         method,
         data: formData,
+        timeout: 60000,
         headers: { 'Content-Type': 'multipart/form-data' },
         onUploadProgress: evt => {
           if (evt.total) {
@@ -143,6 +192,8 @@ export const DualModeOnboardingFlow: React.FC<DualModeOnboardingFlowProps> = ({
 
       setUploadProgress(null);
       setResumeDraftData(null);
+      setExtractionNotice(null);
+      setExtractionStage('reading_document');
       setIsPollingResume(true);
     } catch (err: unknown) {
       setUploadProgress(null);
@@ -287,13 +338,30 @@ export const DualModeOnboardingFlow: React.FC<DualModeOnboardingFlowProps> = ({
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3">
             <div className="flex items-center gap-2.5">
               <CheckCircle2 className="w-5 h-5 text-emerald-600 shrink-0" />
-              <div className="text-xs">
-                <p className="font-bold text-emerald-950">
-                  Extracted from {resumeDraftData.fileName}
-                  {typeof resumeDraftData.atsScore === 'number'
-                    ? ` · Completeness ${resumeDraftData.atsScore}%`
-                    : ''}
-                </p>
+              <div className="text-xs space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-bold text-emerald-950">
+                    Extracted from {resumeDraftData.fileName}
+                    {typeof resumeDraftData.atsScore === 'number'
+                      ? ` · Completeness ${resumeDraftData.atsScore}%`
+                      : ''}
+                  </p>
+                  {(() => {
+                    const summary = resumeDraftData.draft?.extractionSummary;
+                    const label =
+                      summary?.status === 'extracted'
+                        ? 'Extracted successfully'
+                        : summary?.status === 'partial'
+                          ? 'Partially extracted'
+                          : 'Requires review';
+                    return (
+                      <Pill tone={summary?.status === 'extracted' ? 'mint' : 'violet'}>
+                        {label}
+                        {summary ? ` (${summary.populatedCount}/${summary.totalSections} sections)` : ''}
+                      </Pill>
+                    );
+                  })()}
+                </div>
                 {hasExisting && diff ? (
                   <p className="text-emerald-800 mt-0.5">
                     Found {diff.newSkillsCount} new skill(s), {diff.newProjectsCount} new project(s),{' '}
@@ -302,8 +370,11 @@ export const DualModeOnboardingFlow: React.FC<DualModeOnboardingFlowProps> = ({
                   </p>
                 ) : (
                   <p className="text-emerald-800 mt-0.5">
-                    Please review and correct any extracted details, set your target career goals,
-                    and save.
+                    Review or edit extracted details, complete any missing fields
+                    {resumeDraftData.draft?.extractionSummary?.missingSections?.length
+                      ? ` (${resumeDraftData.draft.extractionSummary.missingSections.join(', ')})`
+                      : ''}
+                    , and save.
                   </p>
                 )}
               </div>
@@ -402,19 +473,99 @@ export const DualModeOnboardingFlow: React.FC<DualModeOnboardingFlowProps> = ({
           </div>
         )}
 
-        {isPollingResume && (
-          <div className="rounded-xl border border-aurora-violet/30 bg-aurora-violet/5 p-4 flex items-center gap-3">
-            <RefreshCw className="w-5 h-5 text-aurora-violet animate-spin shrink-0" />
-            <div className="text-xs">
-              <p className="font-semibold text-aurora-ink">Extracting skills & career sections...</p>
-              <p className="text-aurora-muted">
-                As soon as parsing finishes, your extracted details will open for review.
-              </p>
+        {isPollingResume && (() => {
+          const normalizedStage =
+            extractionStage === 'extracting_text'
+              ? 'reading_document'
+              : extractionStage === 'processing_ai'
+                ? 'enhancing_ai'
+                : extractionStage === 'mapping_profile'
+                  ? 'preparing_review'
+                  : extractionStage;
+          const stageLabels: Record<string, string> = {
+            queued: 'Uploading resume & queuing job...',
+            reading_document: 'Reading document...',
+            extracting_sections: 'Extracting sections...',
+            identifying_skills: 'Identifying skills...',
+            enhancing_ai: 'Enhancing with local AI...',
+            preparing_review: 'Preparing review...',
+            ready: 'Ready for review',
+          };
+          const steps = [
+            { id: 'reading_document', label: 'Read doc' },
+            { id: 'extracting_sections', label: 'Sections' },
+            { id: 'identifying_skills', label: 'Skills' },
+            { id: 'enhancing_ai', label: 'Local AI' },
+            { id: 'preparing_review', label: 'Review' },
+          ];
+          const activeOrder = steps.findIndex(x => x.id === normalizedStage);
+
+          return (
+            <div className="rounded-xl border border-aurora-violet/30 bg-aurora-violet/5 p-4 space-y-3" data-testid="extraction-progress">
+              <div className="flex items-center gap-3">
+                <RefreshCw className="w-5 h-5 text-aurora-violet animate-spin shrink-0" />
+                <div className="text-xs space-y-0.5">
+                  <p className="font-semibold text-aurora-ink">
+                    {stageLabels[normalizedStage] || 'Extracting skills & career sections...'}
+                  </p>
+                  <p className="text-aurora-muted">
+                    {pollingElapsedSec >= 20
+                      ? `Still running (${pollingElapsedSec}s) — scanned PDFs or optional AI enrichment can take a few extra seconds. Your resume is safely saved.`
+                      : 'Your resume is saved and processed in the background. Deterministic extraction runs first.'}
+                  </p>
+                </div>
+              </div>
+              <div className="grid grid-cols-5 gap-1.5 text-[11px] font-medium">
+                {steps.map((st, idx) => {
+                  const done = activeOrder > idx || normalizedStage === 'ready';
+                  const active = st.id === normalizedStage;
+                  return (
+                    <div
+                      key={st.id}
+                      className={`rounded-lg px-2 py-1 text-center border ${
+                        done
+                          ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                          : active
+                            ? 'bg-aurora-violet/10 border-aurora-violet/40 text-aurora-violet font-semibold'
+                            : 'bg-white/70 border-aurora-line text-aurora-muted'
+                      }`}
+                    >
+                      {st.label}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
+
+        {extractionNotice && !isPollingResume && (
+          <Notice tone="warning">{extractionNotice}</Notice>
+        )}
+
+        {uploadError && (
+          <div className="space-y-2">
+            <Notice tone="error">{uploadError}</Notice>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={async () => {
+                  setUploadError(null);
+                  setExtractionStage('queued');
+                  try {
+                    await apiClient.post('/resumes/reprocess');
+                    setIsPollingResume(true);
+                  } catch (e: unknown) {
+                    setUploadError((e as { message?: string })?.message || 'Retry could not be started.');
+                  }
+                }}
+                className={auroraButtonClass('secondary', 'md')}
+              >
+                <RefreshCw className="w-4 h-4" /> Retry Extraction
+              </button>
             </div>
           </div>
         )}
-
-        {uploadError && <Notice tone="error">{uploadError}</Notice>}
 
         <div className="text-center">
           <button

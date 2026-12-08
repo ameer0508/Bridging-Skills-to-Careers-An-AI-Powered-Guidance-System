@@ -443,16 +443,67 @@ export class ResumeService {
     fileBuffer: Buffer,
     fileName: string
   ): Promise<void> {
+    const isTransientError = (err: unknown): boolean => {
+      const e = err as { message?: string; code?: string; response?: { status?: number }; cause?: { code?: string; response?: { status?: number } } };
+      const msg = (e.message || '').toLowerCase();
+      const status = e.response?.status ?? e.cause?.response?.status;
+      const code = e.code ?? e.cause?.code;
+      if (status && status >= 400 && status < 500 && status !== 408 && status !== 429) return false;
+      return (
+        msg.includes('timeout') ||
+        msg.includes('econnaborted') ||
+        msg.includes('econnreset') ||
+        msg.includes('econnrefused') ||
+        code === 'ECONNABORTED' ||
+        code === 'ECONNRESET' ||
+        code === 'ETIMEDOUT' ||
+        (typeof status === 'number' && status >= 500)
+      );
+    };
+
     try {
-      // 1. Update status to processing
-      await this.resumeRepository.update(resumeId, { parsingStatus: 'processing', parsingStartedAt: new Date() });
+      // 1. Update status to processing / reading_document
+      await this.resumeRepository.update(resumeId, {
+        parsingStatus: 'processing',
+        extractionStage: 'reading_document',
+        parsingStartedAt: new Date(),
+        extractionAttempts: 1,
+      });
 
       const AIClientService = (await import('./AIClientService.js')).default;
       const ParsedResume = (await import('../models/ParsedResume.js')).default;
       const ExtractedSkill = (await import('../models/ExtractedSkill.js')).default;
 
-      // 2. Call AI Service
-      const parsedData = (await AIClientService.extractResume(fileBuffer, fileName)) as IParsedResumeData;
+      // 2. Call AI Service (deterministic-first + selective non-blocking AI) with 1 quick retry on transient errors
+      await this.resumeRepository.update(resumeId, { extractionStage: 'extracting_sections' });
+      let parsedData: IParsedResumeData | null = null;
+      let extractionMetadata: Record<string, unknown> = {};
+      let lastErr: unknown = null;
+      const maxAttempts = 2;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        try {
+          if (attempt > 1) {
+            await this.resumeRepository.update(resumeId, { extractionAttempts: attempt, extractionStage: 'enhancing_ai' });
+          }
+          if (typeof AIClientService.extractResumeWithMeta === 'function') {
+            const res = await AIClientService.extractResumeWithMeta(fileBuffer, fileName);
+            parsedData = res.data as IParsedResumeData;
+            extractionMetadata = res.metadata || {};
+          } else {
+            parsedData = (await AIClientService.extractResume(fileBuffer, fileName)) as IParsedResumeData;
+          }
+          break;
+        } catch (err) {
+          lastErr = err;
+          if (!isTransientError(err) || attempt === maxAttempts) {
+            throw err;
+          }
+          const backoffMs = 1000 * attempt;
+          logger.warn(`Resume ${resumeId} extraction attempt ${attempt} failed transiently; retrying in ${backoffMs}ms`);
+          await new Promise(resolve => setTimeout(resolve, backoffMs));
+        }
+      }
+      if (!parsedData) throw lastErr || new Error('AI Extraction produced no output');
 
       // The user may have replaced or deleted this resume while it was being read. Its result
       // must not overwrite the skill profile that now belongs to a newer resume.
@@ -461,6 +512,8 @@ export class ResumeService {
         logger.info(`Resume ${resumeId} is no longer the active resume; discarding its extraction result.`);
         return;
       }
+
+      await this.resumeRepository.update(resumeId, { extractionStage: 'preparing_review' });
 
       // 3. Clear any existing parsed data for this resume
       await ParsedResume.deleteMany({ resumeId });
@@ -517,17 +570,48 @@ export class ResumeService {
       });
       await this.resumeRepository.update(resumeId, {
         parsingStatus: 'completed',
+        extractionStage: 'ready',
         parsingError: undefined,
+        extractionMetadata,
         ...(skillChanges ? { skillChanges } : {}),
       });
+      import('./EmailNotificationService.js')
+        .then(m =>
+          m.default.sendForEvent({
+            userId,
+            category: 'emailAlerts',
+            eventId: `resume_parsed:${resumeId}`,
+            subject: 'Your SkillBridge resume analysis is ready',
+            htmlBody: '<p>Your resume has been processed and your skills, career readiness, and learning roadmap have been updated.</p>',
+            textBody: 'Your resume has been processed and your skills, career readiness, and learning roadmap have been updated.',
+          })
+        )
+        .catch(e => logger.warn('Resume parsed email notification skipped:', e));
       logger.info(`Successfully parsed and saved resume ${resumeId} for user ${userId}`);
     } catch (error: unknown) {
       const err = error as Error;
-      logger.error(`Error processing resume ${resumeId}: ${err.message || String(err)}`);
+      const rawMsg = err.message || 'Unknown error occurred during parsing';
+      const friendlyMsg = rawMsg.toLowerCase().includes('timeout')
+        ? 'Extraction timed out while waiting for local AI/OCR. Your resume is safely stored — click Retry to try again.'
+        : rawMsg;
+      logger.error(`Error processing resume ${resumeId}: ${rawMsg}`);
       await this.resumeRepository.update(resumeId, {
         parsingStatus: 'failed',
-        parsingError: err.message || 'Unknown error occurred during parsing',
+        extractionStage: 'failed',
+        parsingError: friendlyMsg,
       });
+      import('./EmailNotificationService.js')
+        .then(m =>
+          m.default.sendForEvent({
+            userId,
+            category: 'emailAlerts',
+            eventId: `resume_failed:${resumeId}:${Date.now()}`,
+            subject: 'SkillBridge resume processing update',
+            htmlBody: '<p>We could not finish extracting your resume. Please open SkillBridge to retry or review your profile manually.</p>',
+            textBody: 'We could not finish extracting your resume. Please open SkillBridge to retry or review your profile manually.',
+          })
+        )
+        .catch(e => logger.warn('Resume failed email notification skipped:', e));
     }
   }
 }

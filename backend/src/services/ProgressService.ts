@@ -82,6 +82,18 @@ export class ProgressService {
           );
           if (phase.status === 'completed' && phase._id) {
             await LearningActivityService.notify(userId, 'milestone', `phase:${roadmap._id.toString()}:${phase._id.toString()}`, `Roadmap phase finished: ${phase.title}`, `Every item in this phase is done. Your roadmap is ${roadmap.progressPercentage}% complete.`, '/roadmap');
+            import('./EmailNotificationService.js')
+              .then(m =>
+                m.default.sendForEvent({
+                  userId,
+                  category: 'roadmapReminders',
+                  eventId: `phase_completed:${roadmap._id.toString()}:${phase._id!.toString()}`,
+                  subject: `Roadmap milestone reached: ${phase.title}`,
+                  htmlBody: `<p>You completed <strong>${phase.title}</strong> (${roadmap.progressPercentage}% overall roadmap progress).</p>`,
+                  textBody: `You completed ${phase.title} (${roadmap.progressPercentage}% overall roadmap progress).`,
+                })
+              )
+              .catch(() => undefined);
           }
         }
       }

@@ -60,6 +60,20 @@ export class ProfileController {
       next(error);
     }
   }
+
+  public static async classifySkill(req: Request, res: Response, next: NextFunction): Promise<void> {
+    try {
+      const { term, selectedGroup } = req.body as { term?: string; selectedGroup?: string };
+      const validGroups = ['programmingLanguages', 'frameworks', 'databases', 'tools', 'softSkills', 'technical'];
+      const groupParam = selectedGroup && validGroups.includes(selectedGroup)
+        ? (selectedGroup as 'programmingLanguages' | 'frameworks' | 'databases' | 'tools' | 'softSkills' | 'technical')
+        : undefined;
+      const result = await UnifiedProfileService.classifySkillInput(String(term || ''), groupParam);
+      res.status(200).json({ success: true, data: result });
+    } catch (error) {
+      next(error);
+    }
+  }
 }
 
 export default ProfileController;

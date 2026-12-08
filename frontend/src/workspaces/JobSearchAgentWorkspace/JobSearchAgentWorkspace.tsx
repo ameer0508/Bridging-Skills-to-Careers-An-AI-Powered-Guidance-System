@@ -65,11 +65,15 @@ export const JobSearchAgentWorkspace: React.FC = () => {
     salaryMin: '',
   }));
   const [remoteOnly, setRemoteOnly] = useState<boolean>(false);
+  const [worldwideFilter, setWorldwideFilter] = useState<'all' | 'true' | 'false'>('all');
+  const [countryFilter, setCountryFilter] = useState<string>('');
+  const [seniorityFilter, setSeniorityFilter] = useState<string>('');
   const [employmentType, setEmploymentType] = useState<string>('ALL');
   const [datePosted, setDatePosted] = useState<string>('all');
   const [salaryMin, setSalaryMin] = useState<string>('');
   const [sortBy, setSortBy] = useState<SortKey>('match');
-  const [pageSize, setPageSize] = useState<number>(PAGE_SIZE);
+  const [page, setPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(20);
   const [selectedId, setSelectedId] = useState<string | null>(() => handoffId);
   const [isCycleRunning, setIsCycleRunning] = useState<boolean>(false);
   const [isTrackerSaving, setIsTrackerSaving] = useState<boolean>(false);
@@ -127,17 +131,22 @@ export const JobSearchAgentWorkspace: React.FC = () => {
     error: opportunitiesError,
     refetch: refetchOpportunities,
   } = useQuery<OpportunitySearchResult>({
-    queryKey: ['opportunities', applied.keyword, applied.location, applied.salaryMin, remoteOnly, employmentType, datePosted, sortBy, pageSize],
+    queryKey: ['opportunities', 'himalayas', applied.keyword, applied.location, applied.salaryMin, remoteOnly, worldwideFilter, countryFilter, seniorityFilter, employmentType, datePosted, sortBy, page, pageSize],
     queryFn: async () => {
       const response = await apiClient.get('/opportunities', {
         params: {
+          provider: 'himalayas',
           search: applied.keyword || undefined,
           location: applied.location || undefined,
+          country: countryFilter || undefined,
+          worldwide: worldwideFilter !== 'all' ? worldwideFilter : undefined,
+          seniority: seniorityFilter || undefined,
           remote: remoteOnly ? 'true' : undefined,
           employmentType: employmentType !== 'ALL' ? employmentType : undefined,
           datePosted: datePosted !== 'all' ? datePosted : undefined,
           salaryMin: applied.salaryMin || undefined,
           sortBy,
+          page,
           limit: pageSize,
         },
       });
@@ -339,6 +348,35 @@ export const JobSearchAgentWorkspace: React.FC = () => {
         }}
       >
         <div className="flex flex-col gap-1">
+          <label htmlFor="job-country-filter" className="text-[10px] font-bold uppercase tracking-wider text-aurora-muted">Country</label>
+          <select id="job-country-filter" value={countryFilter} onChange={(e) => { setCountryFilter(e.target.value); setPage(1); }} className={fieldClass}>
+            <option value="">All countries</option>
+            <option value="IN">India (remote)</option>
+            <option value="US">United States</option>
+            <option value="GB">United Kingdom</option>
+            <option value="CA">Canada</option>
+            <option value="DE">Germany</option>
+            <option value="SG">Singapore</option>
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="job-worldwide-filter" className="text-[10px] font-bold uppercase tracking-wider text-aurora-muted">Worldwide</label>
+          <select id="job-worldwide-filter" value={worldwideFilter} onChange={(e) => { setWorldwideFilter(e.target.value as 'all' | 'true' | 'false'); setPage(1); }} className={fieldClass}>
+            <option value="all">All remote</option>
+            <option value="true">Worldwide only</option>
+            <option value="false">Region-restricted</option>
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
+          <label htmlFor="job-seniority-filter" className="text-[10px] font-bold uppercase tracking-wider text-aurora-muted">Seniority</label>
+          <select id="job-seniority-filter" value={seniorityFilter} onChange={(e) => { setSeniorityFilter(e.target.value); setPage(1); }} className={fieldClass}>
+            <option value="">Any level</option>
+            <option value="Entry-level">Entry-level</option>
+            <option value="Mid-level">Mid-level</option>
+            <option value="Senior">Senior</option>
+          </select>
+        </div>
+        <div className="flex flex-col gap-1">
           <label htmlFor="job-date-posted" className="text-[10px] font-bold uppercase tracking-wider text-aurora-muted">Date posted</label>
           <select id="job-date-posted" value={datePosted} onChange={(e) => { setDatePosted(e.target.value); setPageSize(PAGE_SIZE); }} className={fieldClass}>
             <option value="all">Any time</option>
@@ -440,7 +478,36 @@ export const JobSearchAgentWorkspace: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. WHERE THE RESULTS CAME FROM */}
+      {/* 2. WHERE THE RESULTS CAME FROM & HIMALAYAS ATTRIBUTION */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-aurora-line bg-white/80 px-4 py-2.5 text-xs text-aurora-muted" data-testid="himalayas-attribution">
+        <span>
+          Remote listings powered by{' '}
+          <a href="https://himalayas.app/jobs" target="_blank" rel="noopener noreferrer" className="font-semibold text-aurora-violet underline">
+            Himalayas
+          </a>
+          . Apply links open the original Himalayas posting.
+        </span>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            disabled={page <= 1 || isOpportunitiesFetching}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="rounded-lg border border-aurora-line px-2.5 py-1 text-xs font-semibold text-aurora-ink disabled:opacity-40"
+          >
+            Previous
+          </button>
+          <span className="font-semibold text-aurora-ink tabular-nums">Page {page}</span>
+          <button
+            type="button"
+            disabled={!meta?.hasMore || isOpportunitiesFetching}
+            onClick={() => setPage((p) => p + 1)}
+            className="rounded-lg border border-aurora-line px-2.5 py-1 text-xs font-semibold text-aurora-ink disabled:opacity-40"
+          >
+            Next
+          </button>
+        </div>
+      </div>
+
       <SearchResultsNotice
         meta={meta}
         providerMessage={providerHealth?.message}

@@ -67,6 +67,10 @@ Rules that apply to every authenticated endpoint:
 | `GET` | `/api/v1/users/me/profile/resume-draft` | Yes | Maps the active parsed resume into the unified profile format with a diff summary against the existing profile. |
 | `POST` | `/api/v1/users/me/profile/merge-resume` | Yes | Safely merge the active parsed resume into the existing profile without duplicating or wiping manual records. |
 | `GET` | `/api/v1/users/me/profile/lexicon` | Yes | Returns SkillBridge's normalized skill lexicon grouped by category for the manual skill picker. |
+| `POST` | `/api/v1/users/me/profile/classify-skill` | Yes | Classifies a typed skill or keyword deterministically via taxonomy first, then local AI fallback, returning category, confidence, rationale, and mismatch status. |
+| `GET` | `/api/v1/users/me/notifications/settings` | Yes | Returns email notification preferences, Resend configuration status, and recent delivery logs. |
+| `PUT` | `/api/v1/users/me/notifications/settings` | Yes | Updates email notification category preferences (`emailAlerts`, `careerDigest`, `roadmapReminders`, `aiTips`). |
+| `POST` | `/api/v1/users/me/notifications/test` | Yes | Sends a test notification email via Resend when `RESEND_API_KEY` is configured. |
 
 ### Resume
 
@@ -76,6 +80,8 @@ Rules that apply to every authenticated endpoint:
 | `PUT` | `/api/v1/resumes/replace` | Yes | Replace the active resume. Skills, matches and readiness are rebuilt; roadmap progress is kept. |
 | `POST` | `/api/v1/resumes/reprocess` | Yes | Run extraction again on the stored file. 202 when started, 409 `RESUME_PROCESSING` while a run is in flight, 404 without a resume. |
 | `GET` | `/api/v1/resumes/me` | Yes | Active resume with parsed content, `parsingStatus`, `parsingError`, `isStuck` and `skillChanges` (added / removed / unchanged). `resume` is null when there is none. |
+| `GET` | `/api/v1/resumes/me/evidence-review` | Yes | Career-aware verification review of all extracted/manual skills with evidence status, supporting excerpts, and next steps. |
+| `POST` | `/api/v1/resumes/optimize-bullet` | Yes | Evaluates and rewrites a resume bullet using the STAR framework and active target career without inventing metrics. |
 | `GET` | `/api/v1/resumes/download` | Yes | The stored file as an attachment. |
 | `DELETE` | `/api/v1/resumes` | Yes | Delete the active resume and the skills, matches, readiness and active recommendations derived from it. Roadmaps, saved jobs and interviews are kept. |
 
@@ -87,7 +93,6 @@ Rules that apply to every authenticated endpoint:
 | `GET` | `/api/v1/skills/graph` | Yes | Skill relationship graph. |
 | `GET` | `/api/v1/careers/matches` | Yes | Career matches with score, summary and per-requirement breakdown. |
 | `GET` | `/api/v1/readiness` | Yes | Readiness per career with dimensions and gap analysis. |
-| `GET` | `/api/v1/analytics` | Yes | Progress history. |
 
 ### Career Lab
 
@@ -95,7 +100,9 @@ Nothing in this group changes the user's skills or scores, except recording a co
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
+| `GET` | `/api/v1/careers/domains` | Yes | Lists the 15 database-backed career domains with their descriptions, specializations, and subroles. |
 | `GET` | `/api/v1/careers/catalog` | Yes | Every career that can be compared or targeted. |
+| `POST` | `/api/v1/careers/custom` | Yes | Creates or resolves a user-scoped custom career role with domain classification and starter requirements. |
 | `POST` | `/api/v1/careers/compare` | Yes | Body `careerIds` (2 to 4). Requirements, evidence and effort per career, plus `market` per career (state `sourced_valid`, `no_source`, `sparse`, `stale`, `synthetic` or `error`; a posting count with source, period and freshness only when `usable`) and `marketData`. Market evidence is read server-side from sourced records only; it cannot be supplied in the request. Also `liveListings` per career (state `listings`, `none`, `off` or `unavailable`; up to five live India listings from OnJob.io with title, employer, place, date and OnJob.io link; matching rule and read time; never a count) and a top-level `liveListings` scope note. Off unless the operator enables the OnJob feed (docs/MARKET_DATA_SOURCES.md). |
 | `POST` | `/api/v1/careers/what-if` | Yes | Body `changes` (1 to 10 of `add_skill`, `remove_skill`, `add_project`, `add_certification`, `add_experience`, `pass_assessment`) and optional `careerIds`. Scores before and after with requirement-level changes. `400 UNKNOWN_SKILL` for a skill that is not recognised. Nothing is saved. |
 | `GET` | `/api/v1/careers/:id/counterfactuals` | Yes | Ranked single changes and a path to `targetScore` (query, 0-100). |
@@ -110,6 +117,7 @@ Nothing in this group changes the user's skills or scores, except recording a co
 | `GET` | `/api/v1/skills/freshness` | Yes | When each skill was last shown to be in use, from dated evidence only. |
 | `POST` | `/api/v1/skills/:id/revalidate` | Yes | Record the caller's confirmation of recent use (unverified, 0 points). Optional `note`. |
 | `GET` | `/api/v1/skills/assessments` | Yes | Skills that have a skill check (8), the caller's standing on each (verified, attempts left today, attempt in progress), the last 20 attempts, and the rules. |
+| `GET` | `/api/v1/skills/assessments/context` | Yes | Role-specific skill verification matrix grounded in the user's authoritative target career, domain, and real evidence. |
 | `POST` | `/api/v1/skills/assessments` | Yes | Body `skill`. Starts an attempt (`201`) or returns the one in progress (`200`): questions and shuffled options, never answers. `404 ASSESSMENT_NOT_AVAILABLE` for a skill without a skill check, `429 ASSESSMENT_ATTEMPT_LIMIT` after 3 attempts in 24 hours. |
 | `POST` | `/api/v1/skills/assessments/:attemptId/submit` | Yes | Body `answers`: one option position (0-3) or `null` per question. Returns the score, a review with explanations and, on a pass, the evidence change and recalculation. `409 ATTEMPT_ALREADY_SUBMITTED`, `409 ATTEMPT_EXPIRED`, `404` for another user's attempt. |
 | `GET` | `/api/v1/users/me/intelligence-history` | Yes | The last 20 recalculations: trigger, modules recomputed, figures before and after, versions. |
@@ -202,18 +210,6 @@ Nothing in this group changes the user's skills or scores, except recording a co
 
 With no licensed source registered, every figure answers "unavailable" with the reason (`docs/MARKET_DATA_SOURCES.md`).
 
-| Method | Path | Auth | Purpose |
-|---|---|---|---|
-| `GET` | `/api/v1/market/sources` | Yes | Registered sources with licence and status. |
-| `GET` | `/api/v1/market/history` | Yes | Dated posting counts from registered sources. |
-| `GET` | `/api/v1/market/skill-trends` | Yes | Skill trends mined from sourced descriptions. |
-| `GET` | `/api/v1/market/salaries` | Yes | Advertised salaries by place, period, currency and source. |
-| `GET` | `/api/v1/market/forecast` | Yes | A demand forecast only with enough dated history (backtested), otherwise unavailable. |
-| `GET` | `/api/v1/market/careers/:id/summary` | Yes | One career's market summary. |
-| `GET` | `/api/v1/market/careers/:id/signals` | Yes | The market signal for a career; neutral unless evidence is valid. |
-| `POST` | `/api/v1/market/imports` | Admin | Import postings from a registered source (licence checked). |
-| `GET` | `/api/v1/market/imports` | Admin | Import batches. |
-
 ### Exam practice
 
 Original practice questions on official patterns (GATE CS 2026, SSC CGL 2026 Tier-I); results never change career evidence (`docs/EXAM_PREP.md`).
@@ -301,9 +297,6 @@ See `docs/EMPLOYER_POSTINGS.md`. Organizations are not verified; every listing s
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| `GET` | `/api/v1/orchestrator/agents` | Yes | Module overview built from the caller's stored data. |
-| `GET` | `/api/v1/orchestrator/history` | Yes | Past workflow runs. |
-| `POST` | `/api/v1/orchestrator/execute` | Yes | Run the overview workflow. Optional `goal` and `targetCompany`. |
 | `GET` | `/api/v1/realtime` | Admin | Infrastructure diagnostics: uptime, memory use, database host and total record counts. Open without sign-in only when `NODE_ENV=development`; otherwise `401` without a token and `403` unless the caller's role is `admin` (set directly in the database). |
 
 ---

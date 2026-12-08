@@ -94,22 +94,37 @@ class AIClientService {
    * Sends a file to the AI service for extraction and returns the structured JSON.
    */
   async extractResume(fileBuffer: Buffer, fileName: string): Promise<unknown> {
+    const result = await this.extractResumeWithMeta(fileBuffer, fileName);
+    return result.data;
+  }
+
+  /**
+   * Sends a file to the AI service for extraction and returns both parsed data and stage/timing metadata.
+   */
+  async extractResumeWithMeta(
+    fileBuffer: Buffer,
+    fileName: string
+  ): Promise<{ data: unknown; metadata: Record<string, unknown> }> {
     try {
       const form = new FormData();
       // Only the extension is forwarded; the user's original file name never leaves the backend
       const extension = path.extname(fileName).toLowerCase();
       form.append('file', fileBuffer, { filename: `resume${extension}` });
 
+      const timeoutMs = Math.max(30000, Number(process.env.AI_EXTRACT_TIMEOUT_MS) || 90000);
       const response = await aiHttp.post(`/api/v1/extract`, form, {
         headers: {
           ...form.getHeaders()
         },
-        timeout: 60000,
+        timeout: timeoutMs,
         maxBodyLength: Infinity
       });
 
       if (response.data && response.data.success) {
-        return response.data.data !== undefined ? response.data.data : response.data.response;
+        return {
+          data: response.data.data !== undefined ? response.data.data : response.data.response,
+          metadata: (response.data.metadata as Record<string, unknown>) || {},
+        };
       } else {
         throw new Error('AI Service returned an unexpected response structure.');
       }

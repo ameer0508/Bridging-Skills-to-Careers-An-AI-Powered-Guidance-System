@@ -102,7 +102,16 @@ class CareerScenarioService {
     return skills;
   }
 
-  private async loadCareers(careerIds?: string[]): Promise<Array<{ id: string; title: string; category: string; requirements: ICareerRequirement[] }>> {
+  private async loadCareers(careerIds?: string[]): Promise<Array<{
+    id: string;
+    title: string;
+    category: string;
+    domain: string;
+    description: string;
+    specializations: string[];
+    roadmapCategories: string[];
+    requirements: ICareerRequirement[];
+  }>> {
     if (careerIds) {
       const invalid = careerIds.find(id => !mongoose.Types.ObjectId.isValid(id));
       if (invalid) throw new AppError(`"${invalid}" is not a valid career id.`, 400, 'VALIDATION_ERROR');
@@ -118,6 +127,10 @@ class CareerScenarioService {
         id: career._id.toString(),
         title: career.title,
         category: career.category,
+        domain: career.domain || 'Technology',
+        description: career.description || '',
+        specializations: career.specializations || [],
+        roadmapCategories: career.roadmapCategories || [],
         requirements: requirements.filter(r => r.careerId.toString() === career._id.toString())
       }))
       .filter(career => career.requirements.length > 0);
@@ -294,8 +307,20 @@ class CareerScenarioService {
 
   /** Side-by-side view of two to four careers against the user's current evidence. */
   public async compare(userId: string, careerIds: string[]) {
-    const [skills, careers] = await Promise.all([this.loadSkills(userId), this.loadCareers(careerIds)]);
+    const uid = new mongoose.Types.ObjectId(userId);
+    const [{ default: CareerReadiness }, { default: User }] = await Promise.all([
+      import('../models/CareerReadiness.js'),
+      import('../models/User.js'),
+    ]);
+
+    const [skills, careers, readinessRows, userDoc] = await Promise.all([
+      this.loadSkills(userId),
+      this.loadCareers(careerIds),
+      CareerReadiness.find({ userId: uid, careerId: { $in: careerIds.map(id => new mongoose.Types.ObjectId(id)) } }).lean(),
+      User.findById(uid).select('location projects experience').lean(),
+    ]);
     const input = asEngineInput(skills);
+    const readinessMap = new Map(readinessRows.map(r => [r.careerId.toString(), r]));
 
     const rows = careerIds
       .map(id => careers.find(c => c.id === id))
@@ -307,15 +332,74 @@ class CareerScenarioService {
           return { total: rows.length, covered: rows.filter(r => r.status !== 'missing').length };
         };
         const covered = score.breakdown.filter(r => r.status !== 'missing');
+        const appliedRows = score.breakdown.filter(r => r.status === 'applied');
         const gaps = score.breakdown.filter(r => r.status === 'missing');
         const weak = score.breakdown.filter(r => r.status === 'listed' || r.status === 'inferred');
         const pointsPossible = score.breakdown.reduce((sum, r) => sum + r.pointsPossible, 0);
         const pointsEarned = score.breakdown.reduce((sum, r) => sum + r.pointsEarned, 0);
+        const evidenceCoverage = score.breakdown.length
+          ? Math.round((covered.length / score.breakdown.length) * 100)
+          : 0;
+        const readinessDoc = readinessMap.get(career.id);
+
+        // Collect real user projects/experiences mentioning any covered skill for this career
+        const coveredKeys = new Set(covered.flatMap(r => skillKeys(r.skillName)));
+        const relevantEvidenceSources = new Set<string>();
+        for (const sk of skills) {
+          const skKeys = [sk.canonicalName, ...sk.aliases].flatMap(skillKeys);
+          if (!skKeys.some(k => coveredKeys.has(k))) continue;
+          for (const ev of sk.evidences) {
+            if (['resume_experience', 'resume_projects', 'portfolio_project', 'manual_experience', 'manual_projects'].includes(ev.sourceType)) {
+              relevantEvidenceSources.add(ev.label || ev.description);
+            }
+          }
+        }
+        for (const p of userDoc?.projects || []) {
+          const text = `${p.title} ${(p.technologies || []).join(' ')} ${(p.skillsDemonstrated || []).join(' ')}`;
+          if (skillKeys(text).some(k => coveredKeys.has(k)) || (p.technologies || []).some(t => skillKeys(t).some(k => coveredKeys.has(k)))) {
+            relevantEvidenceSources.add(`Project: ${p.title}`);
+          }
+        }
+
+        const topImpactGaps = gaps
+          .slice()
+          .sort((a, b) => b.pointsPossible - a.pointsPossible)
+          .slice(0, 3)
+          .map(g => g.skillName);
+
+        const detailedReasoning = [
+          appliedRows.length > 0
+            ? `Strongest evidence comes from ${appliedRows.slice(0, 4).map(r => r.skillName).join(', ')} backed by applied work/projects.`
+            : covered.length > 0
+              ? `Covered skills (${covered.slice(0, 4).map(r => r.skillName).join(', ')}) are currently self-listed or inferred rather than project-backed.`
+              : `No required or supporting skills for ${career.title} are evidenced in your profile yet.`,
+          gaps.length > 0
+            ? `Readiness is held back by ${gaps.length} missing requirement(s), led by ${topImpactGaps.join(', ')}.`
+            : `All listed requirements for ${career.title} have coverage in your profile.`,
+          weak.length > 0
+            ? `Strengthening ${weak.slice(0, 3).map(w => w.skillName).join(', ')} with project proof would raise your evidence confidence.`
+            : '',
+        ].filter(Boolean).join(' ');
+
         return {
           careerId: career.id,
           careerTitle: career.title,
+          domain: career.domain,
           category: career.category,
+          description: career.description,
+          knowledgeAreas: career.roadmapCategories.length ? career.roadmapCategories : career.specializations,
+          coreSkills: career.requirements.filter(r => r.importance === 'required').map(r => r.skillName),
+          supportingSkills: career.requirements.filter(r => r.importance !== 'required').map(r => r.skillName),
+          matchingSkills: appliedRows.map(r => r.skillName),
+          partiallyEvidencedSkills: weak.map(r => r.skillName),
+          missingSkills: gaps.map(r => r.skillName),
           matchScore: score.totalScore,
+          readinessScore: readinessDoc ? Math.round(readinessDoc.overallScore) : null,
+          evidenceCoverage,
+          relevantProjectsAndExperience: Array.from(relevantEvidenceSources).slice(0, 5),
+          recommendedAreas: topImpactGaps,
+          geographicCompatibility: userDoc?.location ? `Aligned with your "${userDoc.location}" preference` : 'Flexible (set location preference on Profile)',
+          detailedReasoning,
           requirements: {
             total: score.breakdown.length,
             required: byImportance('required'),
@@ -323,7 +407,7 @@ class CareerScenarioService {
             supporting: byImportance('supporting')
           },
           evidence: {
-            applied: score.breakdown.filter(r => r.status === 'applied').length,
+            applied: appliedRows.length,
             listedOnly: score.breakdown.filter(r => r.status === 'listed').length,
             inferred: score.breakdown.filter(r => r.status === 'inferred').length,
             // Mean evidence score of the requirements the user covers; null when none are covered
@@ -337,15 +421,21 @@ class CareerScenarioService {
             pointsToClose: round2(pointsPossible - pointsEarned),
             pointsPossible: round2(pointsPossible)
           },
-          sharedWithOthers: [] as string[]
+          sharedWithOthers: [] as string[],
+          sharedMatchedSkills: [] as string[],
         };
       });
 
-    // Skills to acquire that count for more than one of the compared careers
+    // Skills to acquire and matched skills shared across compared careers
     const gapCounts = new Map<string, number>();
-    rows.forEach(r => r.effort.skillsToAcquire.forEach(s => gapCounts.set(s, (gapCounts.get(s) || 0) + 1)));
+    const matchCounts = new Map<string, number>();
+    rows.forEach(r => {
+      r.effort.skillsToAcquire.forEach(s => gapCounts.set(s, (gapCounts.get(s) || 0) + 1));
+      [...r.matchingSkills, ...r.partiallyEvidencedSkills].forEach(s => matchCounts.set(s, (matchCounts.get(s) || 0) + 1));
+    });
     rows.forEach(r => {
       r.sharedWithOthers = r.effort.skillsToAcquire.filter(s => (gapCounts.get(s) || 0) > 1);
+      r.sharedMatchedSkills = [...r.matchingSkills, ...r.partiallyEvidencedSkills].filter(s => (matchCounts.get(s) || 0) > 1);
     });
 
     // Opportunities: market evidence per career, read through the market module's contract. It is

@@ -78,12 +78,21 @@ class RecommendationController {
       const userId = req.user?.userId;
       if (!userId) throw new AppError('Authentication is required.', 401);
 
-      await RecommendationEngine.generateForUser(userId);
+      const { default: RecalculationService } = await import('../services/RecalculationService.js');
+      const run = await RecalculationService.run(userId, 'manual', undefined, { force: true });
       const fresh = await RecommendationService.getUserRecommendations(userId);
 
       res.status(200).json({
         success: true,
-        data: { recommendations: fresh }
+        data: {
+          recommendations: fresh,
+          recalculation: {
+            id: run._id.toString(),
+            status: run.status,
+            modulesRecomputed: run.modulesRecomputed,
+            durationMs: run.durationMs
+          }
+        }
       });
     } catch (error) {
       next(error);

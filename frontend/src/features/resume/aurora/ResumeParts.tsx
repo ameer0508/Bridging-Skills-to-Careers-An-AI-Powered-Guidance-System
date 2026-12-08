@@ -218,15 +218,31 @@ export interface SkillChanges {
 /** The state of the last extraction run, with recovery, and what changed after a replacement. */
 export const ProcessingNotices: React.FC<{
   status?: ParsingStatus;
+  stage?: string;
+  metadata?: {
+    extractionQuality?: 'complete' | 'partial';
+    warnings?: string[];
+  } | null;
   error?: string;
   isStuck?: boolean;
   changes?: SkillChanges | null;
   actionError?: string | null;
   isReprocessing: boolean;
   onReprocess: () => void;
-}> = ({ status, error, isStuck = false, changes, actionError, isReprocessing, onReprocess }) => {
+}> = ({ status, stage, metadata, error, isStuck = false, changes, actionError, isReprocessing, onReprocess }) => {
   const inFlight = status === 'pending' || status === 'processing';
   const showChanges = status === 'completed' && !!changes?.comparedToPrevious && (changes.added.length > 0 || changes.removed.length > 0);
+  const stageText: Record<string, string> = {
+    queued: 'Queued for extraction...',
+    reading_document: 'Reading document...',
+    extracting_text: 'Reading document...',
+    extracting_sections: 'Extracting sections...',
+    identifying_skills: 'Identifying skills...',
+    enhancing_ai: 'Enhancing with local AI...',
+    processing_ai: 'Enhancing with local AI...',
+    preparing_review: 'Preparing review...',
+    mapping_profile: 'Preparing review...',
+  };
   const reprocess = (
     <button type="button" onClick={onReprocess} disabled={isReprocessing} className={auroraButtonClass('primary', 'md')}>
       <RotateCw className={`h-4 w-4 ${isReprocessing ? 'animate-spin motion-reduce:animate-none' : ''}`} aria-hidden="true" />
@@ -250,8 +266,13 @@ export const ProcessingNotices: React.FC<{
       {inFlight && !isStuck && (
         <div className="flex items-center gap-3 rounded-2xl border border-aurora-violet/20 bg-aurora-violet/[0.05] px-4 py-3 text-sm text-aurora-ink" role="status">
           <Loader2 className="h-4 w-4 shrink-0 animate-spin text-aurora-violet motion-reduce:animate-none" aria-hidden="true" />
-          Reading your resume. Skills, career matches and readiness update when this finishes.
+          {(stage && stageText[stage]) || 'Reading your resume.'} Skills, career matches and readiness update when this finishes.
         </div>
+      )}
+      {status === 'completed' && metadata?.extractionQuality === 'partial' && (
+        <Notice tone="warning" title="Deterministic extraction completed">
+          <p>{metadata.warnings?.[0] || 'Local AI enhancement was unavailable or timed out, so deterministic resume extraction is shown.'}</p>
+        </Notice>
       )}
       {showChanges && changes && (
         <section className={cardClass} data-testid="resume-skill-changes" aria-labelledby="changes-heading">
@@ -293,22 +314,77 @@ export const ProcessingNotices: React.FC<{
   );
 };
 
+export interface EvidenceReviewItem {
+  id: string;
+  name: string;
+  category: string;
+  evidenceScore: number;
+  status:
+    | 'Directly Evidenced'
+    | 'Contextually Supported'
+    | 'Inferred'
+    | 'User-Stated — Unverified'
+    | 'Insufficient Evidence'
+    | 'Conflicting Evidence';
+  statusReason: string;
+  careerRelevant: boolean;
+  requirementImportance: string | null;
+  supportingExcerpts: string[];
+  missingEvidence: string | null;
+  recommendedNextStep: string;
+}
+
+export interface EvidenceReviewPayload {
+  targetCareer: { id: string | null; title: string; domain: string | null } | null;
+  skills: EvidenceReviewItem[];
+  careerSummary: {
+    relevantCount: number;
+    directlyEvidencedRelevantCount: number;
+    unverifiedRelevantCount: number;
+    missingRelevantSkills: string[];
+    inferredRelevantSkills: string[];
+  };
+}
+
+const STATUS_TONE: Record<EvidenceReviewItem['status'], PillTone> = {
+  'Directly Evidenced': 'mint',
+  'Contextually Supported': 'sky',
+  Inferred: 'violet',
+  'User-Stated — Unverified': 'amber',
+  'Insufficient Evidence': 'neutral',
+  'Conflicting Evidence': 'rose',
+};
+
 const KIND_TONE: Record<EvidenceKind, PillTone> = { assessed: 'mint', applied: 'violet', studied: 'sky', self: 'amber', listed: 'neutral' };
 
-/** Skills grouped by their strongest evidence, each with the sources behind its score. */
-export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }> = ({ skills, total }) => {
+/** Skills grouped by their strongest evidence, cross-checked against the user's active target career. */
+export const EvidenceSkills: React.FC<{
+  skills: ProfileSkill[];
+  total?: number;
+  evidenceReview?: EvidenceReviewPayload | null;
+}> = ({ skills, total, evidenceReview }) => {
   const reduce = useReducedMotion();
-  const [filter, setFilter] = useState<EvidenceKind | 'all'>('all');
+  const [filter, setFilter] = useState<EvidenceKind | 'all' | 'career'>('all');
   const [openSkill, setOpenSkill] = useState<string | null>(null);
+  const reviewByName = useMemo(() => {
+    const map = new Map<string, EvidenceReviewItem>();
+    for (const item of evidenceReview?.skills || []) {
+      map.set(item.name.toLowerCase(), item);
+    }
+    return map;
+  }, [evidenceReview]);
   const grouped = useMemo(() => {
     const byKind = new Map<EvidenceKind, ProfileSkill[]>();
     for (const skill of skills) {
+      if (filter === 'career' && !reviewByName.get(skill.name.toLowerCase())?.careerRelevant) {
+        continue;
+      }
       const kind = kindOf(skill);
       byKind.set(kind, [...(byKind.get(kind) ?? []), skill]);
     }
     for (const list of byKind.values()) list.sort((a, b) => (b.evidenceScore ?? -1) - (a.evidenceScore ?? -1));
     return byKind;
-  }, [skills]);
+  }, [skills, filter, reviewByName]);
 
   if (skills.length === 0) {
     return (
@@ -320,7 +396,7 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
   }
 
   const kinds = EVIDENCE_KINDS.filter(k => (grouped.get(k.id)?.length ?? 0) > 0);
-  const visible = filter === 'all' ? kinds : kinds.filter(k => k.id === filter);
+  const visible = filter === 'all' || filter === 'career' ? kinds : kinds.filter(k => k.id === filter);
 
   return (
     <section className={cardClass} aria-labelledby="skills-heading" data-testid="resume-skills">
@@ -328,12 +404,42 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
         id="skills-heading"
         icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
         title="Skills and their evidence"
-        lead={`${total ?? skills.length} skills recognised. Each is grouped by its strongest evidence; open one to see every source and its points.`}
+        lead={`${total ?? skills.length} skills recognised. Verified against available experience, projects, certifications, and your active target career.`}
         action={{ to: '/skills', label: 'Skill Intelligence' }}
       />
+      {evidenceReview?.targetCareer && (
+        <div className="mb-4 rounded-2xl border border-aurora-violet/25 bg-aurora-violet/[0.04] p-3.5 text-xs space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-bold text-aurora-ink">
+              Career Cross-Check: {evidenceReview.targetCareer.title}
+            </span>
+            <span className="text-aurora-indigo font-semibold">
+              {evidenceReview.careerSummary.directlyEvidencedRelevantCount}/{evidenceReview.careerSummary.relevantCount} relevant skills directly evidenced
+            </span>
+          </div>
+          {evidenceReview.careerSummary.missingRelevantSkills.length > 0 && (
+            <p className="text-aurora-muted">
+              Missing for {evidenceReview.targetCareer.title}:{' '}
+              <span className="font-medium text-rose-700">
+                {evidenceReview.careerSummary.missingRelevantSkills.slice(0, 6).join(', ')}
+              </span>
+              . Unrelated skills remain preserved in your general inventory.
+            </p>
+          )}
+        </div>
+      )}
       <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Show skills by evidence">
-        {[{ id: 'all' as const, title: 'All' }, ...kinds].map(k => {
-          const count = k.id === 'all' ? skills.length : grouped.get(k.id)?.length ?? 0;
+        {[
+          { id: 'all' as const, title: 'All' },
+          ...(evidenceReview?.targetCareer ? [{ id: 'career' as const, title: `Relevant to ${evidenceReview.targetCareer.title}` }] : []),
+          ...kinds,
+        ].map(k => {
+          const count =
+            k.id === 'all'
+              ? skills.length
+              : k.id === 'career'
+                ? evidenceReview?.careerSummary.relevantCount ?? 0
+                : grouped.get(k.id)?.length ?? 0;
           const active = filter === k.id;
           return (
             <button
@@ -362,6 +468,9 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
                 const key = skill.id ?? skill.name;
                 const open = openSkill === key;
                 const score = typeof skill.evidenceScore === 'number' ? Math.round(skill.evidenceScore) : null;
+                const review = reviewByName.get(skill.name.toLowerCase());
+                const badgeLabel = review?.status || kind.title;
+                const badgeTone = review ? STATUS_TONE[review.status] : KIND_TONE[kind.id];
                 return (
                   <motion.li
                     key={key}
@@ -380,7 +489,12 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
                     >
                       <span className="flex w-full items-center justify-between gap-2">
                         <span className="truncate text-sm font-semibold text-aurora-ink">{skill.name}</span>
-                        <Pill tone={KIND_TONE[kind.id]}>{kind.title}</Pill>
+                        <span className="flex items-center gap-1.5 shrink-0">
+                          {review?.careerRelevant && (
+                            <Pill tone="violet">{review.requirementImportance || 'target'}</Pill>
+                          )}
+                          <Pill tone={badgeTone}>{badgeLabel}</Pill>
+                        </span>
                       </span>
                       <span className="flex w-full items-center gap-3">
                         <span className="flex-1">
@@ -388,7 +502,10 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
                         </span>
                         <span className="w-14 shrink-0 text-right text-xs font-semibold text-aurora-muted">{score === null ? '—' : `${score}/100`}</span>
                       </span>
-                      <span className="text-[11px] text-aurora-muted">{skill.category ? skill.category.replace(/_/g, ' ') : 'Skill'}</span>
+                      <span className="text-[11px] text-aurora-muted">
+                        {skill.category ? skill.category.replace(/_/g, ' ') : 'Skill'}
+                        {review?.careerRelevant && evidenceReview?.targetCareer ? ` · Relevant to ${evidenceReview.targetCareer.title}` : ''}
+                      </span>
                     </button>
                     <AnimatePresence initial={false}>
                       {open && (
@@ -411,9 +528,21 @@ export const EvidenceSkills: React.FC<{ skills: ProfileSkill[]; total?: number }
                                 <span className="shrink-0 font-semibold text-aurora-indigo">{typeof ev.points === 'number' ? `+${ev.points}` : ''}</span>
                               </li>
                             ))}
-                            <li className="pt-1 text-[11px] text-aurora-muted">
-                              {(skill.evidences ?? []).some(e => e.verification === 'assessed') ? 'Includes a skill check you passed.' : 'Stated, not verified: written by you, not checked by SkillBridge.'}
-                            </li>
+                            {review && (
+                              <li className="pt-2 mt-1 border-t border-aurora-line/70 space-y-1 text-[11px]">
+                                <p className="text-aurora-ink">
+                                  <strong>Why "{review.status}":</strong> {review.statusReason}
+                                </p>
+                                {review.missingEvidence && (
+                                  <p className="text-amber-800">
+                                    <strong>Missing evidence:</strong> {review.missingEvidence}
+                                  </p>
+                                )}
+                                <p className="text-aurora-indigo">
+                                  <strong>Recommended next step:</strong> {review.recommendedNextStep}
+                                </p>
+                              </li>
+                            )}
                           </ul>
                         </motion.div>
                       )}

@@ -29,6 +29,7 @@ export const updateProfileSchema = z
     cgpa: z.number().or(z.string()).optional(),
     academicProjects: z.array(z.any()).optional(),
     skills: z.array(z.string().trim()).optional(),
+    themePreference: z.enum(['light', 'dark', 'system']).optional(),
   })
   .strict('Unexpected properties detected in profile updates');
 
@@ -39,5 +40,20 @@ export const deleteAccountSchema = z
   .object({
     password: z.string().min(1, 'Your password is required').max(200),
     confirm: z.literal('DELETE', { errorMap: () => ({ message: 'Type DELETE to confirm' }) }),
+  })
+  .strict();
+
+export const notificationPreferencesSchema = z
+  .object({
+    emailAlerts: z.boolean().optional(),
+    careerDigest: z.boolean().optional(),
+    roadmapReminders: z.boolean().optional(),
+    aiTips: z.boolean().optional(),
+  })
+  .strict();
+
+export const testEmailSchema = z
+  .object({
+    recipient: z.string().email().optional(),
   })
   .strict();

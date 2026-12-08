@@ -1,7 +1,10 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
-import { ArrowRight, Check, FlaskConical, Layers, Minus, Plus, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, FlaskConical, Layers, Minus, Plus, Search, Sparkles } from 'lucide-react';
+import apiClient from '../../../lib/axios';
+import { useAuthStore } from '../../../store/authStore';
 import { AuroraDialog, Pill, type PillTone } from '../../../design/aurora/kit';
 import { Ring } from '../../../design/aurora/ui';
 import { auroraEase } from '../../../design/aurora/motion';
@@ -245,64 +248,220 @@ export const CareerDetailDialog: React.FC<{ match: CareerMatchData | null; onClo
 );
 
 /** Two or three careers side by side. */
-export const CompareDialog: React.FC<{ open: boolean; onClose: () => void; matches: CareerMatchData[] }> = ({ open, onClose, matches }) => {
+interface CompareCareerItem {
+  careerId: string;
+  careerTitle: string;
+  domain: string;
+  category: string;
+  description: string;
+  knowledgeAreas: string[];
+  coreSkills: string[];
+  supportingSkills: string[];
+  matchingSkills: string[];
+  partiallyEvidencedSkills: string[];
+  missingSkills: string[];
+  matchScore: number;
+  readinessScore: number | null;
+  evidenceCoverage: number;
+  relevantProjectsAndExperience: string[];
+  recommendedAreas: string[];
+  geographicCompatibility: string;
+  detailedReasoning: string;
+  sharedMatchedSkills: string[];
+  effort: {
+    skillsToAcquire: string[];
+    requiredSkillsToAcquire: string[];
+    skillsToStrengthen: string[];
+    pointsToClose: number;
+    pointsPossible: number;
+  };
+}
+
+export const CompareDialog: React.FC<{
+  open: boolean;
+  onClose: () => void;
+  matches: CareerMatchData[];
+  catalogue?: Array<{ id: string; title: string; category: string; domain?: string }>;
+}> = ({ open, onClose, matches, catalogue = [] }) => {
   const reduce = useReducedMotion();
+  const user = useAuthStore((s) => s.user);
+  const [extraCareerIds, setExtraCareerIds] = useState<string[]>([]);
+  const [removedCareerIds, setRemovedCareerIds] = useState<string[]>([]);
+  const [roleSearch, setRoleSearch] = useState('');
+
+  const activeCareerIds = useMemo(() => {
+    const base = matches.map((m) => m.careerId?._id).filter(Boolean) as string[];
+    const merged = Array.from(new Set([...base, ...extraCareerIds])).filter(
+      (id) => !removedCareerIds.includes(id)
+    );
+    return merged.slice(0, 4);
+  }, [matches, extraCareerIds, removedCareerIds]);
+
+  const { data: compareData, isLoading, isError } = useQuery<{ careers: CompareCareerItem[]; hasProfile: boolean }>({
+    queryKey: ['careers', 'compare', activeCareerIds, user?.targetRole, user?.location],
+    queryFn: async () => {
+      const res = await apiClient.post('/careers/compare', { careerIds: activeCareerIds });
+      return res.data.data;
+    },
+    enabled: open && activeCareerIds.length >= 2,
+  });
+
+  const comparedCareers = compareData?.careers || [];
+  const filteredCatalog = useMemo(() => {
+    const q = roleSearch.trim().toLowerCase();
+    return catalogue
+      .filter((c) => !activeCareerIds.includes(c.id))
+      .filter((c) => !q || c.title.toLowerCase().includes(q) || (c.domain || '').toLowerCase().includes(q))
+      .slice(0, 10);
+  }, [catalogue, activeCareerIds, roleSearch]);
+
   return (
-    <AuroraDialog open={open} onClose={onClose} size="xl" title={matches.length ? `Comparing ${matches.length} careers` : 'Compare careers'}>
-      {matches.length < 2 ? (
-        <p className="text-sm text-aurora-muted">Tick “Compare” on two or three careers to see them side by side.</p>
+    <AuroraDialog open={open} onClose={onClose} size="xl" title={activeCareerIds.length ? `Comparing ${activeCareerIds.length} careers` : 'Compare careers'}>
+      {/* Search & add/remove any role from the centralized catalogue */}
+      {catalogue.length > 0 && (
+        <div className="mb-4 rounded-2xl border border-aurora-line bg-aurora-canvas/50 p-3 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-aurora-ink">
+              Compare any 2–4 roles from the full catalogue ({activeCareerIds.length}/4 selected)
+            </span>
+            {activeCareerIds.length < 4 && (
+              <div className="relative w-full sm:w-64">
+                <Search className="w-3.5 h-3.5 text-aurora-muted absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={roleSearch}
+                  onChange={(e) => setRoleSearch(e.target.value)}
+                  placeholder="Add another career to compare..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-aurora-line bg-white text-xs text-aurora-ink focus:outline-none focus:border-aurora-violet"
+                />
+              </div>
+            )}
+          </div>
+          {roleSearch.trim() && filteredCatalog.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {filteredCatalog.map((c) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => {
+                    setRemovedCareerIds((prev) => prev.filter((id) => id !== c.id));
+                    setExtraCareerIds((prev) => (prev.includes(c.id) ? prev : [...prev, c.id]));
+                    setRoleSearch('');
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-white border border-aurora-line hover:border-aurora-violet text-xs font-medium text-aurora-ink cursor-pointer"
+                >
+                  + {c.title}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeCareerIds.length < 2 ? (
+        <p className="text-sm text-aurora-muted">Select at least two careers to compare them side by side.</p>
+      ) : isLoading ? (
+        <p className="text-sm text-aurora-muted py-8 text-center">Calculating database-backed comparison...</p>
+      ) : isError ? (
+        <p className="text-sm text-rose-700 py-4">Could not load career comparison. Please try again.</p>
       ) : (
-        <div className={`grid gap-4 ${matches.length === 3 ? 'lg:grid-cols-3' : 'md:grid-cols-2'}`}>
-          {matches.map((m, i) => (
+        <div className={`grid gap-4 ${comparedCareers.length >= 3 ? 'lg:grid-cols-3' : 'md:grid-cols-2'}`}>
+          {comparedCareers.map((c, i) => (
             <motion.div
-              key={m.id}
+              key={c.careerId}
               initial={reduce ? false : { opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, ease: auroraEase, delay: reduce ? 0 : i * 0.08 }}
-              className="flex flex-col gap-4 rounded-3xl border border-aurora-line bg-aurora-canvas/50 p-4"
+              className="flex flex-col gap-3.5 rounded-3xl border border-aurora-line bg-aurora-canvas/50 p-4 text-xs"
             >
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <Pill tone="violet">{m.careerId.category}</Pill>
-                  <h3 className="mt-1.5 font-heading text-base font-bold text-aurora-ink">{m.careerId.title}</h3>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Pill tone="violet">{c.domain || c.category}</Pill>
+                    {user?.targetRole?.toLowerCase() === c.careerTitle.toLowerCase() && (
+                      <Pill tone="mint">Active Target</Pill>
+                    )}
+                  </div>
+                  <h3 className="mt-1.5 font-heading text-base font-bold text-aurora-ink">{c.careerTitle}</h3>
+                  <p className="mt-0.5 text-[11px] text-aurora-muted">{c.description}</p>
                 </div>
-                <span className="relative inline-flex shrink-0 items-center justify-center">
-                  <Ring value={m.matchScore} size={60} stroke={6} label={`${m.careerId.title} match`} />
-                  <span aria-hidden="true" className="absolute text-xs font-extrabold text-aurora-ink">
-                    {m.matchScore}%
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className="relative inline-flex items-center justify-center">
+                    <Ring value={c.matchScore} size={56} stroke={6} label={`${c.careerTitle} match`} />
+                    <span aria-hidden="true" className="absolute text-xs font-extrabold text-aurora-ink">
+                      {c.matchScore}%
+                    </span>
                   </span>
-                </span>
-              </div>
-              <div>
-                <p className="mb-1.5 text-xs font-semibold text-emerald-800">Evidenced ({m.matchingSkills.length})</p>
-                <ul className="flex flex-wrap gap-1">
-                  {m.matchingSkills.map(s => (
-                    <li key={s}>
-                      <Pill tone="mint">{s}</Pill>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <p className="mb-1.5 text-xs font-semibold text-rose-800">Missing ({m.missingSkills.length})</p>
-                <ul className="flex flex-wrap gap-1">
-                  {m.missingSkills.length ? (
-                    m.missingSkills.map(s => (
-                      <li key={s}>
-                        <Pill tone="rose">{s}</Pill>
-                      </li>
-                    ))
-                  ) : (
-                    <li className="text-sm text-aurora-muted">None</li>
+                  {activeCareerIds.length > 2 && (
+                    <button
+                      type="button"
+                      onClick={() => setRemovedCareerIds((prev) => [...prev, c.careerId])}
+                      className="text-[11px] text-rose-700 hover:underline cursor-pointer"
+                    >
+                      Remove
+                    </button>
                   )}
-                </ul>
+                </div>
               </div>
-              <p className="mt-auto text-xs text-aurora-muted">{m.confidence}% of matched skills shown in a role or project.</p>
+
+              <div className="grid grid-cols-2 gap-2 rounded-2xl bg-white border border-aurora-line p-2.5">
+                <div>
+                  <span className="text-[10px] uppercase text-aurora-muted block">Readiness</span>
+                  <strong className="text-sm text-aurora-ink">{c.readinessScore !== null ? `${c.readinessScore}%` : '—'}</strong>
+                </div>
+                <div>
+                  <span className="text-[10px] uppercase text-aurora-muted block">Evidence Coverage</span>
+                  <strong className="text-sm text-aurora-indigo">{c.evidenceCoverage}%</strong>
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white border border-aurora-line p-3 space-y-1">
+                <span className="text-[10px] font-bold uppercase text-aurora-indigo block">Career-Specific Reasoning</span>
+                <p className="text-[11px] leading-relaxed text-aurora-slate">{c.detailedReasoning}</p>
+              </div>
+
+              <div>
+                <p className="mb-1 font-semibold text-emerald-800">Applied / Evidenced ({c.matchingSkills.length})</p>
+                <div className="flex flex-wrap gap-1">
+                  {c.matchingSkills.length ? c.matchingSkills.map((s) => <Pill key={s} tone="mint">{s}</Pill>) : <span className="text-aurora-muted">None yet</span>}
+                </div>
+              </div>
+
+              {c.partiallyEvidencedSkills.length > 0 && (
+                <div>
+                  <p className="mb-1 font-semibold text-amber-800">Partially Evidenced ({c.partiallyEvidencedSkills.length})</p>
+                  <div className="flex flex-wrap gap-1">
+                    {c.partiallyEvidencedSkills.map((s) => <Pill key={s} tone="amber">{s}</Pill>)}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <p className="mb-1 font-semibold text-rose-800">Missing Skills ({c.missingSkills.length})</p>
+                <div className="flex flex-wrap gap-1">
+                  {c.missingSkills.length ? c.missingSkills.map((s) => <Pill key={s} tone="rose">{s}</Pill>) : <span className="text-aurora-muted">None</span>}
+                </div>
+              </div>
+
+              <div className="space-y-1 border-t border-aurora-line pt-2.5 text-[11px] text-aurora-muted">
+                <p><strong className="text-aurora-ink">Core Skills:</strong> {c.coreSkills.join(', ') || '—'}</p>
+                {c.knowledgeAreas.length > 0 && (
+                  <p><strong className="text-aurora-ink">Knowledge Areas:</strong> {c.knowledgeAreas.join(', ')}</p>
+                )}
+                <p><strong className="text-aurora-ink">Relevant Projects / Exp:</strong> {c.relevantProjectsAndExperience.length ? c.relevantProjectsAndExperience.join(' · ') : 'None evidenced yet'}</p>
+                <p><strong className="text-aurora-ink">Location Fit:</strong> {c.geographicCompatibility}</p>
+                {c.sharedMatchedSkills.length > 0 && (
+                  <p><strong className="text-aurora-ink">Shared Strengths:</strong> {c.sharedMatchedSkills.join(', ')}</p>
+                )}
+                {c.recommendedAreas.length > 0 && (
+                  <p><strong className="text-aurora-ink">Priority Next:</strong> {c.recommendedAreas.join(', ')}</p>
+                )}
+              </div>
             </motion.div>
           ))}
         </div>
       )}
-      <p className="mt-4 text-xs text-aurora-muted">Scores come from your resume evidence only; they do not predict hiring.</p>
+      <p className="mt-4 text-xs text-aurora-muted">Scores are computed by the authoritative deterministic CareerScoringEngine and CareerReadiness services from your profile evidence.</p>
     </AuroraDialog>
   );
 };

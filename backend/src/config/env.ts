@@ -45,6 +45,13 @@ const envSchema = z
     // External Opportunity Provider Configuration
     RAPIDAPI_KEY: z.string().optional().default(''),
     JSEARCH_API_KEY: z.string().optional().default(''),
+    HIMALAYAS_API_KEY: z.string().optional().default(''),
+
+    // Resend Email Integration (optional; SkillBridge operates normally when unconfigured)
+    RESEND_API_KEY: z.string().optional().default(''),
+    RESEND_FROM_EMAIL: z.string().optional().default('SkillBridge <onboarding@resend.dev>'),
+    APP_PUBLIC_URL: z.string().optional().default('http://localhost:3000'),
+    AI_EXTRACT_TIMEOUT_MS: z.coerce.number().default(180000),
   })
   .refine(
     data => {

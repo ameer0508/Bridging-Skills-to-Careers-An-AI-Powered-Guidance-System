@@ -1576,5 +1576,101 @@ export const SKILL_LEXICON: LexiconSkill[] = [
     "exactAliases": [],
     "implies": [],
     "caseSensitive": false
+  },
+  {
+    "name": "Prometheus",
+    "category": "DevOps",
+    "aliases": [],
+    "exactAliases": [],
+    "implies": [],
+    "caseSensitive": false
+  },
+  {
+    "name": "Grafana",
+    "category": "DevOps",
+    "aliases": [],
+    "exactAliases": [],
+    "implies": [],
+    "caseSensitive": false
+  },
+  {
+    "name": "IoT",
+    "category": "Embedded Systems",
+    "aliases": [
+      "internet of things"
+    ],
+    "exactAliases": [],
+    "implies": [],
+    "caseSensitive": false
+  },
+  {
+    "name": "Embedded Systems",
+    "category": "Embedded Systems",
+    "aliases": [
+      "embedded c",
+      "microcontrollers",
+      "rtos"
+    ],
+    "exactAliases": [],
+    "implies": [],
+    "caseSensitive": false
+  },
+  {
+    "name": "Blockchain",
+    "category": "Web",
+    "aliases": [
+      "web3",
+      "smart contracts"
+    ],
+    "exactAliases": [],
+    "implies": [],
+    "caseSensitive": false
+  },
+  {
+    "name": "Solidity",
+    "category": "Programming Languages",
+    "aliases": [],
+    "exactAliases": [],
+    "implies": [
+      "Blockchain"
+    ],
+    "caseSensitive": false
+  },
+  {
+    "name": "Site Reliability Engineering",
+    "category": "DevOps",
+    "aliases": [
+      "site reliability"
+    ],
+    "exactAliases": [
+      "SRE"
+    ],
+    "implies": [],
+    "caseSensitive": false
+  },
+  {
+    "name": "Enterprise Architecture",
+    "category": "Enterprise Software",
+    "aliases": [
+      "system architecture",
+      "solutions architecture"
+    ],
+    "exactAliases": [],
+    "implies": [],
+    "caseSensitive": false
+  },
+  {
+    "name": "Data Modeling",
+    "category": "Data Engineering",
+    "aliases": [
+      "dimensional modeling",
+      "schema design",
+      "er modeling"
+    ],
+    "exactAliases": [],
+    "implies": [
+      "SQL"
+    ],
+    "caseSensitive": false
   }
 ];

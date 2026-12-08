@@ -214,22 +214,89 @@ class LearningActivityService {
   public async overview(userId: string, now: Date = new Date()) {
     await this.refresh(userId, now);
     const uid = new mongoose.Types.ObjectId(userId);
-    const [notifications, unreadCount, recent, consent, streak] = await Promise.all([
+    const [notifications, unreadCount, allEvents, consent, streak] = await Promise.all([
       Notification.find({ userId: uid, dismissedAt: null }).sort({ createdAt: -1, _id: -1 }).limit(30),
       Notification.countDocuments({ userId: uid, readAt: null, dismissedAt: null }),
-      ProgressEvent.find({ userId: uid, eventType: { $in: LEARNING_EVENTS } }).sort({ createdAt: -1, _id: -1 }).limit(10).lean(),
+      ProgressEvent.find({ userId: uid, eventType: { $in: LEARNING_EVENTS } }).sort({ createdAt: -1, _id: -1 }).limit(500).lean(),
       this.consent(userId),
       this.streak(userId, now)
     ]);
+
+    const recent = allEvents.slice(0, 10);
+    const EVENT_ROUTE: Record<string, string> = {
+      [EventType.ROADMAP_ITEM_COMPLETED]: '/roadmap',
+      [EventType.SKILL_CHECK_SUBMITTED]: '/career-lab?tab=verify',
+      [EventType.PRACTICE_PROJECT_PROGRESS]: '/roadmap',
+      [EventType.PORTFOLIO_ENTRY_ADDED]: '/portfolio',
+      [EventType.INTERVIEW_COMPLETED]: '/interview-agent'
+    };
+
+    const counts = {
+      roadmapItemsCompleted: 0,
+      skillChecksCompleted: 0,
+      practiceProjectsCompleted: 0,
+      mockInterviewsCompleted: 0,
+      portfolioContributions: 0
+    };
+    const byDay = new Map<string, { date: string; count: number; types: Record<string, number> }>();
+
+    for (const ev of allEvents) {
+      if (ev.eventType === EventType.ROADMAP_ITEM_COMPLETED) counts.roadmapItemsCompleted++;
+      else if (ev.eventType === EventType.SKILL_CHECK_SUBMITTED) counts.skillChecksCompleted++;
+      else if (ev.eventType === EventType.PRACTICE_PROJECT_PROGRESS) counts.practiceProjectsCompleted++;
+      else if (ev.eventType === EventType.INTERVIEW_COMPLETED) counts.mockInterviewsCompleted++;
+      else if (ev.eventType === EventType.PORTFOLIO_ENTRY_ADDED) counts.portfolioContributions++;
+
+      const d = dayOf(new Date(ev.createdAt));
+      const existing = byDay.get(d) || { date: d, count: 0, types: {} };
+      existing.count += 1;
+      existing.types[ev.eventType] = (existing.types[ev.eventType] || 0) + 1;
+      byDay.set(d, existing);
+    }
+
+    const timeline = allEvents.slice(0, 60).map(e => {
+      const det = (e.details || {}) as Record<string, unknown>;
+      const title =
+        (typeof det.title === 'string' && det.title) ||
+        (typeof det.skill === 'string' && det.skill) ||
+        (typeof det.role === 'string' && det.role) ||
+        EVENT_LABEL[e.eventType] ||
+        e.eventType;
+      const description =
+        (typeof det.description === 'string' && det.description) ||
+        (typeof det.status === 'string' ? `Status: ${det.status}` : EVENT_LABEL[e.eventType] || '');
+      const skill = typeof det.skill === 'string' ? det.skill : typeof det.targetSkill === 'string' ? det.targetSkill : undefined;
+      const career = typeof det.career === 'string' ? det.career : typeof det.role === 'string' ? det.role : undefined;
+      return {
+        id: String(e._id),
+        at: e.createdAt,
+        type: e.eventType,
+        label: EVENT_LABEL[e.eventType] || e.eventType,
+        title,
+        description,
+        skill,
+        career,
+        link: EVENT_ROUTE[e.eventType] || '/home'
+      };
+    });
+
     return {
       streak,
+      summary: {
+        totalActiveDays: byDay.size,
+        currentStreak: streak.current,
+        longestStreak: streak.longest,
+        ...counts
+      },
+      heatmap: Array.from(byDay.values()).sort((a, b) => a.date.localeCompare(b.date)),
+      timeline,
       recent: recent.map(e => ({ at: e.createdAt, type: e.eventType, label: EVENT_LABEL[e.eventType] || e.eventType })),
       notifications: notifications.map(n => this.present(n)),
       unreadCount,
       preferences: consent,
       policy: { streakMilestones: STREAK_MILESTONES, ...REMINDER_POLICY },
       note:
-        'A day counts when SkillBridge recorded you finishing a roadmap item, taking a skill check, working on a practice project, adding portfolio work or completing a mock interview. Days are UTC calendar days. Notifications appear only here, only for the kinds you switched on, and reminders are worked out when you open the app.'
+        'A day counts when SkillBridge recorded you finishing a roadmap item, taking a skill check, working on a practice project, adding portfolio work or completing a mock interview. Days are UTC calendar days.'
     };
   }
 

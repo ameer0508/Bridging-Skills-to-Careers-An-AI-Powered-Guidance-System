@@ -10,6 +10,8 @@ import {
   Layers,
 } from 'lucide-react';
 import apiClient from '../../../lib/axios';
+import { useAuthStore } from '../../../store/authStore';
+import { pickTargetCareer } from '../../../lib/readiness';
 
 // Components
 import { LivingCapabilityHUD } from './LivingCapabilityHUD';
@@ -60,21 +62,40 @@ export const SkillIntelligencePage: React.FC = () => {
     },
   });
 
-  // Query 2: Canonical Ontology Graph Edges
-  const { data: graphData } = useQuery<{ edges: SkillGraphEdge[] }>({
-    queryKey: ['skills', 'graph'],
-    queryFn: async () => {
-      const response = await apiClient.get('/skills/graph');
-      return response.data.data;
-    },
-  });
-
   // Query 3: Career Matches (for target role capability coverage & gap analysis)
   const { data: careersData } = useQuery({
     queryKey: ['careers-matches'],
     queryFn: async () => {
       const response = await apiClient.get('/careers/matches');
       return response.data.data.matches || [];
+    },
+  });
+
+  // Target Career context (explicit user target role/career takes precedence over matches[0])
+  const user = useAuthStore((s) => s.user);
+  const preferredMatch = useMemo(
+    () => pickTargetCareer(careersData || [], user),
+    [careersData, user]
+  );
+  const activeCareerId =
+    selectedCareerId ||
+    user?.targetCareerId ||
+    preferredMatch?.careerId?._id ||
+    (careersData && careersData.length > 0 ? careersData[0].careerId._id : null);
+
+  // Query 2: Career-Aware Skill Relationship Graph
+  const { data: graphData } = useQuery<{
+    edges: SkillGraphEdge[];
+    careerSkills?: string[];
+    userSkillScores?: Record<string, number>;
+    targetCareer?: { id: string | null; title: string; domain: string | null } | null;
+  }>({
+    queryKey: ['skills', 'graph', activeCareerId, user?.targetRole],
+    queryFn: async () => {
+      const response = await apiClient.get('/skills/graph', {
+        params: activeCareerId ? { careerId: activeCareerId } : undefined,
+      });
+      return response.data.data;
     },
   });
 
@@ -110,17 +131,17 @@ export const SkillIntelligencePage: React.FC = () => {
     };
   }, [categories, allSkills]);
 
-  // Target Career context
-  const activeCareerId =
-    selectedCareerId ||
-    (careersData && careersData.length > 0 ? careersData[0].careerId._id : null);
-
   const activeCareer = useMemo(() => {
     if (!careersData || careersData.length === 0) return null;
-    return careersData.find((c: { careerId: { _id: string } }) => c.careerId._id === activeCareerId) || careersData[0];
-  }, [careersData, activeCareerId]);
+    return (
+      careersData.find((c: { careerId: { _id: string } }) => c.careerId._id === activeCareerId) ||
+      preferredMatch ||
+      careersData[0]
+    );
+  }, [careersData, activeCareerId, preferredMatch]);
 
-  const targetRoleTitle = activeCareer?.careerId?.title || null;
+  const targetRoleTitle =
+    (!selectedCareerId && user?.targetRole) ? user.targetRole : activeCareer?.careerId?.title || null;
   // The career-match API names this field `matchingSkills`.
   const matchedSkills: string[] = activeCareer?.matchingSkills || [];
   const missingSkills: string[] = activeCareer?.missingSkills || [];
@@ -317,6 +338,8 @@ export const SkillIntelligencePage: React.FC = () => {
         categories={filteredCategories}
         allSkills={allSkills}
         graphEdges={graphEdges}
+        careerSkills={graphData?.careerSkills || []}
+        userSkillScores={graphData?.userSkillScores || {}}
         targetRoleTitle={targetRoleTitle}
         matchedSkills={matchedSkills}
         missingSkills={missingSkills}

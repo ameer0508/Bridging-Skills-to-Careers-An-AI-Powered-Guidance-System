@@ -209,6 +209,29 @@ export async function runLearningActivityTests() {
     }
     console.log('  ✓ Notifications are private to their owner; invalid settings rejected; every endpoint requires sign-in');
 
+    // === Regression: same-UTC-day roadmap completion streak deduplication & non-inflation ==========
+    const { UserSkill } = await import('../models/UserSkill.js');
+    const bobSkillsBefore = await UserSkill.find({ userId: bob.userId }).select('evidenceScore proficiencyLevel').lean();
+    const bobItems = roadmap.phases.flatMap((p: any) => p.items);
+    if (bobItems.length >= 2) {
+      const bobMatch = (await h.api('GET', '/careers/matches', { token: bob.token })).body.data?.matches?.[0]?.careerId?._id;
+      if (bobMatch) {
+        await h.api('POST', `/roadmap/${bobMatch}/regenerate`, { token: bob.token });
+        const bobRoadmap = (await h.api('GET', `/roadmap/${bobMatch}`, { token: bob.token })).body.data?.roadmap;
+        const twoItems = (bobRoadmap?.phases ?? []).flatMap((p: any) => p.items).slice(0, 2);
+        if (twoItems.length >= 2) {
+          assert.equal((await h.api('PATCH', `/roadmap/${bobMatch}/items/${twoItems[0]._id}/status`, { token: bob.token, json: { status: 'completed' } })).status, 200);
+          const streakAfterOne = (await activity(bob.token)).streak.current;
+          assert.equal((await h.api('PATCH', `/roadmap/${bobMatch}/items/${twoItems[1]._id}/status`, { token: bob.token, json: { status: 'completed' } })).status, 200);
+          const streakAfterTwo = (await activity(bob.token)).streak.current;
+          assert.equal(streakAfterOne, streakAfterTwo, 'completing a second roadmap item on the same UTC day deduplicates the streak');
+          const bobSkillsAfter = await UserSkill.find({ userId: bob.userId }).select('evidenceScore proficiencyLevel').lean();
+          assert.deepEqual(bobSkillsAfter, bobSkillsBefore, 'roadmap completion does not inflate UserSkill evidence or proficiency');
+        }
+      }
+    }
+    console.log('  ✓ Same-UTC-day roadmap completion deduplicates streak and does not inflate skill evidence');
+
     console.log('✅ Learning Activity & Notification Tests Passed\n');
   } finally {
     await h.close();

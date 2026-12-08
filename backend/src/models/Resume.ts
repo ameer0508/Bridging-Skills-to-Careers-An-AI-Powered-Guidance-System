@@ -2,6 +2,35 @@ import mongoose, { Schema, Document, Model, Types } from 'mongoose';
 
 export type ResumeUploadStatus = 'active' | 'replaced' | 'deleted';
 export type ResumeParsingStatus = 'pending' | 'processing' | 'completed' | 'failed';
+export type ResumeExtractionStage =
+  | 'queued'
+  | 'reading_document'
+  | 'extracting_sections'
+  | 'identifying_skills'
+  | 'enhancing_ai'
+  | 'preparing_review'
+  | 'extracting_text'
+  | 'processing_ai'
+  | 'mapping_profile'
+  | 'ready'
+  | 'failed';
+
+export interface IResumeExtractionMetadata {
+  extractionQuality?: 'complete' | 'partial';
+  stages?: {
+    documentParsing?: string;
+    deterministicExtraction?: string;
+    aiEnhancement?: string;
+  };
+  timingsMs?: {
+    documentParsing?: number;
+    deterministicExtraction?: number;
+    aiEnhancement?: number;
+    total?: number;
+  };
+  aiReason?: string;
+  warnings?: string[];
+}
 
 export interface IResumeSkillChanges {
   /** False for a first upload, where there was nothing to compare against. */
@@ -23,6 +52,9 @@ export interface IResume extends Document<Types.ObjectId> {
   isActive: boolean;
   uploadStatus: ResumeUploadStatus;
   parsingStatus: ResumeParsingStatus;
+  extractionStage?: ResumeExtractionStage;
+  extractionAttempts?: number;
+  extractionMetadata?: IResumeExtractionMetadata;
   parsingError?: string;
   parsingStartedAt?: Date;
   /** What changed in the recognised skills compared with the user's previous skill profile. */
@@ -49,6 +81,25 @@ const ResumeSchema = new Schema<IResume>(
       enum: ['pending', 'processing', 'completed', 'failed'],
       default: 'pending'
     },
+    extractionStage: {
+      type: String,
+      enum: [
+        'queued',
+        'reading_document',
+        'extracting_sections',
+        'identifying_skills',
+        'enhancing_ai',
+        'preparing_review',
+        'extracting_text',
+        'processing_ai',
+        'mapping_profile',
+        'ready',
+        'failed',
+      ],
+      default: 'queued'
+    },
+    extractionAttempts: { type: Number, default: 0 },
+    extractionMetadata: { type: Schema.Types.Mixed, default: undefined },
     parsingError: { type: String },
     skillChanges: {
       type: new Schema(

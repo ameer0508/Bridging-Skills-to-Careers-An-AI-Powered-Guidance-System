@@ -23,6 +23,9 @@ import { lookupSkill } from '../utils/skillLexicon.js';
 import { findOrCreateCanonicalSkill } from '../utils/canonicalSkill.js';
 import { withUserLock } from '../utils/userLock.js';
 import { AppError } from '../middlewares/errorHandler.js';
+import { Skill } from '../models/Skill.js';
+import { aiHttp } from './aiHttp.js';
+import { escapeRegExp } from '../utils/skillMatching.js';
 import logger from '../config/logger.js';
 import type { UnifiedProfileInput } from '../validators/profile.js';
 
@@ -51,6 +54,12 @@ export interface UnifiedProfileDTO {
     careerInterests: string[];
     experienceLevel: string;
     learningGoals: string[];
+  };
+  extractionSummary?: {
+    status: 'extracted' | 'partial' | 'needs_review';
+    populatedCount: number;
+    totalSections: number;
+    missingSections: string[];
   };
 }
 
@@ -87,32 +96,77 @@ function dedupeStrings(items: string[], canonicalizeSkills = false): string[] {
   return out;
 }
 
-function classifySkillToGroup(skillName: string, category: string, groups: IProfileSkillGroups): void {
+export type SkillGroupKey = keyof IProfileSkillGroups;
+
+export const SKILL_GROUP_LABELS: Record<SkillGroupKey, string> = {
+  programmingLanguages: 'Programming Languages',
+  frameworks: 'Frameworks & Libraries',
+  databases: 'Databases',
+  tools: 'Tools & Cloud / DevOps',
+  softSkills: 'Soft & Professional Skills',
+  technical: 'Core & Domain Skills'
+};
+
+export function mapLexiconCategoryToSkillGroup(category: string): SkillGroupKey {
   const cat = category.toLowerCase();
-  if (cat.includes('language') || cat.includes('programming')) {
-    if (!groups.programmingLanguages.some(s => s.toLowerCase() === skillName.toLowerCase())) {
-      groups.programmingLanguages.push(skillName);
-    }
-  } else if (cat.includes('framework') || cat.includes('library') || cat.includes('frontend') || cat.includes('backend')) {
-    if (!groups.frameworks.some(s => s.toLowerCase() === skillName.toLowerCase())) {
-      groups.frameworks.push(skillName);
-    }
-  } else if (cat.includes('database') || cat.includes('data store') || cat.includes('sql')) {
-    if (!groups.databases.some(s => s.toLowerCase() === skillName.toLowerCase())) {
-      groups.databases.push(skillName);
-    }
-  } else if (cat.includes('cloud') || cat.includes('devops') || cat.includes('tool') || cat.includes('platform')) {
-    if (!groups.tools.some(s => s.toLowerCase() === skillName.toLowerCase())) {
-      groups.tools.push(skillName);
-    }
-  } else if (cat.includes('soft') || cat.includes('communication') || cat.includes('leadership')) {
-    if (!groups.softSkills.some(s => s.toLowerCase() === skillName.toLowerCase())) {
-      groups.softSkills.push(skillName);
-    }
-  } else {
-    if (!groups.technical.some(s => s.toLowerCase() === skillName.toLowerCase())) {
-      groups.technical.push(skillName);
-    }
+  if (cat.includes('language') || cat.includes('programming')) return 'programmingLanguages';
+  if (
+    cat.includes('framework') ||
+    cat.includes('library') ||
+    cat.includes('frontend') ||
+    cat.includes('backend') ||
+    cat.includes('mobile') ||
+    cat === 'web'
+  ) {
+    return 'frameworks';
+  }
+  if (cat.includes('database') || cat.includes('data store') || cat.includes('sql')) return 'databases';
+  if (
+    cat.includes('cloud') ||
+    cat.includes('devops') ||
+    cat.includes('tool') ||
+    cat.includes('platform') ||
+    cat.includes('operating system') ||
+    cat.includes('testing')
+  ) {
+    return 'tools';
+  }
+  if (cat.includes('soft') || cat.includes('communication') || cat.includes('leadership')) {
+    return 'softSkills';
+  }
+  return 'technical';
+}
+
+export function formatTaxonomyLabel(category: string, canonicalName: string): string {
+  const lower = canonicalName.toLowerCase();
+  const cat = category.toLowerCase();
+  if (lower === 'docker') return 'DevOps / Containerization';
+  if (lower === 'kubernetes') return 'Cloud / Container Orchestration';
+  if (lower === 'ci/cd' || lower === 'jenkins' || lower === 'github actions') return 'DevOps / Automation';
+  if (cat === 'frontend') return 'Frontend Development';
+  if (cat === 'backend') return 'Backend Development';
+  if (cat === 'ai / ml') return 'Machine Learning';
+  if (cat === 'design') return 'UI/UX Design';
+  return category;
+}
+
+function lookupSkillFlexible(raw: string) {
+  const direct = lookupSkill(raw);
+  if (direct) return direct;
+  const compact = raw.toLowerCase().replace(/[\s._-]+/g, '');
+  if (!compact) return undefined;
+  return SKILL_LEXICON.find(entry => {
+    if (entry.name.toLowerCase().replace(/[\s._-]+/g, '') === compact) return true;
+    return [...entry.aliases, ...entry.exactAliases].some(
+      a => a.toLowerCase().replace(/[\s._-]+/g, '') === compact
+    );
+  });
+}
+
+function classifySkillToGroup(skillName: string, category: string, groups: IProfileSkillGroups): void {
+  const key = mapLexiconCategoryToSkillGroup(category);
+  if (!groups[key].some(s => s.toLowerCase() === skillName.toLowerCase())) {
+    groups[key].push(skillName);
   }
 }
 
@@ -244,9 +298,13 @@ class UnifiedProfileService {
         institution: e.institution?.value?.trim() || '',
         degree: e.degree?.value?.trim() || '',
         specialization: e.branch?.value?.trim() || '',
-        startYear: '',
+        startYear: e.startYear?.value?.trim() || '',
         graduationYear: e.endYear?.value?.trim() || '',
         grade: e.gpa?.value?.trim() || '',
+        gradeValue: e.gradeValue?.value?.trim() || '',
+        gradeType: e.gradeType?.trim() || '',
+        gradeScale: e.gradeScale?.trim() || '',
+        originalGradeText: e.originalGradeText?.trim() || '',
         source: 'resume' as const
       }))
       .filter(e => e.institution || e.degree);
@@ -275,20 +333,25 @@ class UnifiedProfileService {
           true
         ),
         skillsDemonstrated: [],
-        projectUrl: '',
+        projectUrl: p.projectUrl?.value?.trim() || '',
+        duration: p.duration?.value?.trim() || '',
         contributions: (p.contributions || []).map(c => c?.value?.trim() || '').filter(Boolean),
+        outcomes: (p.outcomes || []).map(o => o?.value?.trim() || '').filter(Boolean),
         source: 'resume' as const
       }))
       .filter(p => p.title);
 
     const certifications: IProfileCertification[] = (parsedResume.certifications || [])
-      .map(c => ({
-        name: pickVal(c),
-        issuer: '',
-        issueDate: '',
-        credentialUrl: '',
-        source: 'resume' as const
-      }))
+      .map(c => {
+        const rec = c && typeof c === 'object' ? (c as Record<string, unknown>) : {};
+        return {
+          name: pickVal(c),
+          issuer: typeof rec.issuer === 'string' ? rec.issuer.trim() : '',
+          issueDate: typeof rec.issueDate === 'string' ? rec.issueDate.trim() : '',
+          credentialUrl: '',
+          source: 'resume' as const
+        };
+      })
       .filter(c => c.name);
 
     const groups = emptySkillGroups();
@@ -302,6 +365,20 @@ class UnifiedProfileService {
       const lex = lookupSkill(canonical);
       classifySkillToGroup(canonical, lex?.category || sk.category || 'Technical', groups);
     }
+
+    const populatedSections = [
+      Boolean(pickVal(personal.fullName) || user.fullName) && Boolean(user.email),
+      education.length > 0,
+      flat.length > 0,
+      experience.length > 0,
+      projects.length > 0,
+      certifications.length > 0,
+    ];
+    const sectionNames = ['Basic Info', 'Education', 'Skills', 'Experience', 'Projects', 'Certifications'];
+    const missingSections = sectionNames.filter((_, idx) => !populatedSections[idx]);
+    const populatedCount = populatedSections.filter(Boolean).length;
+    const extractionStatus: 'extracted' | 'partial' | 'needs_review' =
+      populatedCount >= 4 ? 'extracted' : populatedCount >= 2 ? 'partial' : 'needs_review';
 
     return {
       profileSource: user.profileSource || 'resume',
@@ -336,7 +413,13 @@ class UnifiedProfileService {
           : user.secondaryCareerDomains || [],
         experienceLevel: user.careerPreferences?.experienceLevel || user.experienceLevel || 'entry',
         learningGoals: user.careerPreferences?.learningGoals || []
-      }
+      },
+      extractionSummary: {
+        status: extractionStatus,
+        populatedCount,
+        totalSections: 6,
+        missingSections,
+      },
     };
   }
 
@@ -645,12 +728,17 @@ class UnifiedProfileService {
       user.skillGroups = groups;
       user.skills = allExplicitFlat;
 
-      // Sync legacy academic fields for backward compatibility
+      // Sync legacy academic fields for backward compatibility (never copy percentages into cgpa)
       if (user.education.length > 0) {
         user.degree = user.education[0].degree || user.degree;
         user.branch = user.education[0].specialization || user.branch;
         user.semester = user.education[0].graduationYear || user.semester;
-        user.cgpa = user.education[0].grade || user.cgpa;
+        const primaryEdu = user.education[0];
+        if (primaryEdu.gradeType === 'cgpa' || primaryEdu.gradeType === 'gpa') {
+          user.cgpa = primaryEdu.gradeValue || primaryEdu.grade || user.cgpa;
+        } else if (!primaryEdu.gradeType && primaryEdu.grade && !primaryEdu.grade.includes('%')) {
+          user.cgpa = primaryEdu.grade;
+        }
       }
       user.academicProjects = user.projects.map(p => ({
         title: p.title,
@@ -722,6 +810,7 @@ class UnifiedProfileService {
       user.onboardingCompleted = true;
       user.onboardingCompletedAt = user.onboardingCompletedAt || new Date();
       user.profileCompleted = true;
+      user.profileRevision = (user.profileRevision ?? 1) + 1;
 
       await user.save();
 
@@ -759,6 +848,10 @@ class UnifiedProfileService {
         startYear: e.startYear || '',
         graduationYear: e.graduationYear || '',
         grade: e.grade || '',
+        gradeValue: e.gradeValue || '',
+        gradeType: e.gradeType || '',
+        gradeScale: e.gradeScale || '',
+        originalGradeText: e.originalGradeText || '',
         source: 'resume' as const
       })),
       skills: draft.skills,
@@ -779,7 +872,9 @@ class UnifiedProfileService {
         technologies: p.technologies || [],
         skillsDemonstrated: p.skillsDemonstrated || [],
         projectUrl: p.projectUrl || '',
+        duration: p.duration || '',
         contributions: p.contributions || [],
+        outcomes: p.outcomes || [],
         source: 'resume' as const
       })),
       certifications: draft.certifications.map(c => ({
@@ -984,8 +1079,133 @@ class UnifiedProfileService {
     return SKILL_LEXICON.map(entry => ({
       name: entry.name,
       category: entry.category,
+      group: mapLexiconCategoryToSkillGroup(entry.category),
+      taxonomyLabel: formatTaxonomyLabel(entry.category, entry.name),
       aliases: entry.aliases
     }));
+  }
+
+  /**
+   * Classifies a manually typed skill or keyword deterministically via the skill taxonomy
+   * first, then MongoDB catalog, then local AI fallback. Unknown entries are flagged for review
+   * rather than silently appended to the last or wrong category.
+   */
+  async classifySkillInput(rawTerm: string, selectedGroup?: SkillGroupKey) {
+    const cleaned = rawTerm.trim().replace(/\s+/g, ' ');
+    if (!cleaned) {
+      throw new AppError('Skill or keyword cannot be empty.', 400, 'VALIDATION_ERROR');
+    }
+
+    const lex = lookupSkillFlexible(cleaned);
+    if (lex) {
+      const group = mapLexiconCategoryToSkillGroup(lex.category);
+      const taxonomyLabel = formatTaxonomyLabel(lex.category, lex.name);
+      const mismatch = Boolean(selectedGroup && selectedGroup !== group);
+      return {
+        input: cleaned,
+        canonicalName: lex.name,
+        category: lex.category,
+        taxonomyLabel,
+        group,
+        groupLabel: SKILL_GROUP_LABELS[group],
+        confidence: 'high' as const,
+        source: 'taxonomy' as const,
+        needsReview: false,
+        mismatch,
+        mismatchMessage: mismatch && selectedGroup
+          ? `"${lex.name}" belongs to ${taxonomyLabel} (${SKILL_GROUP_LABELS[group]}), not ${SKILL_GROUP_LABELS[selectedGroup]}.`
+          : null,
+        rationale: `Matched SkillBridge taxonomy (${taxonomyLabel}).`
+      };
+    }
+
+    const regex = new RegExp(`^${escapeRegExp(cleaned)}$`, 'i');
+    const catalogSkill = await Skill.findOne({
+      $or: [{ canonicalName: regex }, { aliases: regex }]
+    }).lean();
+    if (catalogSkill && catalogSkill.category && catalogSkill.category !== 'General') {
+      const group = mapLexiconCategoryToSkillGroup(catalogSkill.category);
+      const taxonomyLabel = formatTaxonomyLabel(catalogSkill.category, catalogSkill.canonicalName);
+      const mismatch = Boolean(selectedGroup && selectedGroup !== group);
+      return {
+        input: cleaned,
+        canonicalName: catalogSkill.canonicalName,
+        category: catalogSkill.category,
+        taxonomyLabel,
+        group,
+        groupLabel: SKILL_GROUP_LABELS[group],
+        confidence: 'medium' as const,
+        source: 'catalog' as const,
+        needsReview: false,
+        mismatch,
+        mismatchMessage: mismatch && selectedGroup
+          ? `"${catalogSkill.canonicalName}" belongs to ${taxonomyLabel} (${SKILL_GROUP_LABELS[group]}), not ${SKILL_GROUP_LABELS[selectedGroup]}.`
+          : null,
+        rationale: `Matched skill catalogue under ${taxonomyLabel}.`
+      };
+    }
+
+    // Local AI fallback for unfamiliar technical terms (read-only; does not write to Skill collection)
+    try {
+      const response = await aiHttp.post(
+        '/api/v1/skills/normalize',
+        { skills: [cleaned] },
+        { timeout: 8000 }
+      );
+      const normalized = response.data?.normalized_skills?.[0] as
+        | { canonical_name?: string; category?: string; confidence?: number | null; evidence?: string[] }
+        | undefined;
+      const aiCat = (normalized?.category || '').trim();
+      const aiName = (normalized?.canonical_name || cleaned).trim();
+      const evidenceText = Array.isArray(normalized?.evidence) ? normalized!.evidence.join(' ').toLowerCase() : '';
+      const isUnrecognized =
+        evidenceText.includes('not recognised') ||
+        evidenceText.includes('not recognized') ||
+        (typeof normalized?.confidence === 'number' && normalized.confidence < 0.7) ||
+        normalized?.confidence == null;
+      if (
+        !isUnrecognized &&
+        aiCat &&
+        !['general', 'unknown', 'other', 'unclassified'].includes(aiCat.toLowerCase())
+      ) {
+        const group = mapLexiconCategoryToSkillGroup(aiCat);
+        const taxonomyLabel = formatTaxonomyLabel(aiCat, aiName);
+        const mismatch = Boolean(selectedGroup && selectedGroup !== group);
+        return {
+          input: cleaned,
+          canonicalName: aiName,
+          category: aiCat,
+          taxonomyLabel,
+          group,
+          groupLabel: SKILL_GROUP_LABELS[group],
+          confidence: 'medium' as const,
+          source: 'ai' as const,
+          needsReview: false,
+          mismatch,
+          mismatchMessage: mismatch && selectedGroup
+            ? `"${aiName}" was classified as ${taxonomyLabel} (${SKILL_GROUP_LABELS[group]}), not ${SKILL_GROUP_LABELS[selectedGroup]}.`
+            : null,
+          rationale: `Classified by local AI fallback under ${taxonomyLabel}.`
+        };
+      }
+    } catch {
+      // Fall through cleanly to explicit unclassified/review state
+    }
+
+    return {
+      input: cleaned,
+      canonicalName: cleaned,
+      category: 'Unclassified',
+      taxonomyLabel: 'Needs Review',
+      group: null,
+      groupLabel: null,
+      confidence: 'low' as const,
+      source: 'unclassified' as const,
+      needsReview: true,
+      mismatch: false,
+      mismatchMessage: null,
+      rationale: `"${cleaned}" was not recognized with high confidence. Please review and choose a category before saving.`
+    };
   }
 }
 

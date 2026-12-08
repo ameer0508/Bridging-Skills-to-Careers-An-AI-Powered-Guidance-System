@@ -16,12 +16,9 @@ import projectsRouter from './routes/projects.js';
 import portfolioRouter from './routes/portfolio.js';
 import activityRouter from './routes/activity.js';
 import learningResourcesRouter from './routes/learningResources.js';
-import analyticsRouter from './routes/analytics.js';
 import conversationRouter from './routes/conversation.js';
 import opportunitiesRouter from './routes/opportunities.js';
 import interviewRouter from './routes/interview.js';
-import orchestratorRouter from './routes/orchestrator.js';
-import marketRouter from './routes/market.js';
 import applicationsRouter from './routes/applications.js';
 import examsRouter from './routes/exams.js';
 import careerDomainsRouter from './routes/careerDomains.js';
@@ -489,7 +486,6 @@ app.get('/api/v1', (_req, res) => {
       readiness: '/api/v1/readiness',
       recommendations: '/api/v1/recommendations',
       roadmap: '/api/v1/roadmap',
-      analytics: '/api/v1/analytics',
       ai: '/api/v1/ai',
       opportunities: '/api/v1/opportunities',
       interviews: '/api/v1/interviews',
@@ -510,12 +506,9 @@ app.use('/api/v1/projects', projectsRouter);
 app.use('/api/v1/portfolio', portfolioRouter);
 app.use('/api/v1/activity', activityRouter);
 app.use('/api/v1/learning-resources', learningResourcesRouter);
-app.use('/api/v1/analytics', analyticsRouter);
 app.use('/api/v1/ai', conversationRouter);
 app.use('/api/v1/opportunities', opportunitiesRouter);
 app.use('/api/v1/interviews', interviewRouter);
-app.use('/api/v1/orchestrator', orchestratorRouter);
-app.use('/api/v1/market', marketRouter);
 app.use('/api/v1/applications', applicationsRouter);
 app.use('/api/v1/exams', examsRouter);
 app.use('/api/v1/career-domains', careerDomainsRouter);

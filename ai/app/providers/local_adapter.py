@@ -180,7 +180,8 @@ class LocalModelAdapter(BaseAIProvider):
         return self._model_downloaded(addresses)
 
     def _call_local_api(self, prompt: str, num_predict: int, response_format: Optional[Dict[str, Any]] = None,
-                        extra_options: Optional[Dict[str, Any]] = None) -> Tuple[str, Dict[str, Any]]:
+                        extra_options: Optional[Dict[str, Any]] = None,
+                        timeout_override: Optional[float] = None) -> Tuple[str, Dict[str, Any]]:
         """One generation. Returns the reply text and Ollama's own measurements; raises on any failure."""
         addresses = self._check_local_only()
         num_ctx = self.num_ctx()
@@ -191,14 +192,16 @@ class LocalModelAdapter(BaseAIProvider):
             "model": self._model_name,
             "prompt": prompt,
             "stream": False,
+            "keep_alive": os.getenv("LOCAL_MODEL_KEEP_ALIVE", "10m"),
             "options": {**(extra_options or {}), "num_ctx": num_ctx, "num_predict": num_predict},
         }
         if response_format is not None:
             payload["format"] = response_format
         if not _capacity.acquire(blocking=False):
             raise LocalModelBusy(f"{BUSY_MARKER}: the local model is already handling {_max_pending()} requests.")
+        request_timeout = timeout_override if timeout_override is not None else self.timeout_seconds()
         try:
-            data = self._request("/api/generate", addresses, self.timeout_seconds(), payload)
+            data = self._request("/api/generate", addresses, request_timeout, payload)
         finally:
             _capacity.release()
         if data.get("error"):
@@ -260,6 +263,43 @@ class LocalModelAdapter(BaseAIProvider):
                 latency_ms=latency,
                 prompt_text=prompt
             )
+
+    def generate_compact_json(
+        self,
+        prompt: str,
+        schema_class: Any,
+        num_predict: int = 256,
+        timeout_seconds: float = 15.0,
+    ) -> Tuple[Optional[Any], Optional[str]]:
+        """
+        Bounded, non-blocking structured JSON generation for optional enrichment.
+        Returns (parsed_schema_instance, error_code) where error_code is None on success
+        or one of 'timed_out', 'busy', 'invalid_output', 'unavailable'.
+        """
+        try:
+            raw_text, stats = self._call_local_api(
+                prompt=prompt,
+                num_predict=num_predict,
+                response_format=schema_class.model_json_schema(),
+                timeout_override=timeout_seconds,
+            )
+            if stats.get("done_reason") == "length":
+                logger.warning(f"LocalModelAdapter compact JSON cut off at {num_predict} tokens")
+                return None, "invalid_output"
+            parsed = schema_class.model_validate_json(raw_text)
+            return parsed, None
+        except LocalModelBusy:
+            return None, "busy"
+        except Exception as exc:
+            msg = str(exc).lower()
+            if isinstance(exc, TimeoutError) or "timed out" in msg or "timeout" in msg:
+                logger.warning(f"LocalModelAdapter compact JSON timed out after {timeout_seconds}s: {exc}")
+                return None, "timed_out"
+            if "schema" in msg or "json" in msg or "validation" in msg:
+                logger.warning(f"LocalModelAdapter compact JSON invalid output: {exc}")
+                return None, "invalid_output"
+            logger.warning(f"LocalModelAdapter compact JSON unavailable: {exc}")
+            return None, "unavailable"
 
     def generate_content(self, prompt: str, **kwargs) -> UnifiedAIResponse:
         start_time = time.time()

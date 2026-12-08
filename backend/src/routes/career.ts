@@ -12,7 +12,9 @@ router.use(requireAuth);
 router.get('/matches', CareerController.getMatches);
 
 // Career Lab: comparison, what-if, counterfactuals and transition plans (nothing here changes scores)
+router.get('/domains', CareerLabController.listDomains);
 router.get('/catalog', CareerLabController.listCareers);
+router.post('/custom', CareerLabController.createCustomCareer);
 router.post('/compare', CareerLabController.compare);
 router.post('/what-if', CareerLabController.whatIf);
 router.get('/transition-plans', CareerLabController.listPlans);

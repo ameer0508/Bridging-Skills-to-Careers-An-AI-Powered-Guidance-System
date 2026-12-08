@@ -16,6 +16,17 @@ class LanguageDetector:
     ]
 
     @classmethod
+    def find_spoken_languages(cls, text: str) -> List[str]:
+        """Return known spoken languages mentioned in text."""
+        if not text or not text.strip():
+            return []
+        found: List[str] = []
+        for lang in cls.KNOWN_LANGUAGES:
+            if re.search(r'\b' + re.escape(lang) + r'\b', text, re.IGNORECASE):
+                found.append(lang)
+        return found
+
+    @classmethod
     def parse_languages_section(cls, text: str) -> List[SemanticLanguage]:
         detected: List[SemanticLanguage] = []
         if not text.strip():

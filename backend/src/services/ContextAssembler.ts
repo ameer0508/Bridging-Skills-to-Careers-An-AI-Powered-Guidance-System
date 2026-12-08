@@ -20,14 +20,36 @@ export class ContextAssembler {
     if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(userId)) {
       try {
         const { default: User } = await import('../models/User.js');
-        const userDoc = await User.findById(userId).select('primaryCareerDomain secondaryCareerDomains targetRole fullName email');
+        const userDoc = await User.findById(userId).select(
+          'primaryCareerDomain secondaryCareerDomains targetRole targetCareerId fullName location experienceLevel degree branch semester cgpa projects academicProjects'
+        );
         if (userDoc) {
           context.userDomain = {
             primaryCareerDomain: userDoc.primaryCareerDomain || '',
             secondaryCareerDomains: userDoc.secondaryCareerDomains || [],
             targetRole: userDoc.targetRole || '',
+            targetCareerId: userDoc.targetCareerId?.toString() || null,
+            location: userDoc.location || '',
+            experienceLevel: userDoc.experienceLevel || 'entry',
             fullName: userDoc.fullName,
           };
+          context.academic = {
+            degree: userDoc.degree || '',
+            branch: userDoc.branch || '',
+            currentYear: userDoc.semester || '',
+            cgpa: userDoc.cgpa ?? null,
+          };
+          const projects = (userDoc.projects?.length ? userDoc.projects : userDoc.academicProjects) || [];
+          if (projects.length > 0) {
+            context.projects = projects.slice(0, 6).map((p: unknown) => {
+              const proj = p as Record<string, unknown>;
+              return {
+                title: proj.title || proj.name || 'Project',
+                description: proj.description || '',
+                technologies: proj.technologies || proj.skillsDemonstrated || [],
+              };
+            });
+          }
         }
       } catch {
         // Continue gracefully
@@ -57,12 +79,52 @@ export class ContextAssembler {
       context.skills = [];
     }
 
-    if (!careerId) {
-      return context; // Generic context if no career is targeted yet
+    // Resolve target career canonically if careerId was omitted (so explicit targetRole/targetCareerId is always included)
+    let resolvedCareerId = careerId;
+    if (mongoose.connection.readyState === 1 && mongoose.Types.ObjectId.isValid(userId)) {
+      try {
+        const { resolveTargetCareer } = await import('../utils/targetCareerResolver.js');
+        const resolved = await resolveTargetCareer(userId, careerId);
+        if (!resolvedCareerId && resolved.careerId) {
+          resolvedCareerId = resolved.careerId;
+        }
+        if (resolved.title) {
+          context.activeTargetCareer = {
+            id: resolved.careerId,
+            title: resolved.title,
+            domain: resolved.career?.domain || null,
+            source: resolved.source,
+          };
+        }
+        // Include top career matches so comparative questions ("Compare AI Engineer and Data Scientist") have real data
+        const { CareerMatch } = await import('../models/CareerMatch.js');
+        const topMatches = await CareerMatch.find({ userId: new mongoose.Types.ObjectId(userId) })
+          .sort({ matchScore: -1 })
+          .limit(6)
+          .populate('careerId', 'title domain')
+          .lean();
+        if (topMatches.length > 0) {
+          context.careerMatches = topMatches.map((m: Record<string, unknown>) => {
+            const c = m.careerId as Record<string, unknown> | undefined;
+            return {
+              title: c?.title || 'Unknown Career',
+              domain: c?.domain || '',
+              matchScore: m.matchScore,
+              missingSkills: m.missingSkills || [],
+            };
+          });
+        }
+      } catch {
+        // Continue gracefully
+      }
+    }
+
+    if (!resolvedCareerId || !mongoose.Types.ObjectId.isValid(resolvedCareerId)) {
+      return context;
     }
 
     // 2. Career specific intelligence
-    const careerObjectId = new mongoose.Types.ObjectId(careerId);
+    const careerObjectId = new mongoose.Types.ObjectId(resolvedCareerId);
 
     const readiness = await CareerReadiness.findOne({
       userId: new mongoose.Types.ObjectId(userId),

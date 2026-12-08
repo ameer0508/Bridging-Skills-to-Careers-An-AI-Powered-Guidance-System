@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   ArrowRight,
@@ -22,6 +22,9 @@ import { fieldClass, labelClass, Notice, Pill } from '../../../design/aurora/kit
 import { Bar } from '../../../design/aurora/ui';
 import { CAREER_DOMAINS, SECONDARY_INTEREST_TAGS } from '../careerDomains';
 import {
+  classifyProfileSkill,
+  createCustomCareer,
+  fetchCareerCatalog,
   fetchSkillLexicon,
   type LexiconSkill,
   type ProfileCertification,
@@ -254,7 +257,11 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
       savedDraft?.careerPreferences?.targetRoles ||
       []
   );
+  const queryClient = useQueryClient();
   const [customRoleInput, setCustomRoleInput] = useState('');
+  const [roleSearchQuery, setRoleSearchQuery] = useState('');
+  const [isAddingCustomRole, setIsAddingCustomRole] = useState(false);
+  const [customRoleFeedback, setCustomRoleFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [careerInterests, setCareerInterests] = useState<string[]>(
     initialData?.careerPreferences?.careerInterests ||
       savedDraft?.careerPreferences?.careerInterests ||
@@ -279,11 +286,26 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
   const [activeSkillCat, setActiveSkillCat] =
     useState<keyof ProfileSkillGroups>('programmingLanguages');
   const [skillQuery, setSkillQuery] = useState('');
+  const [isClassifyingSkill, setIsClassifyingSkill] = useState(false);
+  const [skillFeedback, setSkillFeedback] = useState<{
+    type: 'info' | 'warning' | 'error';
+    text: string;
+    canMove?: { skill: string; fromGroup: keyof ProfileSkillGroups; toGroup: keyof ProfileSkillGroups };
+  } | null>(null);
+  const [unclassifiedSkills, setUnclassifiedSkills] = useState<
+    Array<{ term: string; rationale: string; selectedGroup: keyof ProfileSkillGroups }>
+  >([]);
 
   const { data: lexicon = [] } = useQuery<LexiconSkill[]>({
     queryKey: ['profileLexicon'],
     queryFn: fetchSkillLexicon,
     staleTime: 1000 * 60 * 30,
+  });
+
+  const { data: catalogRoles = [] } = useQuery({
+    queryKey: ['careers', 'catalog'],
+    queryFn: () => fetchCareerCatalog(),
+    staleTime: 1000 * 60 * 5,
   });
 
   // Auto-save draft for manual mode
@@ -341,23 +363,25 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
     return [...new Set(combined.map(s => s.trim()).filter(Boolean))];
   }, [skillGroups]);
 
-  const resolveCanonicalSkill = (raw: string): string => {
+  const resolveLexiconEntry = (raw: string): LexiconSkill | undefined => {
     const trimmed = raw.trim();
-    if (!trimmed) return '';
+    if (!trimmed) return undefined;
     const lower = trimmed.toLowerCase();
-    const match = lexicon.find(
+    const compact = lower.replace(/[\s._-]+/g, '');
+    return lexicon.find(
       item =>
         item.name.toLowerCase() === lower ||
-        item.aliases.some(a => a.toLowerCase() === lower)
+        item.name.toLowerCase().replace(/[\s._-]+/g, '') === compact ||
+        item.aliases.some(
+          a => a.toLowerCase() === lower || a.toLowerCase().replace(/[\s._-]+/g, '') === compact
+        )
     );
-    return match ? match.name : trimmed;
   };
 
-  const addSkillToGroup = (group: keyof ProfileSkillGroups, rawName: string) => {
-    const canonical = resolveCanonicalSkill(rawName);
+  const addSkillToExactGroup = (group: keyof ProfileSkillGroups, canonical: string) => {
     if (!canonical) return;
-    // Prevent duplicate across all groups
     if (allSelectedSkills.some(s => s.toLowerCase() === canonical.toLowerCase())) {
+      setSkillFeedback({ type: 'info', text: `"${canonical}" is already in your skills list.` });
       setSkillQuery('');
       return;
     }
@@ -366,6 +390,93 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
       [group]: [...prev[group], canonical],
     }));
     setSkillQuery('');
+  };
+
+  const handleClassifyAndAddSkill = async (rawName: string, forceFromSuggestion?: LexiconSkill) => {
+    const trimmed = rawName.trim();
+    if (!trimmed) return;
+    setSkillFeedback(null);
+
+    if (allSelectedSkills.some(s => s.toLowerCase() === trimmed.toLowerCase())) {
+      setSkillFeedback({ type: 'info', text: `"${trimmed}" is already added.` });
+      setSkillQuery('');
+      return;
+    }
+
+    // 1. Deterministic local lexicon check first
+    const lexMatch = forceFromSuggestion || resolveLexiconEntry(trimmed);
+    if (lexMatch && lexMatch.group) {
+      if (allSelectedSkills.some(s => s.toLowerCase() === lexMatch.name.toLowerCase())) {
+        setSkillFeedback({ type: 'info', text: `"${lexMatch.name}" is already added.` });
+        setSkillQuery('');
+        return;
+      }
+      addSkillToExactGroup(lexMatch.group, lexMatch.name);
+      if (lexMatch.group !== activeSkillCat) {
+        const targetLabel = SKILL_CATEGORIES.find(c => c.key === lexMatch.group)?.label || lexMatch.group;
+        const activeLabel = SKILL_CATEGORIES.find(c => c.key === activeSkillCat)?.label || activeSkillCat;
+        setSkillFeedback({
+          type: 'warning',
+          text: `"${lexMatch.name}" belongs to ${lexMatch.taxonomyLabel || lexMatch.category} (${targetLabel}), not ${activeLabel}. Placed in ${targetLabel}.`,
+          canMove: { skill: lexMatch.name, fromGroup: lexMatch.group, toGroup: activeSkillCat },
+        });
+      } else {
+        setSkillFeedback({
+          type: 'info',
+          text: `Classified "${lexMatch.name}" under ${lexMatch.taxonomyLabel || lexMatch.category}.`,
+        });
+      }
+      return;
+    }
+
+    // 2. Backend taxonomy + AI fallback classification for unknown/ambiguous entries
+    setIsClassifyingSkill(true);
+    try {
+      const result = await classifyProfileSkill(trimmed, activeSkillCat);
+      if (result.needsReview || !result.group) {
+        if (!unclassifiedSkills.some(u => u.term.toLowerCase() === trimmed.toLowerCase())) {
+          setUnclassifiedSkills(prev => [
+            ...prev,
+            { term: result.canonicalName || trimmed, rationale: result.rationale, selectedGroup: 'technical' },
+          ]);
+        }
+        setSkillFeedback({
+          type: 'warning',
+          text: result.rationale,
+        });
+        setSkillQuery('');
+        return;
+      }
+
+      addSkillToExactGroup(result.group, result.canonicalName);
+      if (result.mismatch) {
+        setSkillFeedback({
+          type: 'warning',
+          text: `${result.mismatchMessage} Placed in ${result.groupLabel}.`,
+          canMove: { skill: result.canonicalName, fromGroup: result.group, toGroup: activeSkillCat },
+        });
+      } else {
+        setSkillFeedback({
+          type: 'info',
+          text: `${result.rationale}`,
+        });
+      }
+    } catch {
+      // Never silently append unknown entries to the wrong/last category on network failure
+      if (!unclassifiedSkills.some(u => u.term.toLowerCase() === trimmed.toLowerCase())) {
+        setUnclassifiedSkills(prev => [
+          ...prev,
+          {
+            term: trimmed,
+            rationale: 'Could not verify category automatically. Please assign a category below.',
+            selectedGroup: 'technical',
+          },
+        ]);
+      }
+      setSkillQuery('');
+    } finally {
+      setIsClassifyingSkill(false);
+    }
   };
 
   const removeSkillFromGroup = (group: keyof ProfileSkillGroups, name: string) => {
@@ -431,8 +542,8 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
     }
     if (step === 4) {
       for (const proj of projects) {
-        if (proj.projectUrl && proj.projectUrl.trim() && !/^https?:\/\/.+/i.test(proj.projectUrl.trim())) {
-          setStepError(`Project URL for "${proj.title || 'project'}" must start with http:// or https://`);
+        if (proj.projectUrl && proj.projectUrl.trim() && !/^(?:https?:\/\/|github\.com\/|www\.)/i.test(proj.projectUrl.trim())) {
+          setStepError(`Project URL for "${proj.title || 'project'}" must start with http://, https://, or github.com/`);
           return false;
         }
       }
@@ -761,18 +872,41 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
                       />
                     </div>
                     <div>
-                      <label className={labelClass}>CGPA / %</label>
-                      <input
-                        type="text"
-                        className={fieldClass}
-                        value={edu.grade || ''}
-                        onChange={e =>
-                          setEducation(prev =>
-                            prev.map((item, i) => (i === idx ? { ...item, grade: e.target.value } : item))
-                          )
-                        }
-                        placeholder="8.6"
-                      />
+                      <label className={labelClass}>Grade / Score</label>
+                      <div className="flex gap-1.5">
+                        <input
+                          type="text"
+                          className={fieldClass}
+                          value={edu.grade || ''}
+                          onChange={e =>
+                            setEducation(prev =>
+                              prev.map((item, i) => (i === idx ? { ...item, grade: e.target.value } : item))
+                            )
+                          }
+                          placeholder="85% / 8.5 CGPA / 3.8 GPA"
+                        />
+                        <select
+                          aria-label="Grading format"
+                          className="rounded-xl border border-aurora-line bg-white px-2 py-2 text-xs text-aurora-ink"
+                          value={edu.gradeType || ''}
+                          onChange={e =>
+                            setEducation(prev =>
+                              prev.map((item, i) => (i === idx ? { ...item, gradeType: e.target.value } : item))
+                            )
+                          }
+                        >
+                          <option value="">Auto</option>
+                          <option value="percentage">%</option>
+                          <option value="cgpa">CGPA</option>
+                          <option value="gpa">GPA</option>
+                          <option value="letter_grade">Letter</option>
+                          <option value="classification">Class</option>
+                          <option value="unknown">Other</option>
+                        </select>
+                      </div>
+                      {edu.originalGradeText && edu.originalGradeText !== edu.grade && (
+                        <p className="mt-1 text-[11px] text-aurora-muted">Detected: {edu.originalGradeText}</p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -826,9 +960,9 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
                   value={skillQuery}
                   onChange={e => setSkillQuery(e.target.value)}
                   onKeyDown={e => {
-                    if (e.key === 'Enter' && skillQuery.trim()) {
+                    if (e.key === 'Enter' && skillQuery.trim() && !isClassifyingSkill) {
                       e.preventDefault();
-                      addSkillToGroup(activeSkillCat, skillQuery);
+                      void handleClassifyAndAddSkill(skillQuery);
                     }
                   }}
                   placeholder={`Search or type a skill (${SKILL_CATEGORIES.find(c => c.key === activeSkillCat)?.hint})`}
@@ -836,13 +970,107 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
               </div>
               <button
                 type="button"
-                disabled={!skillQuery.trim()}
-                onClick={() => addSkillToGroup(activeSkillCat, skillQuery)}
+                disabled={!skillQuery.trim() || isClassifyingSkill}
+                onClick={() => void handleClassifyAndAddSkill(skillQuery)}
                 className={auroraButtonClass('primary', 'md')}
               >
-                <Plus className="w-4 h-4" /> Add Skill
+                <Plus className="w-4 h-4" /> {isClassifyingSkill ? 'Classifying...' : 'Add Skill'}
               </button>
             </div>
+
+            {skillFeedback && (
+              <div
+                className={`rounded-xl border px-3 py-2 text-xs flex flex-wrap items-center justify-between gap-2 ${
+                  skillFeedback.type === 'warning'
+                    ? 'bg-amber-50 border-amber-200 text-amber-900'
+                    : skillFeedback.type === 'error'
+                      ? 'bg-rose-50 border-rose-200 text-rose-800'
+                      : 'bg-indigo-50 border-indigo-200 text-indigo-900'
+                }`}
+              >
+                <span>{skillFeedback.text}</span>
+                {skillFeedback.canMove && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const { skill, fromGroup, toGroup } = skillFeedback.canMove!;
+                      setSkillGroups(prev => ({
+                        ...prev,
+                        [fromGroup]: prev[fromGroup].filter(s => s !== skill),
+                        [toGroup]: prev[toGroup].includes(skill) ? prev[toGroup] : [...prev[toGroup], skill],
+                      }));
+                      setSkillFeedback({ type: 'info', text: `Moved "${skill}" as requested.` });
+                    }}
+                    className="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-[11px] font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                  >
+                    Keep in selected tab instead
+                  </button>
+                )}
+              </div>
+            )}
+
+            {unclassifiedSkills.length > 0 && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50/80 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-amber-900">
+                    Needs Review / Unclassified ({unclassifiedSkills.length})
+                  </span>
+                  <span className="text-[11px] text-amber-800">
+                    Choose the right category before adding to your profile
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {unclassifiedSkills.map((item) => (
+                    <div
+                      key={item.term}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white border border-amber-200 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <strong className="text-aurora-ink">{item.term}</strong>
+                        <p className="text-[11px] text-aurora-muted">{item.rationale}</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <select
+                          value={item.selectedGroup}
+                          onChange={(e) => {
+                            const val = e.target.value as keyof ProfileSkillGroups;
+                            setUnclassifiedSkills(prev =>
+                              prev.map(u => (u.term === item.term ? { ...u, selectedGroup: val } : u))
+                            );
+                          }}
+                          className="rounded-lg border border-aurora-line bg-aurora-canvas px-2 py-1 text-xs text-aurora-ink"
+                        >
+                          {SKILL_CATEGORIES.map(c => (
+                            <option key={c.key} value={c.key}>{c.label}</option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            addSkillToExactGroup(item.selectedGroup, item.term);
+                            setUnclassifiedSkills(prev => prev.filter(u => u.term !== item.term));
+                            setSkillFeedback({
+                              type: 'info',
+                              text: `Confirmed "${item.term}" in ${SKILL_CATEGORIES.find(c => c.key === item.selectedGroup)?.label}.`,
+                            });
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700 cursor-pointer"
+                        >
+                          Confirm
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setUnclassifiedSkills(prev => prev.filter(u => u.term !== item.term))}
+                          className="px-2 py-1 rounded-lg text-[11px] text-rose-700 hover:bg-rose-50 cursor-pointer"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Lexicon Suggestions */}
             {filteredLexiconSuggestions.length > 0 && (
@@ -855,7 +1083,7 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
                     <button
                       key={item.name}
                       type="button"
-                      onClick={() => addSkillToGroup(activeSkillCat, item.name)}
+                      onClick={() => void handleClassifyAndAddSkill(item.name, item)}
                       className="inline-flex items-center gap-1 rounded-full border border-aurora-line bg-aurora-canvas/70 px-2.5 py-1 text-xs text-aurora-ink hover:border-aurora-violet hover:bg-aurora-violet/10 transition-colors"
                     >
                       <Plus className="w-3 h-3 text-aurora-violet" />
@@ -1389,32 +1617,92 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
             </div>
           </div>
 
-          {/* Target Career Roles */}
-          <div className="space-y-2">
+          {/* Target Career Roles (Searchable Catalogue + Custom Role Creation) */}
+          <div className="space-y-2.5">
             <label className={labelClass}>Target Career Roles *</label>
-            <div className="flex flex-wrap gap-1.5 mb-2">
-              {suggestedRoles.map(role => {
-                const selected = targetRoles.includes(role);
-                return (
-                  <button
+
+            {/* Selected Target Roles (includes both catalogue and custom roles) */}
+            {targetRoles.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 p-2.5 rounded-xl bg-emerald-50/70 border border-emerald-200">
+                {targetRoles.map((role) => (
+                  <span
                     key={role}
-                    type="button"
-                    onClick={() =>
-                      setTargetRoles(prev =>
-                        selected ? prev.filter(r => r !== role) : [...prev, role]
-                      )
-                    }
-                    className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all ${
-                      selected
-                        ? 'bg-emerald-600 text-white border-emerald-600'
-                        : 'bg-white text-aurora-ink border-aurora-line hover:border-emerald-400'
-                    }`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-600 text-white"
                   >
                     {role}
-                  </button>
-                );
-              })}
+                    <button
+                      type="button"
+                      onClick={() => setTargetRoles(prev => prev.filter(r => r !== role))}
+                      className="hover:text-emerald-100 cursor-pointer"
+                      aria-label={`Remove ${role}`}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-aurora-muted absolute left-3 top-3" />
+              <input
+                type="text"
+                className={`${fieldClass} pl-9`}
+                value={roleSearchQuery}
+                onChange={e => setRoleSearchQuery(e.target.value)}
+                placeholder="Search career roles across 35+ roles and domains..."
+              />
             </div>
+
+            <div className="flex flex-wrap gap-1.5 max-h-44 overflow-y-auto p-1">
+              {(() => {
+                const q = roleSearchQuery.trim().toLowerCase();
+                const mergedTitles = Array.from(
+                  new Set([
+                    ...catalogRoles.map(c => c.title),
+                    ...suggestedRoles,
+                  ])
+                );
+                const visible = mergedTitles.filter((title) => {
+                  const catalogItem = catalogRoles.find(c => c.title === title);
+                  if (q) {
+                    return (
+                      title.toLowerCase().includes(q) ||
+                      (catalogItem?.domain || '').toLowerCase().includes(q) ||
+                      (catalogItem?.category || '').toLowerCase().includes(q)
+                    );
+                  }
+                  if (preferredDomains.length > 0 && catalogItem) {
+                    return preferredDomains.some(d => d.toLowerCase() === catalogItem.domain.toLowerCase());
+                  }
+                  return true;
+                });
+                return (visible.length > 0 ? visible : mergedTitles).slice(0, 24).map(role => {
+                  const selected = targetRoles.some(r => r.toLowerCase() === role.toLowerCase());
+                  return (
+                    <button
+                      key={role}
+                      type="button"
+                      onClick={() =>
+                        setTargetRoles(prev =>
+                          selected
+                            ? prev.filter(r => r.toLowerCase() !== role.toLowerCase())
+                            : [...prev, role]
+                        )
+                      }
+                      className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-all cursor-pointer ${
+                        selected
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-white text-aurora-ink border-aurora-line hover:border-emerald-400'
+                      }`}
+                    >
+                      {role}
+                    </button>
+                  );
+                });
+              })()}
+            </div>
+
             <div className="flex gap-2">
               <input
                 type="text"
@@ -1422,29 +1710,100 @@ export const ManualProfileForm: React.FC<ManualProfileFormProps> = ({
                 value={customRoleInput}
                 onChange={e => setCustomRoleInput(e.target.value)}
                 onKeyDown={e => {
-                  if (e.key === 'Enter' && customRoleInput.trim()) {
+                  if (e.key === 'Enter' && customRoleInput.trim() && !isAddingCustomRole) {
                     e.preventDefault();
-                    if (!targetRoles.includes(customRoleInput.trim())) {
-                      setTargetRoles(prev => [...prev, customRoleInput.trim()]);
-                    }
-                    setCustomRoleInput('');
+                    void (async () => {
+                      const clean = customRoleInput.trim();
+                      if (clean.length < 2) {
+                        setCustomRoleFeedback({ type: 'error', text: 'Enter at least 2 characters for a role name.' });
+                        return;
+                      }
+                      setIsAddingCustomRole(true);
+                      setCustomRoleFeedback(null);
+                      try {
+                        const res = await createCustomCareer({ title: clean, domain: preferredDomains[0] });
+                        queryClient.invalidateQueries({ queryKey: ['careers', 'catalog'] });
+                        const canonicalTitle = res.career.title;
+                        setTargetRoles(prev =>
+                          prev.some(r => r.toLowerCase() === canonicalTitle.toLowerCase())
+                            ? prev
+                            : [...prev, canonicalTitle]
+                        );
+                        setCustomRoleInput('');
+                        setCustomRoleFeedback({
+                          type: 'success',
+                          text: res.alreadyExists
+                            ? `Added existing role "${canonicalTitle}" (${res.career.domain}).`
+                            : `Created custom role "${canonicalTitle}" under ${res.career.domain}.`,
+                        });
+                      } catch (err: unknown) {
+                        setCustomRoleFeedback({
+                          type: 'error',
+                          text: err instanceof Error ? err.message : 'Could not save custom role.',
+                        });
+                      } finally {
+                        setIsAddingCustomRole(false);
+                      }
+                    })();
                   }
                 }}
                 placeholder="Or type a custom target role and press Add"
               />
               <button
                 type="button"
+                disabled={isAddingCustomRole || !customRoleInput.trim()}
                 onClick={() => {
-                  if (customRoleInput.trim() && !targetRoles.includes(customRoleInput.trim())) {
-                    setTargetRoles(prev => [...prev, customRoleInput.trim()]);
-                  }
-                  setCustomRoleInput('');
+                  void (async () => {
+                    const clean = customRoleInput.trim();
+                    if (clean.length < 2) {
+                      setCustomRoleFeedback({ type: 'error', text: 'Enter at least 2 characters for a role name.' });
+                      return;
+                    }
+                    setIsAddingCustomRole(true);
+                    setCustomRoleFeedback(null);
+                    try {
+                      const res = await createCustomCareer({ title: clean, domain: preferredDomains[0] });
+                      queryClient.invalidateQueries({ queryKey: ['careers', 'catalog'] });
+                      const canonicalTitle = res.career.title;
+                      setTargetRoles(prev =>
+                        prev.some(r => r.toLowerCase() === canonicalTitle.toLowerCase())
+                          ? prev
+                          : [...prev, canonicalTitle]
+                      );
+                      setCustomRoleInput('');
+                      setCustomRoleFeedback({
+                        type: 'success',
+                        text: res.alreadyExists
+                          ? `Added existing role "${canonicalTitle}" (${res.career.domain}).`
+                          : `Created custom role "${canonicalTitle}" under ${res.career.domain}.`,
+                      });
+                    } catch (err: unknown) {
+                      setCustomRoleFeedback({
+                        type: 'error',
+                        text: err instanceof Error ? err.message : 'Could not save custom role.',
+                      });
+                    } finally {
+                      setIsAddingCustomRole(false);
+                    }
+                  })();
                 }}
                 className={auroraButtonClass('secondary', 'md')}
               >
-                Add
+                {isAddingCustomRole ? 'Adding...' : 'Add'}
               </button>
             </div>
+
+            {customRoleFeedback && (
+              <div
+                className={`rounded-xl border px-3 py-2 text-xs ${
+                  customRoleFeedback.type === 'success'
+                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                    : 'bg-rose-50 border-rose-200 text-rose-800'
+                }`}
+              >
+                {customRoleFeedback.text}
+              </div>
+            )}
           </div>
 
           {/* Career Interests & Experience Level */}

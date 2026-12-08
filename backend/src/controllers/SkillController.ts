@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
 import UserSkillService from '../services/UserSkillService.js';
-import { SkillRelationship } from '../models/SkillRelationship.js';
 import { AppError } from '../middlewares/errorHandler.js';
 import { ISkill } from '../models/Skill.js';
 
@@ -49,30 +48,21 @@ class SkillController {
   };
 
   /**
-   * Retrieves the global knowledge graph edges to visualize relationships.
+   * Retrieves the career-aware skill relationship graph with user evidence annotations.
    */
-  getGraph = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+  getGraph = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      // In a real production app, you might limit this to the user's active sub-graph
-      // For now, we return all relationships (capped to avoid massive payload)
-      const relationships = await SkillRelationship.find()
-        .populate('sourceSkillId', 'canonicalName category')
-        .populate('targetSkillId', 'canonicalName category')
-        .limit(1000);
-
-      const formatted = relationships
-        .map(rel => ({
-          source: (rel.sourceSkillId as unknown as ISkill)?.canonicalName,
-          target: (rel.targetSkillId as unknown as ISkill)?.canonicalName,
-          type: rel.relationshipType
-        }))
-        .filter(r => r.source && r.target);
+      const userId = req.user?.userId;
+      if (!userId) {
+        throw new AppError('Authentication is required.', 401);
+      }
+      const careerId = typeof req.query.careerId === 'string' ? req.query.careerId : undefined;
+      const { default: SkillGraphService } = await import('../services/SkillGraphService.js');
+      const graph = await SkillGraphService.getCareerAwareGraph(userId, careerId);
 
       res.status(200).json({
         success: true,
-        data: {
-          edges: formatted
-        }
+        data: graph
       });
     } catch (error) {
       next(error);

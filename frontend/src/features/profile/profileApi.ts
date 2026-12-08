@@ -10,6 +10,10 @@ export interface ProfileEducation {
   startYear?: string;
   graduationYear?: string;
   grade?: string;
+  gradeValue?: string;
+  gradeType?: string;
+  gradeScale?: string;
+  originalGradeText?: string;
   source?: 'manual' | 'resume';
 }
 
@@ -30,7 +34,9 @@ export interface ProfileProject {
   technologies: string[];
   skillsDemonstrated: string[];
   projectUrl?: string;
+  duration?: string;
   contributions: string[];
+  outcomes?: string[];
   source?: 'manual' | 'resume';
 }
 
@@ -79,6 +85,12 @@ export interface UnifiedProfile {
   projects: ProfileProject[];
   certifications: ProfileCertification[];
   careerPreferences: ProfileCareerPreferences;
+  extractionSummary?: {
+    status: 'extracted' | 'partial' | 'needs_review';
+    populatedCount: number;
+    totalSections: number;
+    missingSections: string[];
+  };
 }
 
 export interface SaveUnifiedProfilePayload {
@@ -92,6 +104,12 @@ export interface SaveUnifiedProfilePayload {
   projects: ProfileProject[];
   certifications: ProfileCertification[];
   careerPreferences: ProfileCareerPreferences;
+  extractionSummary?: {
+    status: 'extracted' | 'partial' | 'needs_review';
+    populatedCount: number;
+    totalSections: number;
+    missingSections: string[];
+  };
 }
 
 export interface ResumeDraftResponse {
@@ -114,6 +132,8 @@ export interface ResumeDraftResponse {
 export interface LexiconSkill {
   name: string;
   category: string;
+  group?: keyof ProfileSkillGroups;
+  taxonomyLabel?: string;
   aliases: string[];
 }
 
@@ -139,28 +159,121 @@ export async function mergeActiveResume(
   return res.data.data.profile;
 }
 
+export interface SkillClassificationResult {
+  input: string;
+  canonicalName: string;
+  category: string;
+  taxonomyLabel: string;
+  group: keyof ProfileSkillGroups | null;
+  groupLabel: string | null;
+  confidence: 'high' | 'medium' | 'low';
+  source: 'taxonomy' | 'catalog' | 'ai' | 'unclassified';
+  needsReview: boolean;
+  mismatch: boolean;
+  mismatchMessage: string | null;
+  rationale: string;
+}
+
+export interface CareerCatalogItem {
+  id: string;
+  title: string;
+  category: string;
+  domain: string;
+  description: string;
+  experienceLevel?: string;
+  specializations?: string[];
+  relatedPaths?: string[];
+  roadmapCategories?: string[];
+  isCustom?: boolean;
+}
+
 export async function fetchSkillLexicon(): Promise<LexiconSkill[]> {
   const res = await apiClient.get('/users/me/profile/lexicon');
   return res.data.data.skills;
+}
+
+export async function classifyProfileSkill(
+  term: string,
+  selectedGroup?: keyof ProfileSkillGroups
+): Promise<SkillClassificationResult> {
+  const res = await apiClient.post('/users/me/profile/classify-skill', {
+    term,
+    selectedGroup,
+  });
+  return res.data.data;
+}
+
+export interface CareerDomainWithRoles {
+  id: string;
+  name: string;
+  description: string;
+  specializations: string[];
+  roles: CareerCatalogItem[];
+}
+
+export async function fetchCareerDomains(): Promise<CareerDomainWithRoles[]> {
+  const res = await apiClient.get('/careers/domains');
+  return res.data.data.domains || [];
+}
+
+export async function fetchCareerCatalog(q?: string, domain?: string): Promise<CareerCatalogItem[]> {
+  const res = await apiClient.get('/careers/catalog', {
+    params: {
+      ...(q ? { q } : {}),
+      ...(domain && domain !== 'All' ? { domain } : {}),
+    },
+  });
+  return res.data.data.careers || [];
+}
+
+export async function createCustomCareer(payload: {
+  title: string;
+  domain?: string;
+  description?: string;
+  experienceLevel?: string;
+}): Promise<{
+  alreadyExists: boolean;
+  suggestedDomain: string;
+  career: CareerCatalogItem;
+}> {
+  const res = await apiClient.post('/careers/custom', payload);
+  return res.data.data;
 }
 
 export function invalidateProfileIntelligence(queryClient: QueryClient): void {
   const keys = [
     ['unifiedProfile'],
     ['userProfile'],
+    ['user', 'me'],
     ['activeResume'],
+    ['resumes', 'me'],
+    ['resume-evidence-review'],
     ['skills', 'me'],
     ['skills', 'graph'],
     ['skills', 'freshness'],
     ['careers', 'matches'],
     ['careers', 'matches', 'list'],
+    ['careers-matches'],
+    ['careers-for-roadmap'],
+    ['careers-for-ai'],
+    ['careers', 'catalog'],
+    ['careers', 'domains'],
+    ['careers', 'compare'],
     ['readiness'],
     ['recommendations'],
     ['next-actions'],
     ['roadmap'],
+    ['learning-resources'],
+    ['project-suggestions'],
+    ['opportunities'],
+    ['opportunities-count'],
+    ['interviews'],
+    ['interview'],
+    ['conversations'],
     ['analytics'],
     ['career-snapshot'],
     ['careerSnapshot'],
+    ['home-snapshot'],
   ];
   for (const key of keys) {
     queryClient.invalidateQueries({ queryKey: key });

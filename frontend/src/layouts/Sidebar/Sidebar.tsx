@@ -4,8 +4,6 @@ import { motion, useReducedMotion } from 'framer-motion';
 import {
   Activity,
   Award,
-  BarChart3,
-  Bot,
   Briefcase,
   ChevronsLeft,
   ChevronsRight,
@@ -19,12 +17,10 @@ import {
   GraduationCap,
   Home,
   Layers,
-  LineChart,
   LogOut,
   MessageSquare,
   Sparkles,
   User,
-  Wallet,
   X,
   Zap,
 } from 'lucide-react';
@@ -77,7 +73,6 @@ const buildGroups = (isAdmin: boolean): Array<{ title: string; items: NavItem[] 
     title: 'Learn & Build',
     items: [
       { to: '/roadmap', label: 'Learning Roadmap', icon: icon(Layers) },
-      { to: '/analytics', label: 'Progress Analytics', icon: icon(BarChart3) },
       { to: '/activity', label: 'Learning Activity', icon: icon(Flame) },
       { to: '/portfolio', label: 'Portfolio', icon: icon(FolderGit2) },
     ],
@@ -87,15 +82,7 @@ const buildGroups = (isAdmin: boolean): Array<{ title: string; items: NavItem[] 
     items: [
       { to: '/job-agent', label: 'Job Search Agent (≥70%)', icon: icon(Briefcase) },
       { to: '/interview-agent', label: 'Interview Prep Agent', icon: icon(MessageSquare) },
-      { to: '/orchestrator', label: 'Agent Orchestrator', icon: icon(Bot) },
       { to: '/applications', label: 'Application Tracker', icon: icon(ClipboardList) },
-    ],
-  },
-  {
-    title: 'Market Intelligence',
-    items: [
-      { to: '/market', label: 'Market Evidence', icon: icon(LineChart) },
-      { to: '/market/salaries', label: 'Salary Insights', icon: icon(Wallet) },
     ],
   },
   ...(isAdmin ? [{ title: 'Administration', items: [{ to: '/ai-observability', label: 'AI Observability', icon: icon(Activity) }] }] : []),

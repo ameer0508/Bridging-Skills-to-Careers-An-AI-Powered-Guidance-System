@@ -14,6 +14,7 @@ import { useAuthStore } from '../../../store/authStore';
 import { useToast } from '../../../components/composite/Toast';
 import { invalidateProfileIntelligence, saveUnifiedProfile } from '../profileApi';
 import { Portal } from '../../../components/primitives/Portal/Portal';
+import apiClient from '../../../lib/axios';
 
 export interface FinalYearProfileBuilderModalProps {
   isOpen: boolean;
@@ -95,6 +96,11 @@ export const FinalYearProfileBuilderModal: React.FC<FinalYearProfileBuilderModal
 
   const handleSaveAndLockIn = async (e: React.FormEvent) => {
     e.preventDefault();
+    const numericCgpa = Number(cgpa);
+    if (cgpa.trim() && (Number.isNaN(numericCgpa) || numericCgpa < 0 || numericCgpa > 10)) {
+      addToast({ type: 'error', message: 'Cumulative CGPA must be a valid number between 0 and 10.' });
+      return;
+    }
     setIsSubmitting(true);
 
     try {
@@ -106,7 +112,7 @@ export const FinalYearProfileBuilderModal: React.FC<FinalYearProfileBuilderModal
           fullName: user?.fullName || 'SkillBridge Student',
           email: user?.email || '',
           phone: user?.phone || '',
-          location: '',
+          location: user?.location || 'Remote Flexible',
           bio: '',
         },
         education: degree.trim()
@@ -114,7 +120,7 @@ export const FinalYearProfileBuilderModal: React.FC<FinalYearProfileBuilderModal
               {
                 institution: 'Engineering College',
                 degree: degree.trim(),
-                specialization: '',
+                specialization: degree.includes('Computer Science') ? 'Computer Science & Engineering' : '',
                 startYear: '',
                 graduationYear: semester,
                 grade: cgpa.trim(),
@@ -123,7 +129,7 @@ export const FinalYearProfileBuilderModal: React.FC<FinalYearProfileBuilderModal
             ]
           : [],
         skills: {
-          technical: selectedSkills,
+          technical: [],
           programmingLanguages: [],
           frameworks: [],
           databases: [],
@@ -155,9 +161,13 @@ export const FinalYearProfileBuilderModal: React.FC<FinalYearProfileBuilderModal
         },
       });
 
+      const meRes = await apiClient.get('/users/me').catch(() => null);
+      const meUser = meRes?.data?.data?.user;
+
       updateUser({
-        primaryCareerDomain: saved.careerPreferences.preferredDomains[0] || currentDomain.name,
-        targetRole: saved.careerPreferences.targetRoles[0] || chosenRole,
+        primaryCareerDomain: meUser?.primaryCareerDomain || saved.careerPreferences.preferredDomains[0] || currentDomain.name,
+        targetRole: meUser?.targetRole || saved.careerPreferences.targetRoles[0] || chosenRole,
+        targetCareerId: meUser?.targetCareerId || undefined,
         secondaryCareerDomains: saved.careerPreferences.careerInterests,
         onboardingCompleted: true,
         profileCompleted: true,

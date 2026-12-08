@@ -7,14 +7,23 @@ import { APPLICATION_STATUSES, type ISavedOpportunity } from '../models/SavedOpp
 const searchQuerySchema = z.object({
   search: z.string().trim().max(120).optional(),
   location: z.string().trim().max(120).optional(),
+  country: z.string().trim().max(80).optional(),
+  worldwide: z.enum(['true', 'false']).optional(),
+  excludeWorldwide: z.enum(['true', 'false']).optional(),
   remote: z.enum(['true', 'false']).optional(),
-  employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN', 'INTERNSHIP', 'all']).optional(),
+  employmentType: z.enum(['FULL_TIME', 'PART_TIME', 'CONTRACT', 'INTERN', 'INTERNSHIP', 'Full Time', 'Part Time', 'Contract', 'Internship', 'all']).optional(),
+  seniority: z.string().trim().max(60).optional(),
+  company: z.string().trim().max(120).optional(),
+  timezone: z.string().trim().max(60).optional(),
+  sort: z.string().trim().max(40).optional(),
   datePosted: z.enum(['all', 'today', '3days', 'week', 'month']).optional(),
   sortBy: z.enum(['match', 'date', 'salary', 'relevance']).optional(),
   minScore: z.coerce.number().int().min(0).max(100).optional(),
   salaryMin: z.coerce.number().min(0).max(1_000_000_000).optional(),
   page: z.coerce.number().int().min(1).max(50).optional(),
+  cursor: z.string().trim().max(300).optional(),
   limit: z.coerce.number().int().min(1).max(50).optional(),
+  provider: z.enum(['jsearch', 'himalayas']).optional(),
 });
 
 const statusBodySchema = z.object({
@@ -84,15 +93,24 @@ class OpportunityController {
       const query = {
         keywords: q.search || undefined,
         location: q.location || undefined,
+        country: q.country || undefined,
+        worldwide: q.worldwide !== undefined ? q.worldwide === 'true' : undefined,
+        excludeWorldwide: q.excludeWorldwide !== undefined ? q.excludeWorldwide === 'true' : undefined,
         remoteOnly: q.remote === 'true',
         employmentType: q.employmentType && q.employmentType !== 'all'
           ? (q.employmentType === 'INTERNSHIP' ? 'INTERN' : q.employmentType)
           : undefined,
+        seniority: q.seniority || undefined,
+        company: q.company || undefined,
+        timezone: q.timezone || undefined,
+        sort: q.sort || undefined,
         datePosted: q.datePosted && q.datePosted !== 'all' ? q.datePosted : undefined,
         salaryMin: q.salaryMin,
         sortBy: q.sortBy,
         page: q.page ?? 1,
-        limit: q.limit ?? 10,
+        cursor: q.cursor || undefined,
+        limit: q.limit ?? (q.provider === 'himalayas' ? 20 : 10),
+        provider: q.provider,
       };
 
       const result = await OpportunityService.searchOpportunities(userId, query);

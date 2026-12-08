@@ -18,7 +18,6 @@ export const SidebarItem: React.FC<SidebarItemProps> = ({ to, icon, label, isCol
   const content = (
     <NavLink
       to={to}
-      end={to === '/market'}
       onClick={onClick}
       aria-label={label}
       className={({ isActive }) =>

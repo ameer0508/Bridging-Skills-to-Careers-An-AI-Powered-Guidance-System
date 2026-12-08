@@ -4,7 +4,7 @@ import LearningPlanController from '../controllers/LearningPlanController.js';
 import ProfileController from '../controllers/ProfileController.js';
 import UserController from '../controllers/UserController.js';
 import validate from '../middlewares/validate.js';
-import { deleteAccountSchema, updateProfileSchema } from '../validators/user.js';
+import { deleteAccountSchema, notificationPreferencesSchema, testEmailSchema, updateProfileSchema } from '../validators/user.js';
 import { mergeResumeSchema, unifiedProfileSchema } from '../validators/profile.js';
 import authenticate from '../middlewares/auth.js';
 
@@ -18,10 +18,14 @@ router.put('/me/profile', authenticate, validate(unifiedProfileSchema), ProfileC
 router.get('/me/profile/resume-draft', authenticate, ProfileController.getResumeDraft);
 router.post('/me/profile/merge-resume', authenticate, validate(mergeResumeSchema), ProfileController.mergeResume);
 router.get('/me/profile/lexicon', authenticate, ProfileController.getSkillLexicon);
+router.post('/me/profile/classify-skill', authenticate, ProfileController.classifySkill);
 router.get('/me/career-snapshot', authenticate, controller.getCareerSnapshot);
 router.get('/me/intelligence-history', authenticate, CareerLabController.intelligenceHistory);
 router.get('/me/learning-preferences', authenticate, LearningPlanController.getPreferences);
 router.put('/me/learning-preferences', authenticate, LearningPlanController.updatePreferences);
+router.get('/me/notifications/settings', authenticate, controller.getNotificationSettings);
+router.put('/me/notifications/settings', authenticate, validate(notificationPreferencesSchema), controller.updateNotificationSettings);
+router.post('/me/notifications/test', authenticate, validate(testEmailSchema), controller.sendTestNotificationEmail);
 
 // Update profile details - Requires JWT Auth and validates the schema fields
 router.put('/me', authenticate, validate(updateProfileSchema), controller.updateMe);

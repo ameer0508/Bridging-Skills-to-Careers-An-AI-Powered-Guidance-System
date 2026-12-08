@@ -66,12 +66,12 @@ async function waitForResume(h: HttpHarness, token: string) {
 export async function runCareerDomainTests() {
   console.log('🧪 Running Career Domains (E1) Tests...');
 
-  // === Taxonomy: six careers added, fourteen untouched =================================================
-  assert.equal(CAREER_TAXONOMY.length, 20);
+  // === Taxonomy: six E1 careers + expanded curated catalogue, fourteen original untouched ============
+  assert.equal(CAREER_TAXONOMY.length, 35);
   assert.equal(hash(CAREER_TAXONOMY.slice(0, 14)), ORIGINAL_FOURTEEN_HASH, 'the original fourteen careers are byte-for-byte unchanged');
-  const e1 = CAREER_TAXONOMY.slice(14);
+  const e1 = CAREER_TAXONOMY.slice(14, 20);
   assert.deepEqual(e1.map(c => c.title), CAREER_DOMAIN_CATALOGUE.map(c => c.title));
-  assert.equal(new Set(CAREER_TAXONOMY.map(c => c.title)).size, 20, 'no duplicate titles');
+  assert.equal(new Set(CAREER_TAXONOMY.map(c => c.title)).size, 35, 'no duplicate titles');
   const originalDomains = new Set(CAREER_TAXONOMY.slice(0, 14).map(c => c.domain));
   assert.equal(new Set(e1.map(c => c.domain).filter(d => !originalDomains.has(d))).size, 4, 'four new domains');
   for (const c of e1) {

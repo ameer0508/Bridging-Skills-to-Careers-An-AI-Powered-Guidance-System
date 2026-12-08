@@ -90,6 +90,10 @@ services:
       # Experimental local-AI wording of explanations (docs/AI_EXPLANATIONS.md); off unless set to true
       - ENABLE_LOCAL_AI_EXPLANATIONS=${ENABLE_LOCAL_AI_EXPLANATIONS:-false}
       - RAPIDAPI_KEY=${RAPIDAPI_KEY:-}
+      - HIMALAYAS_API_KEY=${HIMALAYAS_API_KEY:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-SkillBridge <onboarding@resend.dev>}
+      - APP_PUBLIC_URL=${APP_PUBLIC_URL:-http://localhost:3000}
       # OnJob.io live listings in the Career Lab comparison (A1): off unless both are true
       - SKILLBRIDGE_ENABLE_ONJOB=${SKILLBRIDGE_ENABLE_ONJOB:-false}
       - SKILLBRIDGE_ONJOB_FEED_TERMS_ACCEPTED=${SKILLBRIDGE_ONJOB_FEED_TERMS_ACCEPTED:-false}

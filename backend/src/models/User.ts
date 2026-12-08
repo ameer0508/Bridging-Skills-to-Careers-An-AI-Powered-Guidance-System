@@ -19,6 +19,10 @@ export interface IProfileEducation {
   startYear?: string;
   graduationYear?: string;
   grade?: string;
+  gradeValue?: string;
+  gradeType?: string;
+  gradeScale?: string;
+  originalGradeText?: string;
   source?: 'manual' | 'resume';
 }
 
@@ -39,7 +43,9 @@ export interface IProfileProject {
   technologies: string[];
   skillsDemonstrated: string[];
   projectUrl?: string;
+  duration?: string;
   contributions: string[];
+  outcomes?: string[];
   source?: 'manual' | 'resume';
 }
 
@@ -67,6 +73,15 @@ export interface IProfileCareerPreferences {
   experienceLevel?: string;
   learningGoals: string[];
 }
+
+export interface INotificationPreferences {
+  emailAlerts: boolean;
+  careerDigest: boolean;
+  roadmapReminders: boolean;
+  aiTips: boolean;
+}
+
+export type ThemePreference = 'light' | 'dark' | 'system';
 
 export interface IUser extends Document<Types.ObjectId> {
   fullName?: string;
@@ -104,6 +119,10 @@ export interface IUser extends Document<Types.ObjectId> {
   avatarUrl?: string;
   lastLogin?: Date;
   learningPreferences?: ILearningPreferences;
+  notificationPreferences?: INotificationPreferences;
+  lastDigestSentAt?: Date;
+  themePreference?: ThemePreference;
+  profileRevision?: number;
   __v?: number;
   createdAt?: Date;
   updatedAt?: Date;
@@ -117,6 +136,10 @@ const ProfileEducationSchema = new Schema<IProfileEducation>(
     startYear: { type: String, default: '', trim: true },
     graduationYear: { type: String, default: '', trim: true },
     grade: { type: String, default: '', trim: true },
+    gradeValue: { type: String, default: '', trim: true },
+    gradeType: { type: String, default: '', trim: true },
+    gradeScale: { type: String, default: '', trim: true },
+    originalGradeText: { type: String, default: '', trim: true },
     source: { type: String, enum: ['manual', 'resume'], default: 'manual' }
   },
   { _id: false }
@@ -143,7 +166,9 @@ const ProfileProjectSchema = new Schema<IProfileProject>(
     technologies: { type: [String], default: [] },
     skillsDemonstrated: { type: [String], default: [] },
     projectUrl: { type: String, default: '', trim: true },
+    duration: { type: String, default: '', trim: true },
     contributions: { type: [String], default: [] },
+    outcomes: { type: [String], default: [] },
     source: { type: String, enum: ['manual', 'resume'], default: 'manual' }
   },
   { _id: false }
@@ -213,7 +238,16 @@ const UserSchema = new Schema<IUser>(
       hoursPerWeek: { type: Number, min: 1, max: 60, default: null },
       reminders: { type: Boolean, default: false },
       milestoneNotifications: { type: Boolean, default: false }
-    }
+    },
+    notificationPreferences: {
+      emailAlerts: { type: Boolean, default: true },
+      careerDigest: { type: Boolean, default: true },
+      roadmapReminders: { type: Boolean, default: true },
+      aiTips: { type: Boolean, default: false }
+    },
+    lastDigestSentAt: { type: Date },
+    themePreference: { type: String, enum: ['light', 'dark', 'system'], default: 'light' },
+    profileRevision: { type: Number, default: 1 }
   },
   { timestamps: true }
 );

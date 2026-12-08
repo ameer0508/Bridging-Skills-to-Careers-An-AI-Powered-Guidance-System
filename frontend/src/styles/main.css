@@ -18,12 +18,12 @@
   /* Aurora Elite: the light, porcelain-and-violet visual language (utilities: bg-aurora-canvas,
      text-aurora-ink, border-aurora-line, …). Contrast on white: ink 17.5:1, muted 6.8:1,
      violet 6.1:1, indigo 9.0:1, mint-ink 5.6:1. Mint, sky and lavender are accents, never text. */
-  --color-aurora-canvas: #f5f7ff;
-  --color-aurora-sidebar: #f0f2ff;
+  --color-aurora-canvas: #ffffff;
+  --color-aurora-sidebar: #fafafa;
   --color-aurora-surface: #ffffff;
-  --color-aurora-ink: #10153b;
-  --color-aurora-muted: #515b80;
-  --color-aurora-line: #e6eaf6;
+  --color-aurora-ink: #0a0c14;
+  --color-aurora-muted: #525866;
+  --color-aurora-line: #e4e7ec;
   --color-aurora-violet: #5540f5;
   --color-aurora-indigo: #3929c9;
   --color-aurora-lavender: #a78bfa;
@@ -31,17 +31,42 @@
   --color-aurora-mint: #12c9a7;
   --color-aurora-mint-ink: #08765f;
 
-  --shadow-aurora-sm: 0 1px 2px rgb(16 21 59 / 0.04), 0 2px 8px rgb(85 64 245 / 0.05);
-  --shadow-aurora-md: 0 2px 4px rgb(16 21 59 / 0.04), 0 12px 32px -8px rgb(85 64 245 / 0.14);
-  --shadow-aurora-lg: 0 4px 8px rgb(16 21 59 / 0.05), 0 28px 64px -16px rgb(70 49 236 / 0.24);
+  --shadow-aurora-sm: 0 1px 2px rgb(10 12 20 / 0.04), 0 2px 6px rgb(10 12 20 / 0.03);
+  --shadow-aurora-md: 0 2px 6px rgb(10 12 20 / 0.04), 0 12px 28px -8px rgb(10 12 20 / 0.08);
+  --shadow-aurora-lg: 0 4px 10px rgb(10 12 20 / 0.06), 0 24px 56px -16px rgb(10 12 20 / 0.14);
 }
 
-/* The primary action gradient and the soft canvas wash, used by the Aurora Elite primitives */
+/* The primary action gradient and pure-white / deep-black canvas washes */
 :root {
-  color-scheme: only light;
+  color-scheme: light dark;
   --aurora-gradient-action: linear-gradient(110deg, #6e4bff 0%, #4631ec 100%);
-  --aurora-gradient-canvas: radial-gradient(1200px 600px at 85% -10%, rgb(167 139 250 / 0.22), transparent 60%),
-    radial-gradient(900px 500px at -10% 10%, rgb(93 150 255 / 0.16), transparent 60%), #f5f7ff;
+  --aurora-gradient-canvas: radial-gradient(1100px 520px at 88% -12%, rgb(139 92 246 / 0.07), transparent 60%),
+    radial-gradient(800px 440px at -8% 12%, rgb(59 130 246 / 0.05), transparent 55%), #ffffff;
+  --aurora-glass-bg: rgba(255, 255, 255, 0.86);
+  --aurora-glass-border: rgba(228, 231, 236, 0.85);
+}
+
+html.dark {
+  color-scheme: dark;
+  --color-aurora-canvas: #000000;
+  --color-aurora-sidebar: #060608;
+  --color-aurora-surface: #0c0d12;
+  --color-aurora-ink: #f5f7fa;
+  --color-aurora-muted: #9aa2b1;
+  --color-aurora-line: #1f222b;
+  --color-aurora-violet: #8b7dff;
+  --color-aurora-indigo: #a79eff;
+  --color-aurora-lavender: #c4b5fd;
+  --color-aurora-sky: #74a9ff;
+  --color-aurora-mint: #2dd4bf;
+  --color-aurora-mint-ink: #5eead4;
+  --shadow-aurora-sm: 0 0 0 1px rgb(255 255 255 / 0.04), 0 2px 8px rgb(0 0 0 / 0.65);
+  --shadow-aurora-md: 0 0 0 1px rgb(255 255 255 / 0.05), 0 12px 32px -8px rgb(0 0 0 / 0.82);
+  --shadow-aurora-lg: 0 0 0 1px rgb(255 255 255 / 0.07), 0 28px 64px -16px rgb(0 0 0 / 0.92);
+  --aurora-gradient-canvas: radial-gradient(1100px 520px at 88% -12%, rgb(110 75 255 / 0.13), transparent 60%),
+    radial-gradient(800px 440px at -8% 12%, rgb(59 130 246 / 0.08), transparent 55%), #000000;
+  --aurora-glass-bg: rgba(12, 13, 18, 0.82);
+  --aurora-glass-border: rgba(255, 255, 255, 0.1);
 }
 
 /* ──────────────────────────────────────────────────────────
@@ -351,13 +376,13 @@ html.dark {
   --font-size-h2:      1.5rem;       /* 24px — Section headings */
   --font-size-h3:      1.25rem;      /* 20px — Sub-section headings */
   --font-size-h4:      1.0625rem;    /* 17px — Item titles */
-  --font-size-body-lg: 1rem;         /* 16px — Large body, AI responses */
-  --font-size-body:    0.9375rem;    /* 15px — Standard body text */
-  --font-size-body-sm: 0.875rem;     /* 14px — Secondary descriptions */
-  --font-size-caption: 0.75rem;      /* 12px — Timestamps, metadata */
+  --font-size-body-lg: 1.0625rem;  /* 17px — Large body, AI responses */
+  --font-size-body:    1rem;         /* 16px — Standard body text */
+  --font-size-body-sm: 0.9375rem;    /* 15px — Secondary descriptions */
+  --font-size-caption: 0.8125rem;    /* 13px — Helper & metadata text */
   --font-size-label:   0.875rem;     /* 14px — Button text, tab labels */
-  --font-size-label-sm: 0.6875rem;   /* 11px — Status badges, micro-labels */
-  --font-size-code:    0.875rem;     /* 14px — Monospace content */
+  --font-size-label-sm: 0.75rem;     /* 12px — Status badges, micro-labels */
+  --font-size-code:    0.9375rem;    /* 15px — Monospace content */
 
   --font-weight-regular:  400;
   --font-weight-medium:   500;
@@ -366,7 +391,7 @@ html.dark {
   --font-weight-black:    800;
 
   --line-height-tight:   1.25;
-  --line-height-normal:  1.5;
+  --line-height-normal:  1.6;
   --line-height-relaxed: 1.75;
 
   --letter-spacing-tight:  -0.025em;
@@ -850,18 +875,169 @@ button:active {
 }
 
 /* ──────────────────────────────────────────────────────────
-   AURORA ELITE
-   Every screen is drawn in the light Aurora Elite design. (The temporary dark container used
-   during the screen-by-screen migration was removed once every route had moved.)
+   AURORA ELITE & GLOBAL READABILITY
+   Supports both Light and Dark themes via semantic tokens.
    ────────────────────────────────────────────────────────── */
+body {
+  font-size: 16px;
+  line-height: 1.6;
+}
+
+input, select, textarea {
+  font-size: 1rem;
+}
+
 .sb-aurora {
   color-scheme: light;
+}
+
+html.dark .sb-aurora {
+  color-scheme: dark;
+}
+
+html.dark .bg-white,
+html.dark .bg-white\/90,
+html.dark .bg-white\/85,
+html.dark .bg-white\/80,
+html.dark .bg-white\/70 {
+  background-color: var(--color-aurora-surface) !important;
+}
+
+html.dark .from-white {
+  --tw-gradient-from: var(--color-aurora-surface) !important;
+}
+html.dark .via-white\/85,
+html.dark .via-white\/90 {
+  --tw-gradient-via: rgba(12, 13, 18, 0.9) !important;
+}
+html.dark .to-white\/10,
+html.dark .to-white\/20 {
+  --tw-gradient-to: rgba(12, 13, 18, 0.2) !important;
+}
+
+html.dark .bg-slate-50,
+html.dark .bg-slate-50\/80,
+html.dark .bg-slate-100 {
+  background-color: #14161f !important;
+}
+
+/* Theme-aware glassmorphism for TopBar, Dialogs, Overlays & Floating Inspectors */
+.aurora-glass {
+  background-color: var(--color-aurora-surface);
+  border-color: var(--color-aurora-line);
+}
+@supports (backdrop-filter: blur(12px)) {
+  .aurora-glass {
+    background-color: var(--aurora-glass-bg);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-color: var(--aurora-glass-border);
+  }
+}
+
+/* Dark-mode status tint legibility for semantic badges & alert panels */
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/70 {
+  background-color: rgba(16, 185, 129, 0.12) !important;
+}
+html.dark .text-emerald-950,
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700 {
+  color: #6ee7b7 !important;
+}
+html.dark .border-emerald-200,
+html.dark .border-emerald-300 {
+  border-color: rgba(52, 211, 153, 0.28) !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/60,
+html.dark .bg-amber-50\/70 {
+  background-color: rgba(245, 158, 11, 0.12) !important;
+}
+html.dark .text-amber-900,
+html.dark .text-amber-800,
+html.dark .text-amber-700 {
+  color: #fcd34d !important;
+}
+html.dark .border-amber-200 {
+  border-color: rgba(251, 191, 36, 0.28) !important;
+}
+
+html.dark .bg-rose-50 {
+  background-color: rgba(244, 63, 94, 0.12) !important;
+}
+html.dark .text-rose-800,
+html.dark .text-rose-700 {
+  color: #fda4af !important;
+}
+html.dark .border-rose-200 {
+  border-color: rgba(251, 113, 133, 0.28) !important;
+}
+
+html.dark .bg-indigo-50,
+html.dark .bg-indigo-50\/60,
+html.dark .bg-indigo-50\/70 {
+  background-color: rgba(99, 102, 241, 0.14) !important;
+}
+html.dark .text-indigo-800,
+html.dark .text-indigo-700 {
+  color: #c7d2fe !important;
+}
+html.dark .border-indigo-200 {
+  border-color: rgba(129, 140, 248, 0.28) !important;
+}
+
+html.dark .text-slate-900,
+html.dark .text-slate-800 {
+  color: var(--color-aurora-ink) !important;
+}
+
+html.dark .text-slate-700,
+html.dark .text-slate-600,
+html.dark .text-slate-500 {
+  color: var(--color-aurora-muted) !important;
+}
+
+html.dark .border-slate-200,
+html.dark .border-slate-300 {
+  border-color: var(--color-aurora-line) !important;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+  background-color: #0b0c10;
+  color: var(--color-aurora-ink);
+  border-color: var(--color-aurora-line);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* Recharts dark-mode tooltip & axis contrast */
+html.dark .recharts-cartesian-axis-tick-value {
+  fill: var(--color-aurora-muted);
+}
+html.dark .recharts-default-tooltip {
+  background-color: var(--color-aurora-surface) !important;
+  border-color: var(--color-aurora-line) !important;
+  color: var(--color-aurora-ink) !important;
 }
 
 /* Thin, quiet scrollbars for the Aurora shell */
 .aurora-scroll {
   scrollbar-width: thin;
   scrollbar-color: #d9def0 transparent;
+}
+html.dark .aurora-scroll {
+  scrollbar-color: #2f3a60 transparent;
 }
 .aurora-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
 .aurora-scroll::-webkit-scrollbar-thumb { background: #d9def0; border-radius: 999px; border: 3px solid transparent; background-clip: content-box; }

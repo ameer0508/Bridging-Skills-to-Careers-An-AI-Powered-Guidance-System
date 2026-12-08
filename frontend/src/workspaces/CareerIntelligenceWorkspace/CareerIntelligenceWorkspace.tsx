@@ -5,9 +5,10 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Compass, GitCompare, LineChart, Search, Target, Lock, CheckCircle2, Sparkles } from 'lucide-react';
 import apiClient from '../../lib/axios';
 import { useAuthStore } from '../../store/authStore';
+import { invalidateProfileIntelligence } from '../../features/profile/profileApi';
 import { messageOf } from '../../lib/collections';
 import type { CareerMatchData } from '../../features/careers/aurora/types';
-import { CareerDemandPanel, CareerSalaryPanel, JobListingsPointer } from '../../features/careers/components/CareerMarketFacts';
+import { CareerDemandPanel, JobListingsPointer } from '../../features/careers/components/CareerMarketFacts';
 import { CareerCard, CareerDetailDialog, CompareDialog, ScoreBreakdown, SourceNote } from '../../features/careers/aurora/CareerParts';
 import { UploadCard } from '../../features/resume/aurora/ResumeParts';
 import { Disclosure, Notice, PageHeader, PageSkeleton, Pill, StatTile, fieldClass } from '../../design/aurora/kit';
@@ -66,11 +67,7 @@ export const CareerIntelligenceWorkspace: React.FC = () => {
       });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['userProfile'] });
-      queryClient.invalidateQueries({ queryKey: ['user', 'me'] });
-      queryClient.invalidateQueries({ queryKey: ['readiness'] });
-      queryClient.invalidateQueries({ queryKey: ['roadmap'] });
-      queryClient.invalidateQueries({ queryKey: ['career-snapshot'] });
+      invalidateProfileIntelligence(queryClient);
     },
   });
 
@@ -391,13 +388,17 @@ export const CareerIntelligenceWorkspace: React.FC = () => {
         </div>
         <div className="grid gap-4 lg:grid-cols-2">
           {top.careerId._id && <CareerDemandPanel careerId={top.careerId._id} careerTitle={top.careerId.title} />}
-          <CareerSalaryPanel />
+          <JobListingsPointer />
         </div>
-        <JobListingsPointer />
       </section>
 
       <CareerDetailDialog match={detail} onClose={() => setDetail(null)} />
-      <CompareDialog open={compareOpen} onClose={() => setCompareOpen(false)} matches={compared} />
+      <CompareDialog
+        open={compareOpen}
+        onClose={() => setCompareOpen(false)}
+        matches={compared}
+        catalogue={catalogue.data || []}
+      />
     </div>
   );
 };

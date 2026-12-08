@@ -20,9 +20,11 @@ import { GlassPanel } from '../../components/experience/workspace';
 import { WorkspaceHero, AIStatusBar } from '../../components/experience/workspace';
 import { useToast } from '../../components/composite/Toast';
 import { AIThinkingAnimation } from '../../components/experience';
-import { primaryReadiness } from '../../lib/readiness';
+import { pickTargetCareer, primaryReadiness } from '../../lib/readiness';
+import { useAuthStore } from '../../store/authStore';
 
 export const LearningAgentWorkspace: React.FC = () => {
+  const user = useAuthStore((s) => s.user);
   const { addToast } = useToast();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -42,9 +44,9 @@ export const LearningAgentWorkspace: React.FC = () => {
   });
 
   const matches = matchesData || [];
-  const topMatch = matches[0] || null;
-  const careerId = topMatch?.careerId?._id || '';
-  const targetCareerTitle = topMatch?.careerId?.title || 'Target Career Role';
+  const topMatch = pickTargetCareer(matches, user);
+  const careerId = user?.targetCareerId || topMatch?.careerId?._id || '';
+  const targetCareerTitle = user?.targetRole || topMatch?.careerId?.title || 'Target Career Role';
 
   // Query 2: Active Personalized Learning Roadmap
   const {
@@ -125,6 +127,8 @@ export const LearningAgentWorkspace: React.FC = () => {
       queryClient.invalidateQueries({ queryKey: ['roadmap', careerId] });
       queryClient.invalidateQueries({ queryKey: ['readiness'] });
       queryClient.invalidateQueries({ queryKey: ['analytics'] });
+      queryClient.invalidateQueries({ queryKey: ['career-snapshot'] });
+      queryClient.invalidateQueries({ queryKey: ['activity'] });
       addToast({
         type: 'success',
         message: 'Curriculum module status updated successfully!',

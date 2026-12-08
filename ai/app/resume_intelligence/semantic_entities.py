@@ -24,6 +24,10 @@ class SemanticEducation(BaseModel):
     startYear: Optional[SemanticExtractedEntity] = None
     endYear: Optional[SemanticExtractedEntity] = None
     gpa: Optional[SemanticExtractedEntity] = None
+    gradeValue: Optional[SemanticExtractedEntity] = None
+    gradeType: Optional[str] = None
+    gradeScale: Optional[str] = None
+    originalGradeText: Optional[str] = None
 
 class SemanticExperience(BaseModel):
     company: Optional[SemanticExtractedEntity] = None
@@ -37,6 +41,9 @@ class SemanticProject(BaseModel):
     description: Optional[SemanticExtractedEntity] = None
     technologies: List[SemanticExtractedEntity] = Field(default_factory=list)
     contributions: List[SemanticExtractedEntity] = Field(default_factory=list)
+    outcomes: List[SemanticExtractedEntity] = Field(default_factory=list)
+    projectUrl: Optional[SemanticExtractedEntity] = None
+    duration: Optional[SemanticExtractedEntity] = None
 
 class SemanticSkill(BaseModel):
     name: str

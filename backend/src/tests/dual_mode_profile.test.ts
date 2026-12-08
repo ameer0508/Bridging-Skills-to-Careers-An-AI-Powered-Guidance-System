@@ -194,7 +194,7 @@ export async function runDualModeProfileTests(): Promise<void> {
     assert.equal(gitSkillDoc!.proficiency, 'beginner');
 
     // Verify downstream engines ran automatically
-    const matches = await CareerMatch.find({ userId: userA.userId });
+    const matches = await CareerMatch.find({ userId: userA.userId }).sort({ matchScore: -1 });
     assert.ok(matches.length > 0, 'Manual profile must produce CareerMatch records');
 
     const readiness = await CareerReadiness.find({ userId: userA.userId });

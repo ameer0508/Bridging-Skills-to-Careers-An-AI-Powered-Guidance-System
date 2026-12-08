@@ -52,11 +52,138 @@ const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction
 
 /** Career comparison, what-if analysis, counterfactuals, transition plans, skill freshness. */
 class CareerLabController {
-  /** Every career that can be compared or targeted. */
+  /** Lists the 15 database-backed career domains with their roles (including user's custom roles). */
+  listDomains = handle(async (req, res) => {
+    const userId = userIdOf(req);
+    const uid = new mongoose.Types.ObjectId(userId);
+    const { CareerDomain } = await import('../models/CareerDomain.js');
+    const [domains, careers] = await Promise.all([
+      CareerDomain.find({ isActive: { $ne: false } }).sort({ name: 1 }).lean(),
+      Career.find({
+        isActive: { $ne: false },
+        $or: [{ createdBy: { $exists: false } }, { createdBy: null }, { createdBy: uid }]
+      })
+        .sort({ title: 1 })
+        .select('title category domain description experienceLevel createdBy')
+        .lean(),
+    ]);
+
+    const rolesByDomain = new Map<string, Array<{
+      id: string;
+      title: string;
+      category: string;
+      domain: string;
+      description: string;
+      experienceLevel: string;
+      isCustom: boolean;
+    }>>();
+
+    for (const c of careers) {
+      const dom = c.domain || 'Software Engineering';
+      if (!rolesByDomain.has(dom)) rolesByDomain.set(dom, []);
+      rolesByDomain.get(dom)!.push({
+        id: c._id.toString(),
+        title: c.title,
+        category: c.category,
+        domain: dom,
+        description: c.description,
+        experienceLevel: c.experienceLevel || 'All Levels',
+        isCustom: Boolean(c.createdBy),
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      data: {
+        domains: domains.map(d => ({
+          id: d.slug,
+          name: d.name,
+          description: d.description,
+          specializations: d.specializations || [],
+          roles: rolesByDomain.get(d.name) || [],
+        })),
+      },
+    });
+  });
+
+  /** Every career that can be compared or targeted (public curated + user's custom roles). */
   listCareers = handle(async (req, res) => {
-    userIdOf(req);
-    const careers = await Career.find({ isActive: { $ne: false } }).sort({ title: 1 }).select('title category description');
-    res.status(200).json({ success: true, data: { careers: careers.map(c => ({ id: c._id.toString(), title: c.title, category: c.category, description: c.description })) } });
+    const userId = userIdOf(req);
+    const uid = new mongoose.Types.ObjectId(userId);
+    const q = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+    const domain = typeof req.query.domain === 'string' ? req.query.domain.trim() : '';
+
+    const filter: Record<string, unknown> = {
+      isActive: { $ne: false },
+      $or: [{ createdBy: { $exists: false } }, { createdBy: null }, { createdBy: uid }]
+    };
+    if (domain && domain !== 'All') {
+      filter.domain = domain;
+    }
+    if (q) {
+      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      filter.title = new RegExp(escaped, 'i');
+    }
+
+    const careers = await Career.find(filter)
+      .sort({ title: 1 })
+      .select('title category domain description experienceLevel specializations relatedPaths roadmapCategories createdBy');
+
+    res.status(200).json({
+      success: true,
+      data: {
+        careers: careers.map(c => ({
+          id: c._id.toString(),
+          title: c.title,
+          category: c.category,
+          domain: c.domain,
+          description: c.description,
+          experienceLevel: c.experienceLevel || 'All Levels',
+          specializations: c.specializations || [],
+          relatedPaths: c.relatedPaths || [],
+          roadmapCategories: c.roadmapCategories || [],
+          isCustom: Boolean(c.createdBy)
+        }))
+      }
+    });
+  });
+
+  /** Creates a custom career role scoped to the authenticated user (or returns an existing match). */
+  createCustomCareer = handle(async (req, res) => {
+    const userId = userIdOf(req);
+    const body = parse(
+      z.object({
+        title: z.string().trim().min(2, 'Role name must be at least 2 characters.').max(80),
+        domain: z.string().trim().max(80).optional(),
+        description: z.string().trim().max(400).optional(),
+        experienceLevel: z.string().trim().max(50).optional()
+      }),
+      req.body
+    );
+
+    const { default: CareerService } = await import('../services/CareerService.js');
+    const result = await CareerService.createCustomCareer(userId, body);
+    const c = result.career;
+
+    res.status(result.alreadyExists ? 200 : 201).json({
+      success: true,
+      data: {
+        alreadyExists: result.alreadyExists,
+        suggestedDomain: result.suggestedDomain,
+        career: {
+          id: c._id.toString(),
+          title: c.title,
+          category: c.category,
+          domain: c.domain,
+          description: c.description,
+          experienceLevel: c.experienceLevel || 'All Levels',
+          specializations: c.specializations || [],
+          relatedPaths: c.relatedPaths || [],
+          roadmapCategories: c.roadmapCategories || [],
+          isCustom: Boolean(c.createdBy)
+        }
+      }
+    });
   });
 
   compare = handle(async (req, res) => {
@@ -122,6 +249,132 @@ class CareerLabController {
 
   assessments = handle(async (req, res) => {
     res.status(200).json({ success: true, data: await SkillAssessmentService.overview(userIdOf(req)) });
+  });
+
+  /** Role-specific skill verification breakdown grounded in the user's authoritative target career & domain. */
+  verifySkillsContext = handle(async (req, res) => {
+    const userId = userIdOf(req);
+    const uid = new mongoose.Types.ObjectId(userId);
+    const { resolveTargetCareer } = await import('../utils/targetCareerResolver.js');
+    const { UserSkill } = await import('../models/UserSkill.js');
+    const { default: AssessmentAttempt } = await import('../models/AssessmentAttempt.js');
+    const { assessableSkill } = await import('../services/SkillAssessmentService.js');
+
+    const resolved = await resolveTargetCareer(userId);
+    if (!resolved.careerId) {
+      res.status(200).json({
+        success: true,
+        data: {
+          hasCareerContext: false,
+          targetCareer: null,
+          summary: { total: 0, verified: 0, userStated: 0, insufficient: 0, missing: 0 },
+          skills: [],
+        },
+      });
+      return;
+    }
+
+    const { CareerRequirement } = await import('../models/CareerRequirement.js');
+    const [career, requirements, userSkills, passedAttempts] = await Promise.all([
+      Career.findById(resolved.careerId).select('title domain category').lean(),
+      CareerRequirement.find({ careerId: new mongoose.Types.ObjectId(resolved.careerId) }).sort({ weight: -1 }).lean(),
+      UserSkill.find({ userId: uid }).populate('skillId', 'canonicalName category').lean(),
+      AssessmentAttempt.find({ userId: uid, passed: true }).select('skillName').lean(),
+    ]);
+
+    const passedSet = new Set(passedAttempts.map(a => a.skillName.toLowerCase()));
+    const userSkillMap = new Map<string, {
+      evidenceScore: number;
+      evidences: Array<{ sourceType?: string; referenceText?: string }>;
+      category?: string;
+    }>();
+    for (const us of userSkills) {
+      const pop = us.skillId as unknown as { canonicalName?: string; category?: string } | null;
+      const name = pop?.canonicalName;
+      if (!name) continue;
+      userSkillMap.set(name.toLowerCase(), {
+        evidenceScore: us.evidenceScore ?? 0,
+        evidences: (us.evidences || []) as Array<{ sourceType?: string; referenceText?: string }>,
+        category: pop?.category,
+      });
+    }
+
+    type VerificationCategory = 'verified' | 'user_stated' | 'insufficient' | 'missing';
+    const items = requirements.map(reqItem => {
+      const key = reqItem.skillName.toLowerCase();
+      const us = userSkillMap.get(key);
+      const isAssessed = passedSet.has(key) || Boolean(us?.evidences.some(e => e.sourceType === 'assessment'));
+      const hasApplied = Boolean(
+        us?.evidences.some(e => ['projects', 'experience', 'portfolio', 'certification'].includes(e.sourceType || ''))
+      );
+      const hasStated = Boolean(us?.evidences.some(e => ['listed', 'manual'].includes(e.sourceType || '')));
+      const score = us?.evidenceScore ?? 0;
+
+      let verificationStatus: VerificationCategory = 'missing';
+      let evidenceSummary = 'Not yet evidenced on your resume or portfolio.';
+      if (isAssessed || (hasApplied && score >= 25)) {
+        verificationStatus = 'verified';
+        evidenceSummary = isAssessed
+          ? 'Verified via SkillBridge skill check and supporting evidence.'
+          : 'Directly evidenced in applied projects, work experience, or portfolio.';
+      } else if (hasStated || hasApplied) {
+        if (score >= 10 && !hasApplied) {
+          verificationStatus = 'user_stated';
+          evidenceSummary = 'Listed on your resume or profile without applied project or assessment proof.';
+        } else {
+          verificationStatus = 'insufficient';
+          evidenceSummary = 'Limited or partial evidence; add a project, experience entry, or skill check.';
+        }
+      } else if (score > 0) {
+        verificationStatus = 'insufficient';
+        evidenceSummary = 'Mentioned weakly without strong supporting evidence.';
+      }
+
+      const quizSkill = assessableSkill(reqItem.skillName);
+      const actions: Array<{ label: string; kind: 'assessment' | 'route'; target: string }> = [];
+      if (quizSkill && !isAssessed) {
+        actions.push({ label: 'Take Skill Check', kind: 'assessment', target: quizSkill });
+      }
+      if (verificationStatus !== 'verified') {
+        actions.push({ label: 'Add Project Evidence', kind: 'route', target: '/portfolio' });
+        actions.push({ label: 'Review Resume', kind: 'route', target: '/resume' });
+      } else {
+        actions.push({ label: 'Review Evidence', kind: 'route', target: '/resume' });
+      }
+
+      return {
+        skill: reqItem.skillName,
+        importance: reqItem.importance,
+        category: us?.category || 'Core Competency',
+        verificationStatus,
+        evidenceScore: score,
+        evidenceSummary,
+        assessableSkill: quizSkill || null,
+        actions,
+      };
+    });
+
+    const summary = {
+      total: items.length,
+      verified: items.filter(i => i.verificationStatus === 'verified').length,
+      userStated: items.filter(i => i.verificationStatus === 'user_stated').length,
+      insufficient: items.filter(i => i.verificationStatus === 'insufficient').length,
+      missing: items.filter(i => i.verificationStatus === 'missing').length,
+    };
+
+    res.status(200).json({
+      success: true,
+      data: {
+        hasCareerContext: true,
+        targetCareer: {
+          id: resolved.careerId,
+          title: career?.title || resolved.title,
+          domain: career?.domain || '',
+        },
+        summary,
+        skills: items,
+      },
+    });
   });
 
   startAssessment = handle(async (req, res) => {

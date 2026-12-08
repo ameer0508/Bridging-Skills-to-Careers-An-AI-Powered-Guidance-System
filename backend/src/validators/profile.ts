@@ -4,6 +4,7 @@ const optionalUrlSchema = z
   .string()
   .trim()
   .max(500, 'URL must not exceed 500 characters')
+  .transform(val => (val && /^(?:github\.com\/|www\.)/i.test(val) ? `https://${val}` : val))
   .refine(
     val => val === '' || /^https?:\/\/.+/i.test(val),
     'URL must start with http:// or https://'
@@ -24,7 +25,11 @@ export const profileEducationSchema = z
     specialization: z.string().trim().max(150).optional().default(''),
     startYear: z.string().trim().max(20).optional().default(''),
     graduationYear: z.string().trim().max(20).optional().default(''),
-    grade: z.string().trim().max(40).optional().default(''),
+    grade: z.string().trim().max(60).optional().default(''),
+    gradeValue: z.string().trim().max(40).optional().default(''),
+    gradeType: z.string().trim().max(40).optional().default(''),
+    gradeScale: z.string().trim().max(40).optional().default(''),
+    originalGradeText: z.string().trim().max(100).optional().default(''),
     source: z.enum(['manual', 'resume']).optional().default('manual')
   })
   .refine(
@@ -49,7 +54,9 @@ export const profileProjectSchema = z.object({
   technologies: stringListSchema,
   skillsDemonstrated: stringListSchema,
   projectUrl: optionalUrlSchema,
+  duration: z.string().trim().max(100).optional().default(''),
   contributions: stringListSchema,
+  outcomes: stringListSchema,
   source: z.enum(['manual', 'resume']).optional().default('manual')
 });
 

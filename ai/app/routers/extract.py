@@ -89,26 +89,30 @@ async def extract_resume(file: UploadFile = File(...)):
         parsing_engine = "rule_based"
         text_source = "text_layer"
         warnings: list[str] = []
-        try:
-            text = extract_text_from_file(temp_path)
-        except ValueError as ve:
-            raise HTTPException(status_code=422, detail=str(ve))
+        doc_parse_start = time.time()
+        text = ""
 
-        # OCR fallback for image-only or mixed text/image PDFs using existing multilingual OCR service
         if ext == ".pdf":
-            doc_text = read_document(temp_path, ext)
-            warnings = list(doc_text.warnings or [])
-            if doc_text.text_source in ("ocr", "mixed") and doc_text.lines:
-                ocr_combined = "\n".join(doc_text.lines)
-                if not text.strip():
-                    text = ocr_combined
-                    text_source = doc_text.text_source
+            try:
+                doc_text = read_document(temp_path, ext)
+                warnings.extend(doc_text.warnings or [])
+                text = "\n".join(doc_text.lines) if doc_text.lines else ""
+                text_source = doc_text.text_source or "text_layer"
+                if text_source in ("ocr", "mixed"):
                     parsing_engine = "rule_based_ocr"
-                elif doc_text.scanned_pages > 0:
-                    # Mixed PDF: combine fast text-layer extraction with OCR'd scanned pages
-                    text = f"{text}\n{ocr_combined}"
-                    text_source = "mixed"
-                    parsing_engine = "rule_based_ocr"
+            except Exception as pdf_exc:
+                logger.warning(f"[Resume Intelligence] PyMuPDF read_document failed, falling back to pdfplumber: {pdf_exc}")
+                try:
+                    text = extract_text_from_file(temp_path)
+                except ValueError as ve:
+                    raise HTTPException(status_code=422, detail=str(ve))
+        else:
+            try:
+                text = extract_text_from_file(temp_path)
+            except ValueError as ve:
+                raise HTTPException(status_code=422, detail=str(ve))
+
+        doc_parse_ms = round((time.time() - doc_parse_start) * 1000, 2)
 
         if not text.strip():
             detail = (
@@ -118,20 +122,34 @@ async def extract_resume(file: UploadFile = File(...)):
             )
             raise HTTPException(status_code=422, detail=detail)
 
-        parsed_data = ResumeIntelligencePipeline.execute(temp_path, text)
+        parsed_data, diagnostics = ResumeIntelligencePipeline.execute_with_diagnostics(temp_path, text)
         latency = (time.time() - start_time) * 1000
+        all_warnings = list(dict.fromkeys([*warnings, *(diagnostics.get("warnings") or [])]))
+        ai_status = diagnostics["stages"]["aiEnhancement"]
+        extraction_quality = "partial" if ai_status in ("timed_out", "unavailable") else "complete"
 
         unified_resp = ResponseNormalizer.normalize_success(
             raw_data=parsed_data.model_dump(),
-            provider="rule_based_parser",
+            provider="rule_based_plus_local_ai" if ai_status == "completed" else "rule_based_parser",
             model="resume-rules-v1",
             latency_ms=latency,
-            model_invoked=False,
+            model_invoked=(ai_status == "completed"),
             metadata={
                 "file_type": ext,
                 "parsing_engine": parsing_engine,
                 "text_source": text_source,
-                "warnings": warnings,
+                "extractionQuality": extraction_quality,
+                "stages": {
+                    "documentParsing": "completed",
+                    **diagnostics["stages"],
+                },
+                "timingsMs": {
+                    "documentParsing": doc_parse_ms,
+                    **diagnostics["timingsMs"],
+                    "total": round(latency, 2),
+                },
+                "aiReason": diagnostics.get("aiReason"),
+                "warnings": all_warnings,
             }
         )
 

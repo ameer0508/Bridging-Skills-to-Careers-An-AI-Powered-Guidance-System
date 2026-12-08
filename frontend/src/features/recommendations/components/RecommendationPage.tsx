@@ -7,6 +7,7 @@ import apiClient from '../../../lib/axios';
 import { useAuthStore } from '../../../store/authStore';
 
 // Flagship Reimagined Intelligence Feed Components
+import { invalidateProfileIntelligence } from '../../profile/profileApi';
 import { ActionIntelligenceHero } from './ActionIntelligenceHero';
 import { ActionVelocityStrip } from './ActionVelocityStrip';
 import { IntelligenceCategoryFilter } from './IntelligenceCategoryFilter';
@@ -75,8 +76,7 @@ export const RecommendationPage: React.FC = () => {
       return response.data.data;
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
-      queryClient.invalidateQueries({ queryKey: ['career-snapshot'] });
+      invalidateProfileIntelligence(queryClient);
     },
   });
 

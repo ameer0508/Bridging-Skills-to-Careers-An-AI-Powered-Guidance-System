@@ -31,6 +31,7 @@ export interface SkillGraphEdge {
   source: string;
   target: string;
   type: string;
+  explanation?: string;
 }
 
 export type ViewLensMode = 'clusters' | 'graph' | 'gaps';
@@ -39,6 +40,8 @@ export interface CapabilityMatrixCanvasProps {
   categories: Record<string, CapabilitySkill[]>;
   allSkills: CapabilitySkill[];
   graphEdges: SkillGraphEdge[];
+  careerSkills?: string[];
+  userSkillScores?: Record<string, number>;
   targetRoleTitle?: string | null;
   matchedSkills?: string[];
   missingSkills?: string[];
@@ -51,6 +54,8 @@ export const CapabilityMatrixCanvas: React.FC<CapabilityMatrixCanvasProps> = ({
   categories,
   allSkills,
   graphEdges,
+  careerSkills = [],
+  userSkillScores = {},
   targetRoleTitle = 'Target Role',
   matchedSkills = [],
   missingSkills = [],
@@ -60,7 +65,9 @@ export const CapabilityMatrixCanvas: React.FC<CapabilityMatrixCanvasProps> = ({
 }) => {
   const prefersReducedMotion = useReducedMotion();
   const [activeLens, setActiveLens] = useState<ViewLensMode>('clusters');
-  const [activeGraphSkill, setActiveGraphSkill] = useState<string>(allSkills[0]?.name || '');
+  const [activeGraphSkill, setActiveGraphSkill] = useState<string>(
+    careerSkills[0] || allSkills[0]?.name || ''
+  );
 
   // Helper for strength tier
   const getStrengthTier = (score: number): { label: string; color: string; badge: string } => {
@@ -91,26 +98,51 @@ export const CapabilityMatrixCanvas: React.FC<CapabilityMatrixCanvasProps> = ({
     return badges;
   };
 
-  // Filter graph edges relevant to user's skills
-  const userSkillNamesSet = useMemo(() => new Set(allSkills.map((s) => s.name.toLowerCase())), [allSkills]);
+  const scoreForNode = (name: string): number | null => {
+    const lower = name.toLowerCase();
+    const fromMap = Object.entries(userSkillScores).find(([k]) => k.toLowerCase() === lower);
+    if (fromMap) return fromMap[1];
+    const found = allSkills.find((s) => s.name.toLowerCase() === lower);
+    return found ? Math.round(found.evidenceScore) : null;
+  };
 
-  const relevantEdges = useMemo(() => {
-    return graphEdges.filter(
-      (edge) =>
-        userSkillNamesSet.has(edge.source?.toLowerCase()) ||
-        userSkillNamesSet.has(edge.target?.toLowerCase())
-    );
-  }, [graphEdges, userSkillNamesSet]);
+  const careerSkillsSet = useMemo(
+    () => new Set(careerSkills.map((s) => s.toLowerCase())),
+    [careerSkills]
+  );
+
+  // Combine user skills, active target career skills, and directly connected graph nodes
+  const graphNodeNames = useMemo(() => {
+    const ordered: string[] = [];
+    const seen = new Set<string>();
+    const push = (name: string) => {
+      const clean = name.trim();
+      if (!clean || seen.has(clean.toLowerCase())) return;
+      seen.add(clean.toLowerCase());
+      ordered.push(clean);
+    };
+    careerSkills.forEach(push);
+    allSkills.forEach((s) => push(s.name));
+    graphEdges.forEach((e) => {
+      if (seen.has(e.source.toLowerCase()) || seen.has(e.target.toLowerCase())) {
+        push(e.source);
+        push(e.target);
+      }
+    });
+    return ordered;
+  }, [careerSkills, allSkills, graphEdges]);
+
+  const effectiveGraphSkill = activeGraphSkill || graphNodeNames[0] || '';
 
   // Edges for currently focused node in graph lens
   const activeNodeEdges = useMemo(() => {
-    if (!activeGraphSkill) return [];
-    return relevantEdges.filter(
+    if (!effectiveGraphSkill) return [];
+    return graphEdges.filter(
       (e) =>
-        e.source?.toLowerCase() === activeGraphSkill.toLowerCase() ||
-        e.target?.toLowerCase() === activeGraphSkill.toLowerCase()
+        e.source?.toLowerCase() === effectiveGraphSkill.toLowerCase() ||
+        e.target?.toLowerCase() === effectiveGraphSkill.toLowerCase()
     );
-  }, [relevantEdges, activeGraphSkill]);
+  }, [graphEdges, effectiveGraphSkill]);
 
   return (
     <div className={`space-y-6 ${className}`}>
@@ -298,33 +330,63 @@ export const CapabilityMatrixCanvas: React.FC<CapabilityMatrixCanvasProps> = ({
                   Skill Relationship Traversal
                 </h3>
                 <p className="text-xs text-aurora-muted">
-                  Select any node to inspect its prerequisite and downstream enabled connections.
+                  Select any node (or connected prerequisite/downstream skill) to traverse dependencies for{' '}
+                  <strong className="text-aurora-ink">{targetRoleTitle || 'your target role'}</strong>.
                 </p>
               </div>
-              <span className="text-xs text-aurora-violet font-bold bg-aurora-violet/[0.06] border border-aurora-violet/25 px-3 py-1 rounded-full">
-                Active Node: {activeGraphSkill || 'Select Node'}
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                {effectiveGraphSkill && (
+                  <span
+                    className={`text-[11px] font-bold px-2.5 py-1 rounded-full border ${
+                      scoreForNode(effectiveGraphSkill) !== null
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : 'bg-rose-50 text-rose-700 border-rose-200'
+                    }`}
+                  >
+                    {scoreForNode(effectiveGraphSkill) !== null
+                      ? `Evidenced (${scoreForNode(effectiveGraphSkill)}/100)`
+                      : 'Missing in profile'}
+                  </span>
+                )}
+                <span className="text-xs text-aurora-violet font-bold bg-aurora-violet/[0.06] border border-aurora-violet/25 px-3 py-1 rounded-full">
+                  Active Node: {effectiveGraphSkill || 'Select Node'}
+                </span>
+              </div>
             </div>
 
-            {/* Skill Selector Chips */}
+            {/* Career-Aware Skill Selector Chips */}
             <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto custom-scrollbar p-1">
-              {allSkills.map((skill) => {
-                const isSelected = skill.name.toLowerCase() === activeGraphSkill.toLowerCase();
-                const tier = getStrengthTier(skill.evidenceScore);
+              {graphNodeNames.map((nodeName) => {
+                const isSelected = nodeName.toLowerCase() === effectiveGraphSkill.toLowerCase();
+                const nodeScore = scoreForNode(nodeName);
+                const isCareerNode = careerSkillsSet.has(nodeName.toLowerCase());
 
                 return (
                   <button
-                    key={skill.id || skill.name}
+                    key={nodeName}
                     type="button"
-                    onClick={() => setActiveGraphSkill(skill.name)}
+                    onClick={() => setActiveGraphSkill(nodeName)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all flex items-center gap-2 border cursor-pointer ${
                       isSelected
                         ? 'bg-cyan-500 text-aurora-ink font-bold border-cyan-400 shadow-md shadow-cyan-500/30'
-                        : 'bg-aurora-canvas border-aurora-line text-aurora-muted hover:border-aurora-violet/25 hover:text-aurora-indigo'
+                        : isCareerNode && nodeScore === null
+                          ? 'bg-rose-50/70 border-rose-200 text-rose-800 hover:border-rose-400'
+                          : 'bg-aurora-canvas border-aurora-line text-aurora-muted hover:border-aurora-violet/25 hover:text-aurora-indigo'
                     }`}
                   >
-                    <span className={`w-2 h-2 rounded-full ${tier.color.replace('text-', 'bg-')}`} />
-                    <span>{skill.name}</span>
+                    <span
+                      className={`w-2 h-2 rounded-full ${
+                        nodeScore === null
+                          ? 'bg-rose-500'
+                          : nodeScore >= 40
+                            ? 'bg-emerald-600'
+                            : 'bg-amber-500'
+                      }`}
+                    />
+                    <span>{nodeName}</span>
+                    {isCareerNode && (
+                      <span className="text-[10px] uppercase tracking-wider opacity-75">Target</span>
+                    )}
                   </button>
                 );
               })}
@@ -336,32 +398,42 @@ export const CapabilityMatrixCanvas: React.FC<CapabilityMatrixCanvasProps> = ({
               <div className="p-4 rounded-2xl bg-aurora-canvas/60 border border-aurora-line space-y-3">
                 <div className="flex items-center justify-between border-b border-aurora-line pb-2">
                   <span className="text-xs uppercase text-amber-700 font-bold">
-                    Prerequisites & Parent Skills
+                    Prerequisites &amp; Parent Skills
                   </span>
                   <span className="text-[10px] text-aurora-muted">
-                    Incoming Dependencies
+                    Click any node to traverse
                   </span>
                 </div>
 
-                {activeNodeEdges.filter((e) => e.target?.toLowerCase() === activeGraphSkill.toLowerCase()).length > 0 ? (
+                {activeNodeEdges.filter((e) => e.target?.toLowerCase() === effectiveGraphSkill.toLowerCase()).length > 0 ? (
                   <div className="space-y-2">
                     {activeNodeEdges
-                      .filter((e) => e.target?.toLowerCase() === activeGraphSkill.toLowerCase())
-                      .map((edge, idx) => (
-                        <div
-                          key={idx}
-                          className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-700 flex items-center justify-between"
-                        >
-                          <span className="font-bold">{edge.source}</span>
-                          <span className="text-[10px] uppercase text-amber-800">
-                            {edge.type || 'prerequisite'}
-                          </span>
-                        </div>
-                      ))}
+                      .filter((e) => e.target?.toLowerCase() === effectiveGraphSkill.toLowerCase())
+                      .map((edge, idx) => {
+                        const s = scoreForNode(edge.source);
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setActiveGraphSkill(edge.source)}
+                            className="w-full text-left p-3 rounded-xl bg-amber-50 hover:bg-amber-100/80 border border-amber-200 text-xs text-amber-900 space-y-1 transition cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold">{edge.source} → {effectiveGraphSkill}</span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${s !== null ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                                {s !== null ? `Evidenced (${s})` : 'Missing'}
+                              </span>
+                            </div>
+                            {edge.explanation && (
+                              <p className="text-[11px] text-amber-800/90">{edge.explanation}</p>
+                            )}
+                          </button>
+                        );
+                      })}
                   </div>
                 ) : (
                   <p className="text-xs text-aurora-muted italic">
-                    No upstream prerequisite edges recorded for this skill.
+                    No upstream prerequisite edges recorded for {effectiveGraphSkill}.
                   </p>
                 )}
               </div>
@@ -373,29 +445,39 @@ export const CapabilityMatrixCanvas: React.FC<CapabilityMatrixCanvasProps> = ({
                     Enabled Downstream Capabilities
                   </span>
                   <span className="text-[10px] text-aurora-muted">
-                    Outgoing Unlocks
+                    Click any node to traverse
                   </span>
                 </div>
 
-                {activeNodeEdges.filter((e) => e.source?.toLowerCase() === activeGraphSkill.toLowerCase()).length > 0 ? (
+                {activeNodeEdges.filter((e) => e.source?.toLowerCase() === effectiveGraphSkill.toLowerCase()).length > 0 ? (
                   <div className="space-y-2">
                     {activeNodeEdges
-                      .filter((e) => e.source?.toLowerCase() === activeGraphSkill.toLowerCase())
-                      .map((edge, idx) => (
-                        <div
-                          key={idx}
-                          className="p-3 rounded-xl bg-aurora-violet/[0.06] border border-aurora-violet/25 text-xs text-aurora-indigo flex items-center justify-between"
-                        >
-                          <span className="font-bold">{edge.target}</span>
-                          <span className="text-[10px] uppercase text-aurora-indigo/80">
-                            {edge.type || 'enables'}
-                          </span>
-                        </div>
-                      ))}
+                      .filter((e) => e.source?.toLowerCase() === effectiveGraphSkill.toLowerCase())
+                      .map((edge, idx) => {
+                        const s = scoreForNode(edge.target);
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() => setActiveGraphSkill(edge.target)}
+                            className="w-full text-left p-3 rounded-xl bg-aurora-violet/[0.06] hover:bg-aurora-violet/[0.12] border border-aurora-violet/25 text-xs text-aurora-indigo space-y-1 transition cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-bold">{effectiveGraphSkill} → {edge.target}</span>
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${s !== null ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                                {s !== null ? `Evidenced (${s})` : 'Missing'}
+                              </span>
+                            </div>
+                            {edge.explanation && (
+                              <p className="text-[11px] text-aurora-muted">{edge.explanation}</p>
+                            )}
+                          </button>
+                        );
+                      })}
                   </div>
                 ) : (
                   <p className="text-xs text-aurora-muted italic">
-                    Direct foundational competency unlocking downstream mastery.
+                    No downstream capabilities recorded from {effectiveGraphSkill}.
                   </p>
                 )}
               </div>

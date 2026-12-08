@@ -3,14 +3,23 @@ import type { ListingFreshness, ListingFreshnessStatus } from './freshness.js';
 export interface OpportunitySearchQuery {
   keywords?: string;
   location?: string;
+  country?: string;
+  worldwide?: boolean;
+  excludeWorldwide?: boolean;
   remoteOnly?: boolean;
   employmentType?: string;
+  seniority?: string;
+  company?: string;
+  timezone?: string;
+  sort?: string;
   datePosted?: string;
   /** Minimum yearly salary. Only postings that state a salary can satisfy it. */
   salaryMin?: number;
   sortBy?: 'match' | 'date' | 'salary' | 'relevance';
   page?: number;
+  cursor?: string;
   limit?: number;
+  provider?: 'jsearch' | 'himalayas';
 }
 
 export interface CanonicalOpportunity {
@@ -39,6 +48,13 @@ export interface CanonicalOpportunity {
   /** True for built-in sample listings shown when no live provider key is configured. */
   isSample?: boolean;
   fetchedAt: string;
+  companyLogo?: string;
+  companySlug?: string;
+  seniority?: string[];
+  locationRestrictions?: string[];
+  timezoneRestrictions?: number[];
+  categories?: string[];
+  expiryDate?: string | null;
 }
 
 export interface EnrichedOpportunity extends CanonicalOpportunity {
@@ -88,6 +104,8 @@ export interface OpportunitySearchMeta {
   freshness: Record<ListingFreshnessStatus, number>;
   /** Outbound provider searches today. Present for a live provider only. */
   providerQuota: { limit: number; used: number; remaining: number; resetsAt: string } | null;
+  nextCursor?: string | null;
+  attribution?: { name: string; url: string; scopeNote?: string };
 }
 
 export interface OpportunityProviderHealth {

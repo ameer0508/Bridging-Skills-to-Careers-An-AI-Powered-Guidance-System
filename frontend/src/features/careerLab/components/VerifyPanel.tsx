@@ -1,13 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'framer-motion';
-import { CheckCircle2, ClipboardCheck, Clock, ShieldCheck, XCircle } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, Clock, Compass, ShieldCheck, XCircle } from 'lucide-react';
+import { useAuthStore } from '../../../store/authStore';
 import {
   careerLabApi,
   type AssessableSkill,
   type AssessmentAttempt,
   type AssessmentOverview,
   type AssessmentResult,
+  type VerifySkillsContextResponse,
 } from '../careerLabApi';
 import { EmptyState, ErrorNote, Loading, Note } from '../../../design/aurora/labUi';
 import { errorText, formatDate, formatDateTime, labelClass, panelClass, primaryButton, quietButton } from '../../../design/aurora/labStyles';
@@ -41,7 +44,13 @@ export const VerifyPanel: React.FC = () => {
   const submitRef = useRef<HTMLButtonElement>(null);
   const minutesLeft = useMinutesLeft(attempt?.expiresAt ?? null);
 
+  const { user } = useAuthStore();
+  const contextKey = `${user?.targetCareerId ?? ''}:${user?.targetRole ?? ''}:${user?.primaryCareerDomain ?? ''}`;
   const overview = useQuery<AssessmentOverview>({ queryKey: ['career-lab', 'assessments'], queryFn: careerLabApi.assessments });
+  const roleContext = useQuery<VerifySkillsContextResponse>({
+    queryKey: ['career-lab', 'verify-context', contextKey],
+    queryFn: careerLabApi.verifySkillsContext,
+  });
 
   const refresh = () => {
     // A pass changes evidence, so everything computed from evidence is refetched
@@ -275,6 +284,97 @@ export const VerifyPanel: React.FC = () => {
   return (
     <section className={panelClass} aria-labelledby="verify-heading">
       {heading}
+
+      {/* Dynamic Role-Specific Skill Verification Matrix */}
+      <div className="rounded-3xl border border-aurora-line bg-aurora-canvas/60 p-4 sm:p-5 space-y-4" data-testid="role-verify-skills">
+        {roleContext.isLoading || roleContext.isFetching ? (
+          <Loading label={`Loading verification requirements for ${user?.targetRole || 'your target role'}...`} />
+        ) : roleContext.data && !roleContext.data.hasCareerContext ? (
+          <EmptyState title="Set your target career direction">
+            Select a Target Career Direction and Primary Career Domain in your Profile to see role-specific skill verification requirements.{' '}
+            <Link to="/profile" className="font-semibold text-aurora-violet underline">
+              Choose a career direction
+            </Link>
+          </EmptyState>
+        ) : roleContext.data?.targetCareer ? (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Compass className="h-4 w-4 text-aurora-violet" aria-hidden="true" />
+                  <h3 className="font-heading text-base font-bold text-aurora-ink">
+                    Role verification: {roleContext.data.targetCareer.title}
+                  </h3>
+                  {roleContext.data.targetCareer.domain && (
+                    <Pill tone="violet">{roleContext.data.targetCareer.domain}</Pill>
+                  )}
+                </div>
+                <p className="text-xs text-aurora-muted">
+                  Grounded in your actual resume, projects, experience, and SkillBridge checks. Only skills with real applied or assessed proof count as verified.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 text-xs font-semibold">
+                <Pill tone="mint">{roleContext.data.summary.verified} Verified</Pill>
+                <Pill tone="violet">{roleContext.data.summary.userStated} Stated</Pill>
+                <Pill tone="amber">{roleContext.data.summary.insufficient} Insufficient</Pill>
+                <Pill tone="neutral">{roleContext.data.summary.missing} Missing</Pill>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {roleContext.data.skills.map(item => {
+                const badge =
+                  item.verificationStatus === 'verified'
+                    ? { tone: 'mint' as const, text: 'Verified / Directly Evidenced' }
+                    : item.verificationStatus === 'user_stated'
+                      ? { tone: 'violet' as const, text: 'User-Stated — Unverified' }
+                      : item.verificationStatus === 'insufficient'
+                        ? { tone: 'amber' as const, text: 'Insufficient Evidence' }
+                        : { tone: 'neutral' as const, text: 'Missing Skill' };
+                return (
+                  <div
+                    key={item.skill}
+                    data-testid={`verify-role-skill-${item.skill}`}
+                    data-status={item.verificationStatus}
+                    className="rounded-2xl border border-aurora-line bg-white p-3.5 space-y-2 shadow-aurora-sm"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-aurora-ink">{item.skill}</p>
+                        <p className="text-xs text-aurora-muted">
+                          {item.importance === 'required' ? 'Required' : 'Preferred'} · Evidence {item.evidenceScore}/100
+                        </p>
+                      </div>
+                      <Pill tone={badge.tone}>{badge.text}</Pill>
+                    </div>
+                    <p className="text-xs text-aurora-muted">{item.evidenceSummary}</p>
+                    <div className="flex flex-wrap gap-2 pt-1">
+                      {item.actions.map(act =>
+                        act.kind === 'assessment' ? (
+                          <button
+                            key={act.label}
+                            type="button"
+                            disabled={start.isPending}
+                            onClick={() => start.mutate(act.target)}
+                            className={primaryButton}
+                          >
+                            {act.label}
+                          </button>
+                        ) : (
+                          <Link key={act.label} to={act.target} className={quietButton}>
+                            {act.label}
+                          </Link>
+                        )
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        ) : null}
+      </div>
+
       <ErrorNote message={start.isError ? errorText(start.error, 'The skill check could not be started.') : null} />
       {resultView}
 

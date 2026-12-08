@@ -6,7 +6,7 @@ import apiClient from '../../lib/axios';
 import { useAuthStore } from '../../store/authStore';
 import { useToast } from '../../components/composite/Toast';
 import { AIThinkingAnimation } from '../../components/experience';
-import { fetchUnifiedProfile } from '../../features/profile/profileApi';
+import { fetchUnifiedProfile, invalidateProfileIntelligence } from '../../features/profile/profileApi';
 import {
   CareerIdentityHero,
   CareerIdentityCompleteness,
@@ -160,6 +160,7 @@ export const CareerIdentityWorkspace: React.FC = () => {
       secondaryCareerDomains: string[];
       targetRole: string;
       experienceLevel: string;
+      location?: string;
     }) => {
       const res = await apiClient.put('/users/me', {
         ...payload,
@@ -173,15 +174,11 @@ export const CareerIdentityWorkspace: React.FC = () => {
         secondaryCareerDomains: data.secondaryCareerDomains,
         targetRole: data.targetRole,
         targetCareerId: data.targetCareerId,
+        location: data.location,
         onboardingCompleted: true,
       });
-      // Invalidate all downstream intelligence queries
-      queryClient.invalidateQueries({ queryKey: ['userProfile'] });
-      queryClient.invalidateQueries({ queryKey: ['career-snapshot'] });
-      queryClient.invalidateQueries({ queryKey: ['careers'] });
-      queryClient.invalidateQueries({ queryKey: ['readiness'] });
-      queryClient.invalidateQueries({ queryKey: ['recommendations'] });
-      queryClient.invalidateQueries({ queryKey: ['roadmap'] });
+      // Invalidate all downstream intelligence queries globally
+      invalidateProfileIntelligence(queryClient);
       queryClient.invalidateQueries({ queryKey: ['orchestrator'] });
       addToast({
         type: 'success',
@@ -357,6 +354,7 @@ export const CareerIdentityWorkspace: React.FC = () => {
             onUpdateIdentity={async (data) => {
               await identityMutation.mutateAsync(data);
             }}
+            onEditDirection={() => setIsDirectionEditorOpen(true)}
             isUpdating={identityMutation.isPending}
           />
         </section>
@@ -456,6 +454,7 @@ export const CareerIdentityWorkspace: React.FC = () => {
         currentSecondaryDomains={profile?.secondaryCareerDomains || []}
         currentTargetRole={profile?.targetRole || ''}
         currentExperienceLevel={profile?.experienceLevel || 'entry'}
+        currentLocation={profile?.location || ''}
         onSave={async (data) => {
           await careerPreferencesMutation.mutateAsync(data);
         }}

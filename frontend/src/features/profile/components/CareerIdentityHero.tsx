@@ -17,6 +17,7 @@ export interface CareerIdentityHeroProps {
   experienceLevel?: string;
   bio?: string;
   onUpdateIdentity: (data: { fullName: string; avatar: string; location: string }) => Promise<void>;
+  onEditDirection?: () => void;
   isUpdating?: boolean;
 }
 
@@ -29,6 +30,7 @@ export const CareerIdentityHero: React.FC<CareerIdentityHeroProps> = ({
   location,
   experienceLevel = 'entry',
   onUpdateIdentity,
+  onEditDirection,
   isUpdating = false,
 }) => {
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -145,28 +147,53 @@ export const CareerIdentityHero: React.FC<CareerIdentityHeroProps> = ({
           </div>
         </div>
 
-        {/* Identity Context Bar */}
+        {/* Identity Context Bar (directly editable) */}
         <div className="pt-6 border-t border-aurora-line grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-          <div className="p-3.5 rounded-2xl bg-aurora-canvas/60 border border-aurora-line space-y-1">
-            <span className="text-[10px] text-aurora-muted uppercase tracking-wider block">Target Career Direction</span>
+          <button
+            type="button"
+            onClick={onEditDirection}
+            className="p-3.5 rounded-2xl bg-aurora-canvas/60 border border-aurora-line hover:border-indigo-400 text-left space-y-1 transition cursor-pointer group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] text-aurora-muted uppercase tracking-wider">Target Career Direction</span>
+              {onEditDirection && (
+                <Edit3 className="w-3 h-3 text-aurora-muted group-hover:text-indigo-600 transition-colors" />
+              )}
+            </div>
             <strong className="text-aurora-ink text-sm block truncate">
               {targetRole || 'Not specified yet'}
             </strong>
-          </div>
+          </button>
 
-          <div className="p-3.5 rounded-2xl bg-aurora-canvas/60 border border-aurora-line space-y-1">
-            <span className="text-[10px] text-aurora-muted uppercase tracking-wider block">Primary Career Domain</span>
+          <button
+            type="button"
+            onClick={onEditDirection}
+            className="p-3.5 rounded-2xl bg-aurora-canvas/60 border border-aurora-line hover:border-indigo-400 text-left space-y-1 transition cursor-pointer group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] text-aurora-muted uppercase tracking-wider">Primary Career Domain</span>
+              {onEditDirection && (
+                <Edit3 className="w-3 h-3 text-aurora-muted group-hover:text-indigo-600 transition-colors" />
+              )}
+            </div>
             <strong className="text-aurora-indigo text-sm block truncate">
               {primaryCareerDomain || 'General Engineering'}
             </strong>
-          </div>
+          </button>
 
-          <div className="p-3.5 rounded-2xl bg-aurora-canvas/60 border border-aurora-line space-y-1">
-            <span className="text-[10px] text-aurora-muted uppercase tracking-wider block">Geographic Preference</span>
+          <button
+            type="button"
+            onClick={handleOpenEdit}
+            className="p-3.5 rounded-2xl bg-aurora-canvas/60 border border-aurora-line hover:border-emerald-400 text-left space-y-1 transition cursor-pointer group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[10px] text-aurora-muted uppercase tracking-wider">Geographic Preference</span>
+              <Edit3 className="w-3 h-3 text-aurora-muted group-hover:text-emerald-700 transition-colors" />
+            </div>
             <strong className="text-emerald-700 text-sm block truncate">
               {location || 'Remote Flexible'}
             </strong>
-          </div>
+          </button>
         </div>
       </div>
 

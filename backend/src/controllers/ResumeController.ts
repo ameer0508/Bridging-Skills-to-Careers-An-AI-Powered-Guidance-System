@@ -138,7 +138,11 @@ export class ResumeController {
             storageProvider: resume.storageProvider,
             uploadStatus: resume.uploadStatus,
             parsingStatus: resume.parsingStatus,
+            extractionStage: resume.extractionStage || 'queued',
+            extractionAttempts: resume.extractionAttempts ?? 0,
+            extractionMetadata: resume.extractionMetadata ?? null,
             parsingError: resume.parsingError,
+            parsingStartedAt: resume.parsingStartedAt,
             uploadedAt: resume.uploadedAt,
             // True when a run has been pending/processing for too long; the client offers "Reprocess".
             isStuck: isResumeStuck(resume),
@@ -244,6 +248,53 @@ export class ResumeController {
         success: true,
         message: 'Resume deleted successfully.'
       });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * Career-aware evidence review and verification classification for the user's skills.
+   */
+  reviewEvidence = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      if (!userId) {
+        const error = new Error('Authentication is required.') as AppError;
+        error.statusCode = 401;
+        error.code = 'UNAUTHORIZED';
+        return next(error);
+      }
+
+      const { default: ResumeIntelligenceService } = await import('../services/ResumeIntelligenceService.js');
+      const data = await ResumeIntelligenceService.reviewSkillEvidence(userId);
+      res.status(200).json({ success: true, data });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  /**
+   * Evaluates and rewrites a resume bullet using the STAR framework and target career context.
+   */
+  optimizeBullet = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      if (!userId) {
+        const error = new Error('Authentication is required.') as AppError;
+        error.statusCode = 401;
+        error.code = 'UNAUTHORIZED';
+        return next(error);
+      }
+
+      const { bullet, targetRole } = req.body as { bullet?: string; targetRole?: string };
+      const { default: ResumeIntelligenceService } = await import('../services/ResumeIntelligenceService.js');
+      const result = await ResumeIntelligenceService.optimizeBullet(
+        userId,
+        String(bullet || ''),
+        targetRole
+      );
+      res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
     }

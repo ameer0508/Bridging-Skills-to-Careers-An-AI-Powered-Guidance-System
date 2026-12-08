@@ -37,7 +37,7 @@ export const CommandHero: React.FC<{ name: string; snapshot: UnifiedCareerSnapsh
   return (
     <section aria-labelledby="command-hero-heading" className="relative overflow-hidden rounded-[32px] border border-aurora-line bg-white shadow-aurora-lg">
       <JourneyScene compact className="absolute inset-0 opacity-90" title="Your journey" />
-      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-white via-white/85 to-white/10" />
+      <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-aurora-surface via-aurora-surface/90 to-aurora-surface/20" />
       <div className="relative grid gap-6 p-5 sm:p-8 lg:grid-cols-[1.25fr_1fr] lg:p-10">
         <div className="space-y-5">
           <Eyebrow>Command Center</Eyebrow>

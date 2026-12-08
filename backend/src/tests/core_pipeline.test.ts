@@ -56,10 +56,15 @@ export async function runCorePipelineTests() {
   // --- 1. Taxonomy seed is complete and idempotent ------------------------
   await CareerService.seedInitialTaxonomy();
   await CareerService.seedInitialTaxonomy();
-  const expectedRequirements = CAREER_TAXONOMY.reduce((n, c) => n + c.requirements.length, 0);
-  assert.equal(await Career.countDocuments(), CAREER_TAXONOMY.length);
+  const { ALL_EXPANDED_CAREERS } = await import('../seed/expandedDomainRoles.js');
+  const mergedTitles = new Set([...CAREER_TAXONOMY.map(c => c.title), ...ALL_EXPANDED_CAREERS.map(c => c.title)]);
+  const expectedCareers = mergedTitles.size;
+  const baseReqs = CAREER_TAXONOMY.reduce((n, c) => n + c.requirements.length, 0);
+  const extraReqs = ALL_EXPANDED_CAREERS.filter(e => !CAREER_TAXONOMY.some(b => b.title === e.title)).reduce((n, c) => n + c.requirements.length, 0);
+  const expectedRequirements = baseReqs + extraReqs;
+  assert.equal(await Career.countDocuments(), expectedCareers);
   assert.equal(await CareerRequirement.countDocuments(), expectedRequirements);
-  console.log(`  ✓ Taxonomy seeded once: ${CAREER_TAXONOMY.length} careers, ${expectedRequirements} requirements`);
+  console.log(`  ✓ Taxonomy seeded once: ${expectedCareers} careers, ${expectedRequirements} requirements`);
 
   // --- 2. A user with a parsed resume ------------------------------------
   const user = await User.create({
@@ -159,7 +164,7 @@ export async function runCorePipelineTests() {
     'overlapping recalculations must not leave duplicate matches'
   );
   assert.ok(
-    ['Frontend Engineer', 'Full Stack Developer'].includes(matches[0].careerId.title),
+    ['Frontend Engineer', 'Full Stack Developer', 'Full Stack Engineer', 'Web Application Developer', 'React Developer'].includes(matches[0].careerId.title),
     `top match should be a web role, got ${matches[0].careerId.title}`
   );
   assert.ok(matches[0].matchScore > 0 && matches[0].matchScore <= 100);

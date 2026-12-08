@@ -36,6 +36,30 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
   // Command palette state
   const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState(false);
 
+  // Onboarding postpone / reopen state (persisted per session so closing stays dismissed without marking completed)
+  const [forceOnboardingOpen, setForceOnboardingOpen] = useState(false);
+  const [postponedVersion, setPostponedVersion] = useState(0);
+  const postponedKey = user?.id ? `sb-onboarding-postponed-${user.id}` : null;
+  const isPostponed = Boolean(postponedKey && sessionStorage.getItem(postponedKey) === '1');
+  // Re-evaluate when postponedVersion changes
+  void postponedVersion;
+
+  const handleCloseOnboarding = () => {
+    setForceOnboardingOpen(false);
+    if (postponedKey) {
+      sessionStorage.setItem(postponedKey, '1');
+      setPostponedVersion(v => v + 1);
+    }
+  };
+
+  const handleCompleteOnboarding = () => {
+    setForceOnboardingOpen(false);
+    if (postponedKey) {
+      sessionStorage.removeItem(postponedKey);
+      setPostponedVersion(v => v + 1);
+    }
+  };
+
   // Responsive sidebar collapse adjustment
   useEffect(() => {
     if (isLaptop) {
@@ -121,13 +145,6 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
       onSelect: () => navigate('/skills'),
     },
     {
-      id: 'nav-analytics',
-      label: 'Go to Progress Analytics',
-      category: 'Skills & Telemetry',
-      shortcut: '⌘8',
-      onSelect: () => navigate('/analytics'),
-    },
-    {
       id: 'nav-resume',
       label: 'Go to Resume Intelligence',
       category: 'Profile & Identity',
@@ -162,6 +179,7 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
         <TopBar
           onOpenMobileSidebar={() => setIsMobileOpen(true)}
           onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
+          onOpenOnboarding={() => setForceOnboardingOpen(true)}
         />
         <WorkspaceContainer>{children}</WorkspaceContainer>
       </div>
@@ -178,9 +196,11 @@ export const AppShellContent: React.FC<AppShellProps> = ({ children }) => {
         isOpen={Boolean(
           isHydrated &&
             user &&
-            !user.onboardingCompleted &&
-            window.location.pathname !== '/onboarding'
+            window.location.pathname !== '/onboarding' &&
+            (forceOnboardingOpen || (!user.onboardingCompleted && !isPostponed))
         )}
+        onClose={handleCloseOnboarding}
+        onComplete={handleCompleteOnboarding}
       />
 
     </div>

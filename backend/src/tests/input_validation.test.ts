@@ -60,9 +60,6 @@ export async function runInputValidationTests() {
       ['POST', '/roadmap/not-an-id/regenerate', undefined, [400]],
       ['PATCH', `/roadmap/${unknownId}/items/not-an-id/status`, { status: 'completed' }, [400, 404]],
       ['PATCH', `/roadmap/${unknownId}/items/${unknownId}/status`, { status: 'done' }, [400]],
-      // Orchestrator
-      ['POST', '/orchestrator/execute', { goal: 12345 }, [400]],
-      ['POST', '/orchestrator/execute', { goal: 'x'.repeat(5000) }, [400]],
       // Opportunities
       ['POST', '/opportunities/save', [], [400]],
       ['POST', '/opportunities/save', { externalId: { $ne: '' }, title: 'a', company: 'b', applicationUrl: 'https://example.com' }, [400]],

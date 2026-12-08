@@ -61,7 +61,14 @@ export async function runPortfolioTests() {
     const skillsOf = async (token = alice.token) =>
       Object.fromEntries(((await h.api('GET', '/skills/freshness', { token })).body.data.skills as any[]).map(s => [s.name, s])) as Record<string, any>;
     const portfolio = async (token = alice.token) => (await h.api('GET', '/portfolio', { token })).body.data;
-    const scoreOf = async (title: string) => ((await h.api('GET', '/careers/matches', { token: alice.token })).body.data.matches as any[]).find(m => m.careerId.title === title)?.matchScore ?? 0;
+    const scoreOf = async (title: string) => {
+      const topHit = ((await h.api('GET', '/careers/matches', { token: alice.token })).body.data.matches as any[]).find(m => m.careerId.title === title)?.matchScore;
+      if (typeof topHit === 'number') return topHit;
+      const career = await mongoose.model('Career').findOne({ title }).select('_id').lean() as { _id: any } | null;
+      if (!career) return 0;
+      const match = await mongoose.model('CareerMatch').findOne({ userId: alice.userId, careerId: career._id }).select('matchScore').lean() as { matchScore?: number } | null;
+      return match?.matchScore ?? 0;
+    };
     const entryBody = (extra: Record<string, unknown> = {}) => ({ title: 'Deploy tool', description: 'A <b>small</b> CLI', skills: ['docker', 'Node.js'], completedOn: today, ...extra });
 
     // === An entry without a link is recorded but earns nothing ====================================

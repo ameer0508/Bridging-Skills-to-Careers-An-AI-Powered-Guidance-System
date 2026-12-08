@@ -42,6 +42,13 @@ export class UserController {
           bio: user.bio || '',
           location: user.location || '',
           experienceLevel: user.experienceLevel || 'entry',
+          themePreference: user.themePreference || 'light',
+          notificationPreferences: user.notificationPreferences || {
+            emailAlerts: true,
+            careerDigest: true,
+            roadmapReminders: true,
+            aiTips: false
+          },
           createdAt: user.createdAt,
           updatedAt: user.updatedAt,
           lastLogin: user.lastLogin
@@ -82,11 +89,26 @@ export class UserController {
       }
       const user = await this.userService.updateUserProfile(userId, updateData);
 
-      // Trigger downstream intelligence recalculations if domain/target role changed or onboarding completed
-      if (updateData.primaryCareerDomain || updateData.targetRole || updateData.onboardingCompleted) {
-        // Await recalculation so returning users immediately see updated recommendations/matches
+      // Trigger downstream intelligence recalculations if skills, domain, target role or onboarding changed
+      const skillsChanged = Boolean(updateData.skills || updateData.academicProjects);
+      const roleChanged = Boolean(updateData.primaryCareerDomain || updateData.targetRole || updateData.onboardingCompleted);
+      if (skillsChanged || roleChanged) {
+        await import('../models/User.js').then(m =>
+          m.default.updateOne({ _id: userId }, { $inc: { profileRevision: 1 } })
+        );
+        if (skillsChanged) {
+          const { default: UnifiedProfileService } = await import('../services/UnifiedProfileService.js');
+          await UnifiedProfileService.syncUserSkills(userId).catch(err => {
+            logger.error('Skill sync failure after profile update:', err);
+          });
+        }
         await Promise.all([
-          import('../services/RecalculationService.js').then(m => m.default.run(userId, 'target_role_changed')),
+          import('../services/RecalculationService.js').then(m =>
+            m.default.run(
+              userId,
+              skillsChanged ? 'skill_evidence_changed' : 'target_role_changed'
+            )
+          ),
           import('../services/SnapshotService.js').then(m => m.default.createSnapshot(userId)),
         ]).catch(err => {
           logger.error('Downstream evaluation failure after domain update:', err);
@@ -119,6 +141,13 @@ export class UserController {
           bio: user.bio || '',
           location: user.location || '',
           experienceLevel: user.experienceLevel || 'entry',
+          themePreference: user.themePreference || 'light',
+          notificationPreferences: user.notificationPreferences || {
+            emailAlerts: true,
+            careerDigest: true,
+            roadmapReminders: true,
+            aiTips: false
+          },
           createdAt: user.createdAt,
           updatedAt: user.updatedAt,
           lastLogin: user.lastLogin
@@ -140,6 +169,39 @@ export class UserController {
         success: true,
         data: snapshot,
       });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getNotificationSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const userId = req.user!.userId;
+      const { default: EmailNotificationService } = await import('../services/EmailNotificationService.js');
+      const settings = await EmailNotificationService.getSettings(userId);
+      res.status(200).json({ success: true, data: settings });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  updateNotificationSettings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const userId = req.user!.userId;
+      const { default: EmailNotificationService } = await import('../services/EmailNotificationService.js');
+      const preferences = await EmailNotificationService.updateSettings(userId, req.body);
+      res.status(200).json({ success: true, data: { preferences } });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  sendTestNotificationEmail = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const userId = req.user!.userId;
+      const { default: EmailNotificationService } = await import('../services/EmailNotificationService.js');
+      const result = await EmailNotificationService.sendTestEmail(userId, req.body?.recipient);
+      res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
     }

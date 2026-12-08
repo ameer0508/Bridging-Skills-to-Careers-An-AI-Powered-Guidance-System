@@ -27,6 +27,7 @@ export interface IRoadmapItem {
   actionLink?: string;
   startedAt?: Date;
   completedAt?: Date;
+  outdated?: boolean;
 }
 
 export interface IRoadmapPhase {
@@ -47,6 +48,7 @@ export interface ILearningRoadmap extends Document<Types.ObjectId> {
   phases: IRoadmapPhase[];
   progressPercentage: number;
   status: 'active' | 'completed';
+  contextFingerprint?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -69,7 +71,8 @@ const RoadmapItemSchema = new Schema<IRoadmapItem>({
   targetSkill: { type: String, default: '' },
   actionLink: { type: String, default: '' },
   startedAt: { type: Date },
-  completedAt: { type: Date }
+  completedAt: { type: Date },
+  outdated: { type: Boolean, default: false }
 });
 
 const RoadmapPhaseSchema = new Schema<IRoadmapPhase>({
@@ -89,7 +92,8 @@ const LearningRoadmapSchema = new Schema<ILearningRoadmap>(
     careerId: { type: Schema.Types.ObjectId, ref: 'Career', required: true },
     phases: { type: [RoadmapPhaseSchema], default: [] },
     progressPercentage: { type: Number, default: 0, min: 0, max: 100 },
-    status: { type: String, enum: ['active', 'completed'], default: 'active' }
+    status: { type: String, enum: ['active', 'completed'], default: 'active' },
+    contextFingerprint: { type: String, default: '' }
   },
   { timestamps: true }
 );

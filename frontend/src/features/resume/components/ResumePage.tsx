@@ -17,9 +17,9 @@ import {
   type SkillChanges,
 } from '../aurora/ResumeParts';
 import { BulletFixesCard } from '../aurora/BulletFixesCard';
-import { MergedResumeLanguageAudit } from '../aurora/MergedResumeLanguageAudit';
 import type { ProfileSkill } from '../aurora/skillEvidence';
 import { fetchResumeDraft } from '../../profile/profileApi';
+import { useAuthStore } from '../../../store/authStore';
 
 interface ResumeMetadata {
   id: string;
@@ -30,6 +30,11 @@ interface ResumeMetadata {
   storageProvider: string;
   uploadStatus: string;
   parsingStatus?: 'pending' | 'processing' | 'completed' | 'failed';
+  extractionStage?: string;
+  extractionMetadata?: {
+    extractionQuality?: 'complete' | 'partial';
+    warnings?: string[];
+  } | null;
   parsingError?: string;
   uploadedAt: string;
   atsScore?: number;
@@ -53,6 +58,7 @@ const fieldValue = (field?: ExtractedField | null): string | undefined => {
 };
 
 export const ResumePage: React.FC = () => {
+  const user = useAuthStore((s) => s.user);
   const queryClient = useQueryClient();
 
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -62,6 +68,7 @@ export const ResumePage: React.FC = () => {
   // Complete downstream query invalidation handler
   const invalidateAllDownstreamQueries = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ['activeResume'] });
+    queryClient.invalidateQueries({ queryKey: ['resume-evidence-review'] });
     queryClient.invalidateQueries({ queryKey: ['skills', 'me'] });
     queryClient.invalidateQueries({ queryKey: ['careers', 'matches'] });
     queryClient.invalidateQueries({ queryKey: ['readiness'] });
@@ -95,6 +102,14 @@ export const ResumePage: React.FC = () => {
     queryKey: ['resumeDraft', resume?.id],
     queryFn: fetchResumeDraft,
     enabled: resume?.parsingStatus === 'completed',
+  });
+
+  const { data: evidenceReview } = useQuery({
+    queryKey: ['resume-evidence-review', user?.targetRole],
+    queryFn: async () => {
+      const res = await apiClient.get('/resumes/me/evidence-review');
+      return res.data.data;
+    },
   });
 
   // Refetch everything derived from the resume once a run ends, whether it succeeded or not
@@ -318,6 +333,8 @@ export const ResumePage: React.FC = () => {
       {(resume || actionError) && (
         <ProcessingNotices
           status={resume?.parsingStatus}
+          stage={resume?.extractionStage}
+          metadata={resume?.extractionMetadata}
           error={resume?.parsingError}
           isStuck={resume?.isStuck}
           changes={resume?.skillChanges}
@@ -361,15 +378,12 @@ export const ResumePage: React.FC = () => {
           <SectionsFound sections={resume?.sectionHealth} completeness={resume && typeof resume.atsScore === 'number' ? resume.atsScore : null} />
         </div>
         <div className="space-y-6 lg:col-span-7">
-          <EvidenceSkills skills={extractedSkills} total={skillsData?.totalSkills} />
+          <EvidenceSkills skills={extractedSkills} total={skillsData?.totalSkills} evidenceReview={evidenceReview} />
         </div>
       </div>
 
       {/* Bullet Point Fix & Action Verb Optimizer */}
       <BulletFixesCard />
-
-      {/* Merged Multilingual & Language Audit */}
-      <MergedResumeLanguageAudit />
 
       {resume && (
         <Reveal className="grid gap-6 lg:grid-cols-3">

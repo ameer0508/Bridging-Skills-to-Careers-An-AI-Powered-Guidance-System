@@ -4,6 +4,7 @@ import apiClient from '../../lib/axios';
 import { listFrom } from '../../lib/collections';
 import type { RecommendationItem } from '../../types/telemetry';
 import { useAuthStore } from '../../store/authStore';
+import { pickTargetCareer } from '../../lib/readiness';
 
 // Neural Command Center Spatial Styles & Components
 import '../../features/ai/styles/neural_command_center.css';
@@ -128,11 +129,18 @@ export const AICareerArchitectWorkspace: React.FC = () => {
   const conversations = conversationsData || [];
   const opportunities = opportunitiesData || [];
 
-  const topMatch = matches[0];
-  const topReadiness = readiness[0];
+  const topMatch = useMemo(() => pickTargetCareer(matches, user), [matches, user]);
+  const activeCareerId = user?.targetCareerId || topMatch?.careerId?._id;
+  const topReadiness = useMemo(
+    () =>
+      readiness.find(
+        (r: { careerId?: { _id?: string } | string }) =>
+          (typeof r.careerId === 'string' ? r.careerId : r.careerId?._id) === activeCareerId
+      ) || readiness[0],
+    [readiness, activeCareerId]
+  );
 
   // Active Roadmap Query
-  const activeCareerId = topMatch?.careerId?._id;
   const { data: roadmapData, isLoading: roadmapLoading } = useQuery({
     queryKey: ['roadmap', activeCareerId],
     queryFn: async () => {
@@ -255,7 +263,7 @@ export const AICareerArchitectWorkspace: React.FC = () => {
     const msg = inputMessage.trim();
     if (!msg || sendMessageMutation.isPending) return;
     if (!activeConversationId) {
-      createConversationMutation.mutate(undefined, {
+      createConversationMutation.mutate(activeCareerId || undefined, {
         onSuccess: (conversation) => sendTo(conversation._id, msg),
       });
     } else {
@@ -264,7 +272,7 @@ export const AICareerArchitectWorkspace: React.FC = () => {
   };
 
   const handleStartNewChat = () => {
-    createConversationMutation.mutate(undefined, {
+    createConversationMutation.mutate(activeCareerId || undefined, {
       onSuccess: () => {
         setIsConversationDrawerOpen(true);
       },
@@ -272,17 +280,17 @@ export const AICareerArchitectWorkspace: React.FC = () => {
   };
 
   const suggestedPrompts = [
-    'What are my biggest skill gaps for my target career role?',
-    'How can I improve my readiness score over the next 30 days?',
-    'Explain why specific roadmap tasks are recommended for me.',
-    'Suggest a high-impact portfolio project that validates my core proficiencies.',
+    'Explain my career readiness and why my match is at this level.',
+    'Which skills should I learn next and what should I focus on this week?',
+    'Create a 30-day learning plan for my target role.',
+    'Suggest projects based on my existing skills and how to improve my resume.',
   ];
 
   const currentMessages: ChatMessage[] = activeHistory?.messages || [];
   const activePhase = roadmapData?.phases?.[0];
-  const targetRoleTitle = topMatch?.careerId?.title || user?.targetRole || user?.primaryCareerDomain || 'Target Career Summit';
+  const targetRoleTitle = user?.targetRole || topMatch?.careerId?.title || user?.primaryCareerDomain || 'Target Career Summit';
   const readinessRating = topReadiness?.overallScore ?? 0;
-  const matchFitScore = topMatch?.matchScore ?? 0;
+  const matchFitScore = (topMatch as { matchScore?: number } | null)?.matchScore ?? 0;
   const atsIndex = resumeData?.atsScore ?? 0;
   const liveOpportunityCount = opportunities.length;
 
@@ -371,6 +379,9 @@ export const AICareerArchitectWorkspace: React.FC = () => {
         onRetrySend={handleSend}
         onRetryReply={activeConversationId ? () => retryReplyMutation.mutate(activeConversationId) : undefined}
         isRetryingReply={retryReplyMutation.isPending}
+        inputMessage={inputMessage}
+        onInputChange={setInputMessage}
+        onSend={handleSend}
       />
     </div>
   );

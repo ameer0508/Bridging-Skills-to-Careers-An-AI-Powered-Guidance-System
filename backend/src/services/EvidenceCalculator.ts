@@ -52,9 +52,9 @@ export class EvidenceCalculator {
     let score = 0;
     const evidences: IEvidence[] = [];
     const recordedAt = new Date();
-    const searchTerms = [
-      ...new Set([canonicalName, ...aliases].map(t => t.toLowerCase().trim()))
-    ].filter(Boolean);
+    const names = [canonicalName, ...aliases].map(t => t.toLowerCase().trim());
+    // A multi-word skill is often written without its spaces ("PowerBI" for "Power BI")
+    const searchTerms = [...new Set([...names, ...names.map(t => t.replace(/\s+/g, ''))])].filter(Boolean);
 
     // Whole-term match: "Java" must not match "JavaScript", "C" must not match "C++".
     // Lookarounds are used instead of \b so terms such as "C++" and ".NET" still match.
@@ -190,9 +190,9 @@ export class EvidenceCalculator {
     let score = 0;
     const evidences: IEvidence[] = [];
     const recordedAt = new Date();
-    const searchTerms = [
-      ...new Set([canonicalName, ...aliases].map(t => t.toLowerCase().trim()))
-    ].filter(Boolean);
+    const names = [canonicalName, ...aliases].map(t => t.toLowerCase().trim());
+    // A multi-word skill is often written without its spaces ("PowerBI" for "Power BI")
+    const searchTerms = [...new Set([...names, ...names.map(t => t.replace(/\s+/g, ''))])].filter(Boolean);
 
     const termPatterns = searchTerms.map(
       term => new RegExp(`(?<![a-z0-9+#.])${escapeRegExp(term)}(?![a-z0-9+#])`, 'i')

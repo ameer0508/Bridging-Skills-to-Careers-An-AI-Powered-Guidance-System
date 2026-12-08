@@ -38,7 +38,7 @@ const PUBLIC = new Set([
   'POST /api/v1/auth/logout',
   'GET /api/v1/portfolio/shared/:token',
 ]);
-const ADMIN = ['GET /api/v1/market/imports', 'GET /api/v1/ai-observability/summary', 'GET /api/v1/ai-observability/events', 'GET /api/v1/ai-observability/providers', 'GET /api/v1/realtime'];
+const ADMIN = ['GET /api/v1/ai-observability/summary', 'GET /api/v1/ai-observability/events', 'GET /api/v1/ai-observability/providers', 'GET /api/v1/realtime'];
 
 const RESUME = [
   'Sam Candidate',

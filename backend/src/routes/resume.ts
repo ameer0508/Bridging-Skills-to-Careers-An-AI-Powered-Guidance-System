@@ -21,6 +21,12 @@ router.post('/reprocess', controller.reprocess);
 // GET /api/v1/resumes/me - Fetch currently active resume metadata
 router.get('/me', controller.getMe);
 
+// GET /api/v1/resumes/me/evidence-review - Career-aware skill evidence verification
+router.get('/me/evidence-review', controller.reviewEvidence);
+
+// POST /api/v1/resumes/optimize-bullet - STAR framework bullet optimizer
+router.post('/optimize-bullet', controller.optimizeBullet);
+
 // GET /api/v1/resumes/download - Securely stream the active resume file download
 router.get('/download', controller.download);
 

@@ -7,6 +7,8 @@ class ExtractedEntity(BaseModel):
     source: Optional[str] = "resume_body"
     transformer_model: Optional[str] = None
     extraction_method: Optional[str] = "semantic-ner"
+    issuer: Optional[str] = None
+    issueDate: Optional[str] = None
 
 class PersonalInfo(BaseModel):
     fullName: Optional[ExtractedEntity] = None
@@ -15,6 +17,7 @@ class PersonalInfo(BaseModel):
     linkedin: Optional[ExtractedEntity] = None
     github: Optional[ExtractedEntity] = None
     portfolio: Optional[ExtractedEntity] = None
+    location: Optional[ExtractedEntity] = None
 
 class Education(BaseModel):
     institution: Optional[ExtractedEntity] = None
@@ -23,6 +26,10 @@ class Education(BaseModel):
     startYear: Optional[ExtractedEntity] = None
     endYear: Optional[ExtractedEntity] = None
     gpa: Optional[ExtractedEntity] = None
+    gradeValue: Optional[ExtractedEntity] = None
+    gradeType: Optional[str] = None
+    gradeScale: Optional[str] = None
+    originalGradeText: Optional[str] = None
 
 class Experience(BaseModel):
     company: Optional[ExtractedEntity] = None
@@ -35,6 +42,9 @@ class Project(BaseModel):
     description: Optional[ExtractedEntity] = None
     technologies: List[ExtractedEntity] = Field(default_factory=list)
     contributions: List[ExtractedEntity] = Field(default_factory=list)
+    outcomes: List[ExtractedEntity] = Field(default_factory=list)
+    projectUrl: Optional[ExtractedEntity] = None
+    duration: Optional[ExtractedEntity] = None
 
 class Skill(BaseModel):
     name: str

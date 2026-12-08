@@ -15,16 +15,32 @@ class RoadmapController {
       if (!userId) throw new AppError('Authentication is required.', 401);
       if (!careerId) throw new AppError('Career ID is required.', 400);
 
+      const expectedFingerprint = await RoadmapService.computeCareerContextFingerprint(userId, careerId);
       let roadmap = await RoadmapService.getRoadmap(userId, careerId);
+      let isStale = false;
 
-      // If no roadmap exists, optionally trigger a generation now (or rely on async triggers)
-      if (!roadmap) {
-        roadmap = await RoadmapService.generateRoadmap(userId, careerId);
+      // Automatically build or rebuild when no roadmap exists OR when the user's career context changed
+      if (!roadmap || roadmap.contextFingerprint !== expectedFingerprint) {
+        try {
+          const { Recommendation } = await import('../models/Recommendation.js');
+          const recCount = await Recommendation.countDocuments({ userId, careerId });
+          if (recCount === 0) {
+            const { default: RecalculationService } = await import('../services/RecalculationService.js');
+            await RecalculationService.run(userId, 'target_role_changed').catch(() => undefined);
+          }
+          roadmap = await RoadmapService.generateRoadmap(userId, careerId, expectedFingerprint);
+        } catch (genErr) {
+          if (roadmap) {
+            isStale = true;
+          } else {
+            throw genErr;
+          }
+        }
       }
 
       res.status(200).json({
         success: true,
-        data: { roadmap }
+        data: { roadmap, isStale, contextFingerprint: expectedFingerprint }
       });
     } catch (error) {
       next(error);

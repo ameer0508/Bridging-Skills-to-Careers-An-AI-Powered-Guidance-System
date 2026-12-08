@@ -98,12 +98,20 @@ export const SettingsWorkspace: React.FC = () => {
     },
   });
 
-  // Query 5: Analytics & Recent Events
+  // Query 5: Recent Activity Events (migrated from deleted /analytics endpoint)
   const { data: analyticsData } = useQuery({
-    queryKey: ['analytics', 'monthly'],
+    queryKey: ['activity'],
     queryFn: async () => {
-      const response = await apiClient.get('/analytics?period=monthly');
-      return response.data.data;
+      const response = await apiClient.get('/activity');
+      const recent = (response.data?.data?.recent || []) as Array<{ type?: string; label?: string; at?: string }>;
+      return {
+        recentEvents: recent.map((e, i) => ({
+          _id: `${e.at || i}`,
+          eventType: e.type || 'activity',
+          createdAt: e.at || new Date().toISOString(),
+          details: { fileName: e.label || undefined },
+        })),
+      };
     },
   });
 

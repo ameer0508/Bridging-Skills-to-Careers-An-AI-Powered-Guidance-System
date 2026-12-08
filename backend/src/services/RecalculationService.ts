@@ -49,8 +49,13 @@ class RecalculationService {
    * recomputes nothing. Every call writes one RecalculationRun, so the effect of each event on
    * the user's figures can be read back.
    */
-  public run(userId: string, trigger: RecalculationTrigger, triggerRef?: string): Promise<IRecalculationRun> {
-    return withUserLock(`recalculate:${userId}`, () => this.execute(userId, trigger, triggerRef));
+  public run(
+    userId: string,
+    trigger: RecalculationTrigger,
+    triggerRef?: string,
+    options?: { force?: boolean }
+  ): Promise<IRecalculationRun> {
+    return withUserLock(`recalculate:${userId}`, () => this.execute(userId, trigger, triggerRef, options));
   }
 
   /** The user's recalculation history, newest first. */
@@ -60,7 +65,12 @@ class RecalculationService {
       .limit(limit);
   }
 
-  private async execute(userId: string, trigger: RecalculationTrigger, triggerRef?: string): Promise<IRecalculationRun> {
+  private async execute(
+    userId: string,
+    trigger: RecalculationTrigger,
+    triggerRef?: string,
+    options?: { force?: boolean }
+  ): Promise<IRecalculationRun> {
     const started = Date.now();
     const uid = new mongoose.Types.ObjectId(userId);
     const needed = AFFECTED_MODULES[trigger];
@@ -74,7 +84,7 @@ class RecalculationService {
     const last = await RecalculationRun.findOne({ userId: uid, status: 'completed' }).sort({ createdAt: -1, _id: -1 });
     const alreadyCurrent =
       last && last.fingerprint === fingerprint && needed.every(module => last.modulesRecomputed.includes(module));
-    if (needed.length > 0 && alreadyCurrent) {
+    if (!options?.force && needed.length > 0 && alreadyCurrent) {
       return RecalculationRun.create({
         ...base,
         status: 'skipped_duplicate',
