@@ -15,7 +15,7 @@ export const updateProfileSchema = z
       .optional(),
     primaryCareerDomain: z.string().trim().optional(),
     secondaryCareerDomains: z.array(z.string().trim()).optional(),
-    targetCareerId: z.string().trim().optional(),
+    targetCareerId: z.string().trim().nullable().optional(),
     targetRole: z.string().trim().optional(),
     onboardingCompleted: z.boolean().optional(),
     onboardingCompletedAt: z.string().or(z.date()).optional(),
@@ -52,8 +52,4 @@ export const notificationPreferencesSchema = z
   })
   .strict();
 
-export const testEmailSchema = z
-  .object({
-    recipient: z.string().email().optional(),
-  })
-  .strict();
+export const testEmailSchema = z.object({}).strict();

@@ -3,6 +3,7 @@ import env from '../config/env.js';
 import User, { type INotificationPreferences } from '../models/User.js';
 import EmailDeliveryLog, { type EmailCategory, type EmailDeliveryStatus } from '../models/EmailDeliveryLog.js';
 import logger from '../config/logger.js';
+import { checkLiveCall, guardedFetch, redactSecrets } from '../config/costPolicy.js';
 
 export const DEFAULT_NOTIFICATION_PREFERENCES: INotificationPreferences = {
   emailAlerts: true,
@@ -49,8 +50,15 @@ function mapFriendlyProviderError(statusCode: number, rawMessage: string): strin
 }
 
 class EmailNotificationService {
+  private policyEnv(): Record<string, string | undefined> {
+    return {
+      ...process.env,
+      RESEND_API_KEY: env.RESEND_API_KEY || process.env.RESEND_API_KEY,
+    };
+  }
+
   public isConfigured(): boolean {
-    return Boolean(env.RESEND_API_KEY && env.RESEND_API_KEY.trim().length > 0);
+    return checkLiveCall('resend', this.policyEnv()).allowed;
   }
 
   public getConfigurationStatus() {
@@ -66,13 +74,18 @@ class EmailNotificationService {
   public async syncDeliveryStatus(providerMessageId: string): Promise<EmailDeliveryStatus | null> {
     if (!this.isConfigured() || !providerMessageId) return null;
     try {
-      const res = await fetch(`https://api.resend.com/emails/${encodeURIComponent(providerMessageId)}`, {
-        method: 'GET',
-        headers: {
-          Authorization: `Bearer ${env.RESEND_API_KEY.trim()}`,
-          Accept: 'application/json',
+      const res = await guardedFetch(
+        'resend',
+        `https://api.resend.com/emails/${encodeURIComponent(providerMessageId)}`,
+        {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${env.RESEND_API_KEY.trim()}`,
+            Accept: 'application/json',
+          },
         },
-      });
+        this.policyEnv()
+      );
       if (!res.ok) return null;
       const json = (await res.json()) as { last_event?: string };
       const ev = (json.last_event || '').toLowerCase();
@@ -163,7 +176,8 @@ class EmailNotificationService {
       }
     }
 
-    if (!this.isConfigured()) {
+    const decision = checkLiveCall('resend', this.policyEnv());
+    if (!decision.allowed) {
       await this.recordLog(
         uid,
         input.category,
@@ -172,12 +186,12 @@ class EmailNotificationService {
         input.subject,
         'skipped_unconfigured',
         undefined,
-        'RESEND_API_KEY is not configured on the server.'
+        decision.message
       );
       return {
         status: 'skipped_unconfigured',
         configured: false,
-        error: 'Email delivery is not configured (missing RESEND_API_KEY).',
+        error: decision.message,
       };
     }
 
@@ -185,23 +199,28 @@ class EmailNotificationService {
     let lastError = 'Email delivery failed';
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
-        const response = await fetch('https://api.resend.com/emails', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${env.RESEND_API_KEY.trim()}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            from: env.RESEND_FROM_EMAIL || 'SkillBridge <onboarding@resend.dev>',
-            to: [recipient],
-            subject: input.subject,
-            html: input.htmlBody,
-            text: input.textBody,
+        const response = await guardedFetch(
+          'resend',
+          'https://api.resend.com/emails',
+          {
+            method: 'POST',
             headers: {
-              'Idempotency-Key': input.eventId.slice(0, 128),
+              Authorization: `Bearer ${env.RESEND_API_KEY.trim()}`,
+              'Content-Type': 'application/json',
             },
-          }),
-        });
+            body: JSON.stringify({
+              from: env.RESEND_FROM_EMAIL || 'SkillBridge <onboarding@resend.dev>',
+              to: [recipient],
+              subject: input.subject,
+              html: input.htmlBody,
+              text: input.textBody,
+              headers: {
+                'Idempotency-Key': input.eventId.slice(0, 128),
+              },
+            }),
+          },
+          this.policyEnv()
+        );
 
         const bodyText = await response.text();
         let bodyJson: { id?: string; message?: string } = {};
@@ -228,7 +247,7 @@ class EmailNotificationService {
         const retryAfterSec = Math.min(5, Math.max(1, Number(response.headers.get('retry-after')) || attempt));
         await new Promise(r => setTimeout(r, retryAfterSec * 1000));
       } catch (err) {
-        lastError = err instanceof Error ? err.message : String(err);
+        lastError = redactSecrets(err instanceof Error ? err.message : String(err), this.policyEnv());
         if (attempt === maxAttempts) {
           logger.warn(`Resend email send failed for user ${input.userId} after ${maxAttempts} attempts: ${lastError}`);
           await this.recordLog(uid, input.category, input.eventId, recipient, input.subject, 'failed', undefined, 'Email provider is temporarily unreachable.');
@@ -241,14 +260,13 @@ class EmailNotificationService {
     return { status: 'failed', configured: true, error: lastError };
   }
 
-  public async sendTestEmail(userId: string, recipientOverride?: string): Promise<SendEmailResult> {
+  public async sendTestEmail(userId: string): Promise<SendEmailResult> {
     const appUrl = env.APP_PUBLIC_URL || env.FRONTEND_URL;
     const eventId = `test:${userId}:${Date.now()}`;
     const result = await this.sendForEvent({
       userId,
       category: 'test',
       eventId,
-      recipientOverride,
       subject: 'SkillBridge Email Notifications — Test Verification',
       htmlBody: `<p>Your SkillBridge notification channel is connected and accepted by Resend.</p><p><a href="${appUrl}/settings">Manage notification preferences</a></p>`,
       textBody: `Your SkillBridge notification channel is connected and accepted by Resend. Manage preferences at ${appUrl}/settings`,

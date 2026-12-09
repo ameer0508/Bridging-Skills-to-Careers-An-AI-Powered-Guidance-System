@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { FileText, GraduationCap, PenLine, Sparkles } from 'lucide-react';
 import apiClient from '../../lib/axios';
 import { useAuthStore } from '../../store/authStore';
+import { pickTargetCareer } from '../../lib/readiness';
 import { useToast } from '../../components/composite/Toast';
 import { AIThinkingAnimation } from '../../components/experience';
 import { fetchUnifiedProfile, invalidateProfileIntelligence } from '../../features/profile/profileApi';
@@ -106,7 +107,7 @@ export const CareerIdentityWorkspace: React.FC = () => {
 
   const profile = profileData || user;
   const matches = matchesData || [];
-  const topMatch = matches[0] || null;
+  const topMatch = pickTargetCareer(matches, profile) || matches[0] || null;
   const totalSkills = skillsData?.totalSkills || 0;
   const interviewsCount = interviewData?.sessions?.length || 0;
   const interviewsAvgScore = interviewData?.averageScore || null;

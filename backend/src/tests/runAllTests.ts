@@ -6,6 +6,8 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { runAuthTests } from './auth.test.js';
 import { runOnboardingDomainTests } from './onboarding_domain.test.js';
 import { runDualModeProfileTests } from './dual_mode_profile.test.js';
+import { runP0SecurityTests } from './p0_security.test.js';
+import { runP1FunctionalTests } from './p1_functional.test.js';
 import { runOpportunityTests } from './opportunities.test.js';
 import { runInterviewTests } from './interviews.test.js';
 import { runUnifiedOrchestrationTests } from './unified_orchestration.test.js';
@@ -139,6 +141,8 @@ async function runAll() {
     await runInterviewQualityTests();
     await runAiObservabilityTests();
     await runSecuritySweepTests();
+    await runP0SecurityTests();
+    await runP1FunctionalTests();
     await runAccountDeletionTests();
     await runDualModeProfileTests();
     await runApiReferenceTests();

@@ -21,6 +21,7 @@ import {
   type OpportunitySearchMeta,
 } from '../../features/jobSearch/components';
 import { pickTargetCareer, primaryReadiness } from '../../lib/readiness';
+import { buildOpportunityParams, DEFAULT_JOB_FILTERS } from '../../features/opportunities/jobFilters';
 import { useAuthStore } from '../../store/authStore';
 
 type SortKey = 'match' | 'date' | 'salary' | 'relevance';
@@ -134,25 +135,20 @@ export const JobSearchAgentWorkspace: React.FC = () => {
     queryKey: ['opportunities', 'himalayas', applied.keyword, applied.location, applied.salaryMin, remoteOnly, worldwideFilter, countryFilter, seniorityFilter, employmentType, datePosted, sortBy, page, pageSize],
     queryFn: async () => {
       const response = await apiClient.get('/opportunities', {
-        params: {
-          provider: 'himalayas',
-          search: applied.keyword || undefined,
-          location: applied.location || undefined,
-          country: countryFilter || undefined,
-          worldwide: worldwideFilter !== 'all' ? worldwideFilter : undefined,
-          seniority: seniorityFilter || undefined,
-          remote: remoteOnly ? 'true' : undefined,
-          employmentType: employmentType !== 'ALL' ? employmentType : undefined,
-          datePosted: datePosted !== 'all' ? datePosted : undefined,
-          salaryMin: applied.salaryMin || undefined,
+        params: buildOpportunityParams(applied, {
+          remoteOnly,
+          worldwideFilter,
+          countryFilter,
+          seniorityFilter,
+          employmentType,
+          datePosted,
           sortBy,
           page,
-          limit: pageSize,
-        },
+          pageSize,
+        }),
       });
       return response.data.data;
     },
-    placeholderData: (previous) => previous,
   });
 
   // Query 6: Saved jobs. A failure is shown, not turned into an empty list.
@@ -193,6 +189,8 @@ export const JobSearchAgentWorkspace: React.FC = () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['opportunities', 'saved'] }),
       queryClient.invalidateQueries({ queryKey: ['opportunities', 'telemetry'] }),
+      queryClient.invalidateQueries({ queryKey: ['applications'] }),
+      queryClient.invalidateQueries({ queryKey: ['application-outcomes'] }),
       // Home and the Command Center count tracked jobs and due reminders
       queryClient.invalidateQueries({ queryKey: ['careerSnapshot'] }),
       queryClient.invalidateQueries({ queryKey: ['career-snapshot'] }),
@@ -268,9 +266,10 @@ export const JobSearchAgentWorkspace: React.FC = () => {
   // Run the search with the text currently in the form
   const handleExecuteSearch = async () => {
     const next = { keyword: searchKeyword.trim(), location: searchLocation.trim(), salaryMin: salaryMin.trim() };
+    setPage(1);
     setPageSize(PAGE_SIZE);
     setActiveTab('LIVE');
-    if (next.keyword === applied.keyword && next.location === applied.location && next.salaryMin === applied.salaryMin) {
+    if (next.keyword === applied.keyword && next.location === applied.location && next.salaryMin === applied.salaryMin && page === 1) {
       setIsCycleRunning(true);
       try {
         await refetchOpportunities();
@@ -283,15 +282,20 @@ export const JobSearchAgentWorkspace: React.FC = () => {
   };
 
   const handleResetFilters = () => {
-    setSearchKeyword('');
-    setSearchLocation('');
-    setSalaryMin('');
+    setSearchKeyword(DEFAULT_JOB_FILTERS.searchKeyword);
+    setSearchLocation(DEFAULT_JOB_FILTERS.searchLocation);
+    setSalaryMin(DEFAULT_JOB_FILTERS.salaryMin);
     setApplied({ keyword: '', location: '', salaryMin: '' });
-    setRemoteOnly(false);
-    setEmploymentType('ALL');
-    setDatePosted('all');
-    setSortBy('match');
-    setPageSize(PAGE_SIZE);
+    setRemoteOnly(DEFAULT_JOB_FILTERS.remoteOnly);
+    setWorldwideFilter(DEFAULT_JOB_FILTERS.worldwideFilter);
+    setCountryFilter(DEFAULT_JOB_FILTERS.countryFilter);
+    setSeniorityFilter(DEFAULT_JOB_FILTERS.seniorityFilter);
+    setEmploymentType(DEFAULT_JOB_FILTERS.employmentType);
+    setDatePosted(DEFAULT_JOB_FILTERS.datePosted);
+    setSortBy(DEFAULT_JOB_FILTERS.sortBy);
+    setPage(DEFAULT_JOB_FILTERS.page);
+    setPageSize(DEFAULT_JOB_FILTERS.pageSize);
+    setActiveTab('LIVE');
   };
 
   // Keep the selection valid when the visible list changes

@@ -1,5 +1,4 @@
 import React from 'react';
-import { useTheme } from '../../../theme/ThemeContext';
 import { useExperience } from '../../../contexts/ExperienceContext';
 import { LightingProfileName, LightingProfiles } from '../../../tokens/lightingProfiles';
 
@@ -11,16 +10,13 @@ export interface LightingSurfaceProps extends React.HTMLAttributes<HTMLDivElemen
 
 export const LightingSurface = React.forwardRef<HTMLDivElement, LightingSurfaceProps>(
   ({ profile, children, className = '', style, ...props }, ref) => {
-    const { resolvedTheme } = useTheme();
     const { activeLightingProfile, reducedMotion, lowPerformanceMode } = useExperience();
 
     const selectedProfileName = profile || activeLightingProfile;
     const config = LightingProfiles[selectedProfileName] || LightingProfiles.softAmbient;
-    const isDark = resolvedTheme === 'dark';
-
-    const boxShadow = isDark ? config.boxShadow.dark : config.boxShadow.light;
-    const borderColor = isDark ? config.borderColor.dark : config.borderColor.light;
-    const radialGlow = config.radialGlow ? (isDark ? config.radialGlow.dark : config.radialGlow.light) : undefined;
+    const boxShadow = config.boxShadow.light;
+    const borderColor = config.borderColor.light;
+    const radialGlow = config.radialGlow?.light;
 
     return (
       <div

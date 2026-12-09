@@ -16,6 +16,7 @@ import {
 import type { EvaluationDimensions } from '../../features/interview/components/EvaluationProvenance';
 import type { EvaluationQuality } from '../../features/interview/components/EvaluationDetails';
 import { pickTargetCareer, primaryReadiness, dimensionScore, readinessStrengths, readinessGaps } from '../../lib/readiness';
+import { messageOf } from '../../lib/collections';
 import { useAuthStore } from '../../store/authStore';
 
 export interface QuestionItem {
@@ -272,7 +273,7 @@ export const InterviewPrepAgentWorkspace: React.FC = () => {
             : 'Interview started. AI question writing is unavailable, so questions come from the built-in question bank.',
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to start interview session';
+      const msg = messageOf(err, 'Failed to start interview session');
       addToast({
         type: 'error',
         message: msg,
@@ -312,7 +313,7 @@ export const InterviewPrepAgentWorkspace: React.FC = () => {
         message: typeof score === 'number' ? `Answer scored ${score}/100.` : 'Answer saved.',
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Evaluation failed';
+      const msg = messageOf(err, 'Evaluation failed');
       addToast({
         type: 'error',
         message: msg,
@@ -352,7 +353,7 @@ export const InterviewPrepAgentWorkspace: React.FC = () => {
         message: `Interview Session Completed! Final Performance Score: ${completed.overallScore}%`,
       });
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : 'Failed to complete session';
+      const msg = messageOf(err, 'Failed to complete session');
       addToast({
         type: 'error',
         message: msg,

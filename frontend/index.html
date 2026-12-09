@@ -5,19 +5,8 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     
-    <meta name="color-scheme" content="light dark" />
+    <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#ffffff" />
-    <script>
-      (function () {
-        try {
-          var saved = localStorage.getItem('skillbridge-theme');
-          var dark = saved === 'dark' || ((!saved || saved === 'system') && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-          var root = document.documentElement;
-          root.classList.remove('light', 'dark');
-          root.classList.add(dark ? 'dark' : 'light');
-        } catch (e) {}
-      })();
-    </script>
 
     <!-- Primary SEO Meta Tags -->
     <title>SkillBridge | AI-Powered Career Intelligence Platform</title>

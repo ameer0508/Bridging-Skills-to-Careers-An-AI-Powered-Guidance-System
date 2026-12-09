@@ -90,6 +90,7 @@ services:
       # Experimental local-AI wording of explanations (docs/AI_EXPLANATIONS.md); off unless set to true
       - ENABLE_LOCAL_AI_EXPLANATIONS=${ENABLE_LOCAL_AI_EXPLANATIONS:-false}
       - RAPIDAPI_KEY=${RAPIDAPI_KEY:-}
+      - SKILLBRIDGE_ENABLE_HIMALAYAS=${SKILLBRIDGE_ENABLE_HIMALAYAS:-false}
       - HIMALAYAS_API_KEY=${HIMALAYAS_API_KEY:-}
       - RESEND_API_KEY=${RESEND_API_KEY:-}
       - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-SkillBridge <onboarding@resend.dev>}

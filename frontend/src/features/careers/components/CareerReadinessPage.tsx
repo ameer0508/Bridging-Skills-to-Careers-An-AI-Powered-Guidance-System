@@ -105,10 +105,11 @@ export const CareerReadinessPage: React.FC = () => {
 
   const { user } = useAuthStore();
   const items = useMemo(() => data?.readiness || [], [data]);
+  const hasTargetCareer = Boolean(user?.targetCareerId || user?.targetRole);
   const active =
     items.find(i => i.careerId._id === selectedCareerId) ||
     pickTargetCareer(items, user) ||
-    items[0];
+    (hasTargetCareer ? undefined : items[0]);
   const match = matches.data?.matches.find(m => m.careerId._id === active?.careerId._id);
 
   useEffect(() => {

@@ -5,6 +5,7 @@ import {
   OpportunitySearchQuery,
 } from './OpportunityProvider.js';
 import logger from '../../config/logger.js';
+import { checkLiveCall, guardedFetch, redactSecrets } from '../../config/costPolicy.js';
 
 export interface HimalayasJobRaw {
   title?: string;
@@ -176,7 +177,7 @@ export class HimalayasProvider implements OpportunityProvider {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 12000);
     try {
-      const res = await fetch(url.toString(), {
+      const res = await guardedFetch('himalayas', url.toString(), {
         method: 'GET',
         headers: this.headers(),
         signal: controller.signal,
@@ -208,7 +209,8 @@ export class HimalayasProvider implements OpportunityProvider {
       }
       return out;
     } catch (err) {
-      logger.warn(`HimalayasProvider search error: ${err instanceof Error ? err.message : String(err)}`);
+      const safeMsg = redactSecrets(err instanceof Error ? err.message : String(err));
+      logger.warn(`HimalayasProvider search error: ${safeMsg}`);
       throw err;
     } finally {
       clearTimeout(timer);
@@ -223,7 +225,7 @@ export class HimalayasProvider implements OpportunityProvider {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10000);
     try {
-      const res = await fetch(targetUrl, { headers: this.headers(), signal: controller.signal });
+      const res = await guardedFetch('himalayas', targetUrl, { headers: this.headers(), signal: controller.signal });
       if (!res.ok) return null;
       const data = (await res.json()) as HimalayasJobRaw | { jobs?: HimalayasJobRaw[] };
       const raw = 'jobs' in data ? data.jobs?.[0] : (data as HimalayasJobRaw);
@@ -236,6 +238,14 @@ export class HimalayasProvider implements OpportunityProvider {
   }
 
   public async healthCheck(): Promise<OpportunityProviderHealth> {
+    const decision = checkLiveCall('himalayas');
+    if (!decision.allowed) {
+      return {
+        status: 'DOWN',
+        provider: 'himalayas',
+        message: decision.message,
+      };
+    }
     const hasKey = Boolean(process.env.HIMALAYAS_API_KEY?.trim());
     return {
       status: 'UP',

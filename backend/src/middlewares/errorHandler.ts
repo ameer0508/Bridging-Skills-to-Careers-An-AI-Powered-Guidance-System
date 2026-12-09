@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { ZodError } from 'zod';
 import logger from '../config/logger.js';
+import { sanitizeUrl } from './requestLogger.js';
 
 export class AppError extends Error {
   statusCode: number;
@@ -40,7 +41,7 @@ export const errorHandler = (
       issue: issue.message,
     }));
 
-    logger.warn(`[Validation Warning] ${req.method} ${req.originalUrl}:`, {
+    logger.warn(`[Validation Warning] ${req.method} ${sanitizeUrl(req.originalUrl)}:`, {
       details: formattedDetails,
     });
 
@@ -80,7 +81,7 @@ export const errorHandler = (
     : appErr.message || 'An unexpected error occurred on the server.';
 
   logger.error(
-    `[Error Trace] ${req.method} ${req.originalUrl} - ${statusCode} - ${appErr.stack || errorMessage}`
+    `[Error Trace] ${req.method} ${sanitizeUrl(req.originalUrl)} - ${statusCode} - ${appErr.stack || errorMessage}`
   );
 
   res.status(statusCode).json({

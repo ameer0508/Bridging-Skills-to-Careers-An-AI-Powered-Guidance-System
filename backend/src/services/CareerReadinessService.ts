@@ -54,9 +54,8 @@ export class CareerReadinessService {
         // 2. Compute Gaps
         const gapData = GapPrioritizer.analyze(requirements, userSkills);
 
-        // Only save if there's at least some non-zero base compatibility to avoid database bloat
-        // e.g. overallScore > 5
-        if (readinessData.overallScore > 5) {
+        // Persist valid readiness scores including 0-5 so target or low-score careers are never silently omitted
+        if (readinessData.overallScore >= 0) {
           newReadiness.push({
             userId: new mongoose.Types.ObjectId(userId),
             careerId: career._id,

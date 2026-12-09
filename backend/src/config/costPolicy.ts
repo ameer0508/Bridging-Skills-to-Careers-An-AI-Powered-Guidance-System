@@ -36,6 +36,16 @@ export const BACKEND_PROVIDERS: Record<string, ProviderEntry> = {
     enableEnv: 'SKILLBRIDGE_ENABLE_ONJOB',
     attestationEnv: ['SKILLBRIDGE_ONJOB_FEED_TERMS_ACCEPTED'],
   },
+  himalayas: {
+    status: 'APPROVED',
+    credentialEnv: [],
+    enableEnv: 'SKILLBRIDGE_ENABLE_HIMALAYAS',
+  },
+  resend: {
+    status: 'APPROVED',
+    credentialEnv: ['RESEND_API_KEY'],
+    enableEnv: 'SKILLBRIDGE_ENABLE_RESEND',
+  },
 };
 
 export interface CostDecision {
@@ -93,7 +103,13 @@ export async function guardedFetch(
 
 /** Replaces every configured credential value in text bound for logs or responses. */
 export function redactSecrets(text: string, envObj: EnvLike = process.env): string {
-  const names = new Set<string>(['INTERNAL_SERVICE_KEY', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET']);
+  const names = new Set<string>([
+    'INTERNAL_SERVICE_KEY',
+    'JWT_ACCESS_SECRET',
+    'JWT_REFRESH_SECRET',
+    'HIMALAYAS_API_KEY',
+    'RESEND_API_KEY',
+  ]);
   Object.values(BACKEND_PROVIDERS).forEach(entry => entry.credentialEnv.forEach(name => names.add(name)));
   const values = [...names]
     .map(name => envObj[name] ?? '')

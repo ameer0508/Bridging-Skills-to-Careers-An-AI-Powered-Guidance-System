@@ -52,6 +52,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenComma
   const navigate = useNavigate();
   const reduce = useReducedMotion();
   const clearSession = useAuthStore(state => state.clearSession);
+  const refreshToken = useAuthStore(state => state.refreshToken);
   const user = useAuthStore(state => state.user);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -187,10 +188,16 @@ export const TopBar: React.FC<TopBarProps> = ({ onOpenMobileSidebar, onOpenComma
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={() => {
+                  onClick={async () => {
                     setMenuOpen(false);
-                    clearSession();
-                    navigate('/login');
+                    try {
+                      await apiClient.post('/auth/logout', refreshToken ? { refreshToken } : {});
+                    } catch {
+                      // Session is always cleared client-side even if server call fails
+                    } finally {
+                      clearSession();
+                      navigate('/login');
+                    }
                   }}
                   className="flex w-full items-center gap-2.5 rounded-2xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 hover:bg-rose-50"
                 >

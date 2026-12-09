@@ -222,6 +222,39 @@
         "The general terms forbid automated access without written permission; the feed page is OnJob's published permission for the feed URLs only. No other OnJob page is fetched automatically."
       ]
     },
+    "himalayas": {
+      "display_name": "Himalayas Remote Jobs API",
+      "kind": "external",
+      "status": "APPROVED",
+      "free_access_verified": true,
+      "verified_on": "2026-12-09",
+      "sources": [
+        "https://himalayas.app/api"
+      ],
+      "credential_env": [],
+      "enable_env": "SKILLBRIDGE_ENABLE_HIMALAYAS",
+      "allows_personal_data": false,
+      "billing_risk": "none: free public tier (optional HIMALAYAS_API_KEY free Bearer tier).",
+      "rate_limits": {
+        "published": "20 jobs per page; HTTP 429 Retry-After respected"
+      }
+    },
+    "resend": {
+      "display_name": "Resend transactional email API (free tier)",
+      "kind": "external",
+      "status": "APPROVED",
+      "free_access_verified": true,
+      "verified_on": "2026-12-09",
+      "sources": [
+        "https://resend.com/pricing"
+      ],
+      "credential_env": [
+        "RESEND_API_KEY"
+      ],
+      "enable_env": "SKILLBRIDGE_ENABLE_RESEND",
+      "allows_personal_data": true,
+      "billing_risk": "low: free tier capped unless upgraded by operator."
+    },
     "jsearch": {
       "display_name": "JSearch on RapidAPI / OpenWeb Ninja",
       "kind": "external",

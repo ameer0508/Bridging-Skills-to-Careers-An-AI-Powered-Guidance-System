@@ -53,7 +53,13 @@ export async function runHimalayasResendRoadmapTests() {
   // Mock fetch for pagination, dedup, Bearer auth, and 429 Retry-After
   const origFetch = globalThis.fetch;
   const origHimalayasKey = process.env.HIMALAYAS_API_KEY;
+  const origEnableHimalayas = process.env.SKILLBRIDGE_ENABLE_HIMALAYAS;
   try {
+    delete process.env.SKILLBRIDGE_ENABLE_HIMALAYAS;
+    assert.equal((await hp.healthCheck()).status, 'DOWN', 'Himalayas fails closed when enable flag is off');
+    await assert.rejects(() => hp.search({ keywords: 'node' }), /refused/i);
+
+    process.env.SKILLBRIDGE_ENABLE_HIMALAYAS = 'true';
     process.env.HIMALAYAS_API_KEY = 'test_hml_key_redacted';
     assert.match((await hp.healthCheck()).message || '', /authenticated Bearer tier/i);
 
@@ -101,6 +107,8 @@ export async function runHimalayasResendRoadmapTests() {
     globalThis.fetch = origFetch;
     if (origHimalayasKey === undefined) delete process.env.HIMALAYAS_API_KEY;
     else process.env.HIMALAYAS_API_KEY = origHimalayasKey;
+    if (origEnableHimalayas === undefined) delete process.env.SKILLBRIDGE_ENABLE_HIMALAYAS;
+    else process.env.SKILLBRIDGE_ENABLE_HIMALAYAS = origEnableHimalayas;
   }
   console.log('  ✓ Himalayas normalization, dedup, expiry filtering, salaryPeriod preservation, and 429 handling verified');
 
@@ -111,6 +119,7 @@ export async function runHimalayasResendRoadmapTests() {
   try {
     const user = await h.registerUser('sync-tester');
     const origResendKey = env.RESEND_API_KEY;
+    const origEnableResend = process.env.SKILLBRIDGE_ENABLE_RESEND;
     const origFetch2 = globalThis.fetch;
     try {
       env.RESEND_API_KEY = '';
@@ -149,6 +158,7 @@ export async function runHimalayasResendRoadmapTests() {
       assert.equal(await EmailDeliveryLog.countDocuments({ userId: new mongoose.Types.ObjectId(user.userId), eventId: 'evt-unique-1' }), 1);
 
       // Preference enforcement & transient 503 retry + delivery status sync with mocked Resend API
+      process.env.SKILLBRIDGE_ENABLE_RESEND = 'true';
       env.RESEND_API_KEY = 're_test_mock_only';
       const skippedPref = await EmailNotificationService.sendForEvent({
         userId: user.userId,
@@ -189,6 +199,8 @@ export async function runHimalayasResendRoadmapTests() {
       assert.equal(synced, 'delivered');
     } finally {
       env.RESEND_API_KEY = origResendKey;
+      if (origEnableResend === undefined) delete process.env.SKILLBRIDGE_ENABLE_RESEND;
+      else process.env.SKILLBRIDGE_ENABLE_RESEND = origEnableResend;
       globalThis.fetch = origFetch2;
     }
     console.log('  ✓ Resend preferences persistence, retry on 503, delivery sync, and eventId idempotency verified');

@@ -1,13 +1,9 @@
 import React, { useState } from 'react';
 import {
   Sun,
-  Moon,
-  Laptop,
   Bell,
-  Check,
   Sliders
 } from 'lucide-react';
-import { useTheme, Theme } from '../../../theme/ThemeContext';
 import { GlassPanel } from '../../../components/experience/workspace';
 
 interface NotificationState {
@@ -35,7 +31,6 @@ const getInitialNotificationState = (): NotificationState => {
 };
 
 export const ExperiencePreferencesDeck: React.FC = () => {
-  const { theme, setTheme } = useTheme();
   const [notifications, setNotifications] = useState<NotificationState>(getInitialNotificationState);
 
   const toggleNotification = (key: keyof NotificationState) => {
@@ -49,27 +44,6 @@ export const ExperiencePreferencesDeck: React.FC = () => {
       return updated;
     });
   };
-
-  const themes: Array<{ id: Theme; label: string; desc: string; icon: typeof Moon }> = [
-    {
-      id: 'dark',
-      label: 'Dark Mode',
-      desc: 'Engineered for sustained technical focus and contrast.',
-      icon: Moon,
-    },
-    {
-      id: 'light',
-      label: 'Light Mode',
-      desc: 'Crisp, high-visibility bright workspace interface.',
-      icon: Sun,
-    },
-    {
-      id: 'system',
-      label: 'System Sync',
-      desc: 'Synchronizes dynamically with host operating system.',
-      icon: Laptop,
-    },
-  ];
 
   return (
     <div className="w-full tabular-nums">
@@ -92,46 +66,17 @@ export const ExperiencePreferencesDeck: React.FC = () => {
           <label className="text-[11px] font-bold text-aurora-muted uppercase block">
             Visual Appearance
           </label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            {themes.map((t) => {
-              const Icon = t.icon;
-              const isSelected = theme === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTheme(t.id)}
-                  className={`p-4 rounded-2xl border text-left transition cursor-pointer flex flex-col justify-between gap-3 ${
-                    isSelected
-                      ? 'bg-violet-50 border-indigo-500 text-aurora-ink shadow-lg'
-                      : 'bg-aurora-canvas/60 border-aurora-line text-aurora-muted hover:border-aurora-line'
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <div
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center ${
-                        isSelected
-                          ? 'text-white [background:var(--aurora-gradient-action)]'
-                          : 'bg-aurora-canvas text-aurora-muted'
-                      }`}
-                    >
-                      <Icon className="w-4 h-4" />
-                    </div>
-                    {isSelected && (
-                      <span className="text-[10px] font-bold text-aurora-indigo flex items-center gap-1">
-                        <Check className="w-3 h-3" />
-                        ACTIVE
-                      </span>
-                    )}
-                  </div>
-
-                  <div>
-                    <strong className="text-xs text-aurora-ink block">{t.label}</strong>
-                    <span className="text-[10px] text-aurora-muted block mt-0.5">{t.desc}</span>
-                  </div>
-                </button>
-              );
-            })}
+          <div className="max-w-xl">
+            <div className="flex items-center gap-3 rounded-2xl border border-indigo-300 bg-violet-50 p-4 text-aurora-ink shadow-sm">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl text-white [background:var(--aurora-gradient-action)]">
+                <Sun className="h-4 w-4" aria-hidden="true" />
+              </span>
+              <div className="flex-1">
+                <strong className="block text-xs">Light mode</strong>
+                <span className="mt-0.5 block text-[10px] text-aurora-muted">Used throughout SkillBridge.</span>
+              </div>
+              <span className="text-[10px] font-bold text-aurora-indigo">ON</span>
+            </div>
           </div>
         </div>
 

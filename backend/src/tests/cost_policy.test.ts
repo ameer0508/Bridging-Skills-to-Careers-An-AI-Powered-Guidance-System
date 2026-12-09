@@ -72,10 +72,20 @@ export async function runCostPolicyTests() {
   }
   console.log('  ✓ Disabled flags and missing credentials fail closed');
 
-  // 6. Secrets never reach log text
+  // 6. Secrets never reach log text (including HIMALAYAS_API_KEY and RESEND_API_KEY)
   const redacted = redactSecrets('JSearch failed with key rapid-fake-key', withKey);
   assert(!redacted.includes('rapid-fake-key') && redacted.includes('[REDACTED]'), 'key must be redacted');
-  console.log('  ✓ Credential values are redacted');
+  const redacted2 = redactSecrets('Resend re_secret_123 and Himalayas hml_secret_456', {
+    RESEND_API_KEY: 're_secret_123',
+    HIMALAYAS_API_KEY: 'hml_secret_456',
+  });
+  assert(
+    !redacted2.includes('re_secret_123') && !redacted2.includes('hml_secret_456') && redacted2.includes('[REDACTED]'),
+    'Resend and Himalayas keys must be redacted'
+  );
+  assert(checkLiveCall('himalayas', {}).reason === 'not_enabled', 'himalayas must fail closed when not enabled');
+  assert(checkLiveCall('resend', { RESEND_API_KEY: 're_secret_123' }).reason === 'not_enabled', 'resend must fail closed when not enabled');
+  console.log('  ✓ Credential values are redacted and Himalayas/Resend fail closed');
 
   console.log('✅ Zero-cost API policy tests passed');
 }

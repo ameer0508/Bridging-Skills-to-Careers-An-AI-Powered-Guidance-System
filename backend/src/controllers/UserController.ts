@@ -86,12 +86,25 @@ export class UserController {
           (await Career.findOne({ title: new RegExp(`^${escaped}$`, 'i') }).select('_id')) ||
           (await Career.findOne({ title: new RegExp(escaped, 'i') }).select('_id'));
         updateData.targetCareerId = matchedCareer ? matchedCareer._id : null;
+      } else if ('targetRole' in updateData && !updateData.targetRole && !('targetCareerId' in updateData)) {
+        updateData.targetCareerId = null;
+      } else if (updateData.targetCareerId && !('targetRole' in updateData)) {
+        const { Career } = await import('../models/Career.js');
+        const matchedCareer = await Career.findById(updateData.targetCareerId).select('title');
+        if (matchedCareer?.title) {
+          updateData.targetRole = matchedCareer.title;
+        }
       }
       const user = await this.userService.updateUserProfile(userId, updateData);
 
-      // Trigger downstream intelligence recalculations if skills, domain, target role or onboarding changed
+      // Trigger downstream intelligence recalculations if skills, domain, target role/career or onboarding changed
       const skillsChanged = Boolean(updateData.skills || updateData.academicProjects);
-      const roleChanged = Boolean(updateData.primaryCareerDomain || updateData.targetRole || updateData.onboardingCompleted);
+      const roleChanged = Boolean(
+        'primaryCareerDomain' in updateData ||
+          'targetRole' in updateData ||
+          'targetCareerId' in updateData ||
+          updateData.onboardingCompleted
+      );
       if (skillsChanged || roleChanged) {
         await import('../models/User.js').then(m =>
           m.default.updateOne({ _id: userId }, { $inc: { profileRevision: 1 } })
@@ -200,7 +213,7 @@ export class UserController {
     try {
       const userId = req.user!.userId;
       const { default: EmailNotificationService } = await import('../services/EmailNotificationService.js');
-      const result = await EmailNotificationService.sendTestEmail(userId, req.body?.recipient);
+      const result = await EmailNotificationService.sendTestEmail(userId);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);

@@ -11,8 +11,6 @@ import {
   ArrowRight,
   Sparkles,
   AlertCircle,
-  Globe,
-  Briefcase,
   ShieldCheck,
 } from 'lucide-react';
 import apiClient from '../../../lib/axios';
@@ -45,8 +43,6 @@ export const RegisterForm: React.FC = () => {
 
   const [confirmPassword, setConfirmPassword] = useState('');
   const [confirmError, setConfirmError] = useState('');
-  const [userRole, setUserRole] = useState<'student' | 'professional'>('student');
-  const [country, setCountry] = useState('United States');
   const [agreeTerms, setAgreeTerms] = useState(true);
   const [termsError, setTermsError] = useState('');
 
@@ -71,7 +67,11 @@ export const RegisterForm: React.FC = () => {
   });
 
   const onSubmit = (data: RegisterFields) => {
-    if (confirmPassword && confirmPassword !== data.password) {
+    if (!confirmPassword.trim()) {
+      setConfirmError('Please confirm your password');
+      return;
+    }
+    if (confirmPassword !== data.password) {
       setConfirmError('Passwords do not match');
       return;
     }
@@ -107,39 +107,6 @@ export const RegisterForm: React.FC = () => {
 
       {/* Form */}
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 relative z-10">
-        {/* Role Selector Tabs */}
-        <div className="space-y-1.5">
-          <label className="text-xs font-semibold uppercase tracking-wider text-aurora-muted">
-            Primary Role Profile
-          </label>
-          <div className="grid grid-cols-2 gap-2 bg-aurora-canvas/60 p-1 rounded-xl border border-aurora-line">
-            <button
-              type="button"
-              onClick={() => setUserRole('student')}
-              className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                userRole === 'student'
-                  ? 'text-white [background:var(--aurora-gradient-action)] shadow-aurora-sm'
-                  : 'text-aurora-muted hover:text-aurora-indigo'
-              }`}
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>Student / Graduate</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setUserRole('professional')}
-              className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all flex items-center justify-center gap-2 cursor-pointer ${
-                userRole === 'professional'
-                  ? 'text-white [background:var(--aurora-gradient-action)] shadow-aurora-sm'
-                  : 'text-aurora-muted hover:text-aurora-indigo'
-              }`}
-            >
-              <Briefcase className="w-3.5 h-3.5" />
-              <span>Working Professional</span>
-            </button>
-          </div>
-        </div>
-
         {/* Full Name */}
         <AuthInput
           label="Full Name"
@@ -173,34 +140,11 @@ export const RegisterForm: React.FC = () => {
           label="Confirm Password"
           error={confirmError}
           value={confirmPassword}
-          onChange={(e) => setConfirmPassword(e.target.value)}
+          onChange={(e) => {
+            setConfirmPassword(e.target.value);
+            if (confirmError) setConfirmError('');
+          }}
         />
-
-        {/* Country Selector */}
-        <div className="space-y-1.5">
-          <label htmlFor="register-country" className="text-xs font-semibold uppercase tracking-wider text-aurora-muted">
-            Country / Region
-          </label>
-          <div className="relative">
-            <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-aurora-muted">
-              <Globe className="w-4 h-4" />
-            </div>
-            <select
-              id="register-country"
-              value={country}
-              onChange={(e) => setCountry(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 bg-aurora-canvas/60 border border-aurora-line focus:border-indigo-400 rounded-xl text-aurora-ink text-sm focus:outline-none transition-all"
-            >
-              <option value="United States">United States</option>
-              <option value="United Kingdom">United Kingdom</option>
-              <option value="Canada">Canada</option>
-              <option value="India">India</option>
-              <option value="Germany">Germany</option>
-              <option value="Australia">Australia</option>
-              <option value="Global / Other">Global / Other</option>
-            </select>
-          </div>
-        </div>
 
         {/* Terms Checkbox */}
         <div className="pt-1">

@@ -107,7 +107,7 @@ export const NotificationPreferences: React.FC = () => {
 
       {!configured && (
         <p className="text-xs text-aurora-muted rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2">
-          Email sending is currently inactive because <code>RESEND_API_KEY</code> is not set on the server. Your preferences are still saved and ready.
+          Email sending is currently inactive on the server (requires <code>RESEND_API_KEY</code> and explicit opt-in via <code>SKILLBRIDGE_ENABLE_RESEND=true</code>).
         </p>
       )}
 
@@ -124,15 +124,23 @@ export const NotificationPreferences: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center justify-between p-3 rounded-xl bg-aurora-canvas/50 border border-aurora-line">
+        <div className="flex items-center justify-between p-3 rounded-xl bg-aurora-canvas/50 border border-aurora-line opacity-75">
           <div className="pr-3">
-            <p className="text-sm font-semibold text-aurora-ink">Career Alignment Digest</p>
-            <p className="text-xs text-aurora-muted">Weekly digest of new matched jobs and skill fit score recalibrations</p>
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-semibold text-aurora-ink">Career Alignment Digest</p>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                Not yet supported
+              </span>
+            </div>
+            <p className="text-xs text-aurora-muted">
+              Scheduled weekly digest delivery is not yet implemented on the backend.
+            </p>
           </div>
           <Switch
-            checked={prefs.careerDigest}
-            onChange={(e) => togglePref('careerDigest', e.target.checked)}
-            aria-label="Career alignment digest"
+            checked={false}
+            disabled
+            onChange={() => undefined}
+            aria-label="Career alignment digest (not yet supported)"
           />
         </div>
 
@@ -148,15 +156,23 @@ export const NotificationPreferences: React.FC = () => {
           />
         </div>
 
-        <div className="flex items-center justify-between p-3 rounded-xl bg-aurora-canvas/50 border border-aurora-line">
+        <div className="flex items-center justify-between p-3 rounded-xl bg-aurora-canvas/50 border border-aurora-line opacity-75">
           <div className="pr-3">
-            <p className="text-sm font-semibold text-aurora-ink">AI Advisory Insights</p>
-            <p className="text-xs text-aurora-muted">Proactive gap-closing insights and target-role recommendations</p>
+            <div className="flex items-center gap-2">
+              <p className="text-sm font-semibold text-aurora-ink">AI Advisory Insights</p>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                Not yet supported
+              </span>
+            </div>
+            <p className="text-xs text-aurora-muted">
+              Automated AI advisory emails are not yet implemented on the backend.
+            </p>
           </div>
           <Switch
-            checked={prefs.aiTips}
-            onChange={(e) => togglePref('aiTips', e.target.checked)}
-            aria-label="AI advisory insights"
+            checked={false}
+            disabled
+            onChange={() => undefined}
+            aria-label="AI advisory insights (not yet supported)"
           />
         </div>
       </div>

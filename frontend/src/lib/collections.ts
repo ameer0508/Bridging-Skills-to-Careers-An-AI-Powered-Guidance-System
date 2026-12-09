@@ -13,6 +13,7 @@ export function listFrom<T = unknown>(payload: unknown, key: string): T[] {
 
 /** The message of a thrown value, when it has one. */
 export function messageOf(error: unknown, fallback: string): string {
+  if (typeof error === 'string' && error.trim()) return error.trim();
   const message = (error as { message?: unknown } | null)?.message;
-  return typeof message === 'string' && message ? message : fallback;
+  return typeof message === 'string' && message.trim() ? message.trim() : fallback;
 }
